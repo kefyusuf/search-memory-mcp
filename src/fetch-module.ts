@@ -12,6 +12,7 @@ import type { SearchIntent } from "./search/intent.js";
 import type { SemanticCache } from "./cache/semantic-cache.js";
 import { validatePublicHttpUrl } from "./ssrf.js";
 import { guardedHttpFetch, isGuardedFetchRejection } from "./security/guarded-fetch.js";
+import { parseEnvBool } from "./runtime/env.js";
 
 type WaitUntilMode = "domcontentloaded" | "networkidle";
 
@@ -821,7 +822,7 @@ export class ContentFetcher {
 }
 
 function isEnabledEnvFlag(value: string | undefined): boolean {
-  return value === "true" || value === "1";
+  return parseEnvBool(value, false);
 }
 
 function isRedirectStatus(status: number): boolean {

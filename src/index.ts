@@ -22,6 +22,7 @@ import { KnowledgeIndex } from "./knowledge/index-store.js";
 import { SessionMemory } from "./memory/session-memory.js";
 import { EntityGraph } from "./graph/entity-graph.js";
 import { createLocalRequestContext, InvocationError } from "./runtime/request-context.js";
+import { parseEnvBool, parseMaxNotes } from "./runtime/env.js";
 import { ToolDispatcher } from "./runtime/tool-dispatcher.js";
 import { launchWithAutoInstall } from "./browser-launcher.js";
 import { openGuardedBrowserContext, type BrowserEgressProxy } from "./security/browser-egress-proxy.js";
@@ -55,9 +56,7 @@ function getEnv(key: string, defaultVal: string): string {
 }
 
 function getEnvBool(key: string, defaultVal: boolean): boolean {
-  const raw = process.env[key];
-  if (raw === undefined) return defaultVal;
-  return raw === "true" || raw === "1";
+  return parseEnvBool(process.env[key], defaultVal);
 }
 
 // --- Server Implementation ---
@@ -125,7 +124,7 @@ export class WebSearchServer {
     this.cache = new SemanticCache(embeddingProvider, vectorStore, 0.75, this.intentDetector);
     this.knowledgeIndex = new KnowledgeIndex(this.cacheDbPath, { embeddingProvider });
     this.sessionMemory = new SessionMemory(this.cacheDbPath, {
-      maxNotes: parseInt(getEnv("MEMORY_MAX_NOTES", "500"), 10) || 500,
+      maxNotes: parseMaxNotes(process.env.MEMORY_MAX_NOTES),
     });
     this.entityGraph = new EntityGraph(this.cacheDbPath);
 
