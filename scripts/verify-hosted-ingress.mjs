@@ -237,7 +237,7 @@ try {
       sub: subject,
       iss: issuer,
       aud: resource,
-      exp: Math.floor(Date.now() / 1000) + 600,
+      exp: Math.floor(Date.now() / 1000) + 3600,
       scope,
     })
       .setProtectedHeader({ alg: "ES256", typ: "at+jwt" })
@@ -259,7 +259,7 @@ try {
   assert.equal(anonymous.status, 401);
   assert.equal(anonymous.headers["www-authenticate"], `Bearer resource_metadata="${metadata}"`);
   checks++;
-  const badAudience = `Bearer ${await new SignJWT({ sub: "bob", iss: issuer, aud: "https://other.example.com/mcp", exp: Math.floor(Date.now() / 1000) + 600, scope: GRANTS.join(" ") }).setProtectedHeader({ alg: "ES256", typ: "at+jwt" }).sign(keys.privateKey)}`;
+  const badAudience = `Bearer ${await new SignJWT({ sub: "bob", iss: issuer, aud: "https://other.example.com/mcp", exp: Math.floor(Date.now() / 1000) + 3600, scope: GRANTS.join(" ") }).setProtectedHeader({ alg: "ES256", typ: "at+jwt" }).sign(keys.privateKey)}`;
   assert.equal(
     (await rawSend(port, "/team/mcp", { authorization: badAudience, "x-workspace-id": "workspace-b1" })).status,
     401,
