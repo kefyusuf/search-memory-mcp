@@ -3,6 +3,7 @@ import type { ProviderHealthTracker } from "../providers/health.js";
 import { ROUTING_PROFILE_VERSION } from "../search/profiles.js";
 import type { SearchTraceHistory } from "./search.js";
 import { textResult, type ToolResult } from "./types.js";
+import { parseEnvBool } from "../runtime/env.js";
 
 export type StatusToolDeps = {
   providers: () => SearchProvider[];
@@ -42,7 +43,7 @@ export function createStatusHandler(deps: StatusToolDeps) {
         autoRouting: "available",
         routingProfileVersion: ROUTING_PROFILE_VERSION,
         fetchWaitUntil: deps.fetchWaitUntil,
-        forcePlaywright: process.env.FORCE_PLAYWRIGHT === "true" || process.env.FORCE_PLAYWRIGHT === "1",
+        forcePlaywright: parseEnvBool(process.env.FORCE_PLAYWRIGHT, false),
         cacheDbPath: deps.cacheDbPath,
         reranker: deps.rerankerEnabled ? "enabled" : "disabled",
       },

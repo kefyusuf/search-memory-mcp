@@ -53,6 +53,12 @@ export class SessionMemory {
   constructor(dbPath: string = "websearch_cache.db", options?: SessionMemoryOptions) {
     // An explicitly supplied invalid context never becomes local access.
     if (options && "context" in options) assertRequestContext(options.context);
+    // A non-positive or fractional cap would turn enforceMaxNotes into a
+    // delete-everything loop; reject it before any handle is opened.
+    const maxNotes = options?.maxNotes ?? DEFAULT_MAX_NOTES;
+    if (!Number.isSafeInteger(maxNotes) || maxNotes <= 0) {
+      throw new Error(`maxNotes must be a positive safe integer, got ${maxNotes}`);
+    }
     this.context = options?.context;
     this.scope = this.context
       ? [this.context.mode, this.context.tenantId, this.context.workspaceId]
@@ -61,7 +67,7 @@ export class SessionMemory {
     this.db.pragma("journal_mode = WAL");
     this.db.pragma("synchronous = FULL");
     this.db.pragma("temp_store = MEMORY");
-    this.maxNotes = options?.maxNotes ?? DEFAULT_MAX_NOTES;
+    this.maxNotes = maxNotes;
     try {
       this.init();
     } catch (error) {
@@ -158,7 +164,7 @@ export class SessionMemory {
     }
 
     const where = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
-    const limit = Math.min(Math.max(filter?.limit ?? 50, 1), 500);
+    const limit = Math.min(Math.max(filter?.limit ?? 50, 1), this.maxNotes);
 
     const rows = this.db
       .prepare(`SELECT * FROM session_notes ${where} ORDER BY timestamp DESC, rowid DESC LIMIT ?`)
@@ -186,7 +192,9 @@ export class SessionMemory {
     if (tokens.length === 0) return [];
 
     const limit = Math.min(Math.max(filter?.limit ?? 20, 1), 100);
-    const candidates = this.list({ ...filter, limit: 500 });
+    // Scan the whole configured store, not a fixed 500-note window: with
+    // MEMORY_MAX_NOTES > 500 older notes must stay reachable by query.
+    const candidates = this.list({ ...filter, limit: this.maxNotes });
 
     const scored = candidates
       .map((note) => {
