@@ -64,6 +64,25 @@ describe("SessionMemory", () => {
     expect(notes.map((n) => n.text)).not.toContain("note one");
   });
 
+  it("searches the whole store when maxNotes exceeds 500", () => {
+    memory = new SessionMemory(":memory:", { maxNotes: 600 });
+    memory.remember("oldest note mentions zebra uniquely", { topic: "a" });
+    for (let i = 0; i < 599; i += 1) {
+      memory.remember(`filler note number ${i}`, { topic: "a" });
+    }
+
+    const hits = memory.search("zebra");
+    expect(hits).toHaveLength(1);
+    expect(hits[0].text).toContain("zebra");
+  });
+
+  it.each([-3, 0, 2.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    "rejects invalid maxNotes %s instead of silently deleting notes",
+    (maxNotes) => {
+      expect(() => new SessionMemory(":memory:", { maxNotes })).toThrow(/maxNotes/);
+    },
+  );
+
   it("scopes notes by session id", () => {
     memory = new SessionMemory(":memory:");
     memory.remember("alpha note", { session: "s1" });
