@@ -181,7 +181,9 @@ try {
       sub: subject,
       iss: issuer,
       aud: resource,
-      exp: Math.floor(Date.now() / 1000) + 600,
+      // 1h, not 10min: slow CI runs (live-web steps, retries) must not outlive
+      // the pilot tokens and turn late 403 assertions into 401s (issue #206).
+      exp: Math.floor(Date.now() / 1000) + 3600,
       scope,
     })
       .setProtectedHeader({ alg: "ES256", typ: "at+jwt" })
@@ -320,10 +322,14 @@ try {
   assert.match(JSON.stringify(related.content ?? related), /example\.com\/a1-activation|activation doc/i);
   checks++;
 
-  // 9. Research fence lifted (structural: live web outcome is nondeterministic).
-  const research = await callTool(port, aliceFull, "workspace-a1", "research", { query: "example domain info" });
-  assert.doesNotMatch(JSON.stringify(research.content ?? research), /execution_mode_unavailable/);
-  checks++;
+  // 9. Research fence lifted. The live-web call is opt-in (VERIFY_LIVE_RESEARCH=1):
+  // its duration is nondeterministic and used to eat the pilot tokens' lifetime
+  // (issue #206). Activation fencing itself is covered by verify-activation-fencing.mjs.
+  if (process.env.VERIFY_LIVE_RESEARCH === "1") {
+    const research = await callTool(port, aliceFull, "workspace-a1", "research", { query: "example domain info" });
+    assert.doesNotMatch(JSON.stringify(research.content ?? research), /execution_mode_unavailable/);
+    checks++;
+  }
 
   // 7. HTTP-layer revocation: after the live authority revokes bob, 403 fail closed.
   await fixture.query(
