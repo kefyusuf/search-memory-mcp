@@ -1,10 +1,10 @@
 import { parseGoogleResults, type SearchLocale } from "../search-utils.js";
 import type { SearchResultItem } from "../cache/types.js";
-import { BROWSER_USER_AGENT } from "./shared.js";
+import { BROWSER_USER_AGENT, fetchProvider, readCapped } from "./shared.js";
 
 export async function searchGoogle(query: string, locale: SearchLocale): Promise<SearchResultItem[]> {
   const url = `https://www.google.com/search?q=${encodeURIComponent(query)}&udm=14`;
-  const response = await fetch(url, {
+  const response = await fetchProvider(url, {
     headers: {
       "User-Agent": BROWSER_USER_AGENT,
       Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -18,7 +18,7 @@ export async function searchGoogle(query: string, locale: SearchLocale): Promise
     throw new Error(`google returned HTTP ${response.status}`);
   }
 
-  const html = await response.text();
+  const html = await readCapped(response);
   // Google now answers non-JavaScript clients with a redirect to an "enable JS"
   // page (HTTP 200). That is a block, not an empty result.
   if (html.includes("/httpservice/retry/enablejs")) {

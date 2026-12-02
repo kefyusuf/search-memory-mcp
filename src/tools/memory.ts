@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { SessionMemory } from "../memory/session-memory.js";
-import { errorResult, textResult, type ToolResult } from "./types.js";
+import { errorResult, maskedErrorResult, textResult, type ToolResult } from "./types.js";
 
 const RememberSchema = z.object({
   text: z.string().min(1).describe("Short fact or note to remember for later turns."),
@@ -31,7 +31,11 @@ export function createMemoryHandlers({ sessionMemory }: { sessionMemory: Session
         const note = sessionMemory.remember(text, { topic, tags, session });
         return textResult(`Remembered (id=${note.id}, topic=${note.topic}, session=${note.session}): ${note.text}`);
       } catch (error) {
-        return errorResult(`Failed to remember: ${error instanceof Error ? error.message : String(error)}`);
+        // Zod validation messages are user-input errors and stay verbose.
+        if (error instanceof z.ZodError) {
+          return errorResult(`Invalid remember input: ${error.issues.map((issue) => issue.message).join("; ")}`);
+        }
+        return maskedErrorResult("remember_failed", error, "remember");
       }
     },
 
