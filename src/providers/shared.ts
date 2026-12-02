@@ -1,6 +1,83 @@
+import { guardedHttpFetch } from "../security/guarded-fetch.js";
+
 export const BROWSER_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
 
 export function stripTags(text: string): string {
   return text.replace(/<[^>]*>/g, "").trim();
+}
+
+const MAX_PROVIDER_REDIRECTS = 3;
+const DEFAULT_PROVIDER_MAX_BYTES = 2 * 1024 * 1024;
+
+export type ProviderFetchOptions = {
+  /**
+   * Explicit operator opt-out for self-hosted internal services (SearXNG).
+   * Never set for fixed-host public providers.
+   */
+  allowPrivate?: boolean;
+};
+
+function isRedirectStatus(status: number): boolean {
+  return status >= 300 && status < 400;
+}
+
+/**
+ * Guarded transport for provider requests: outbound URL/DNS policy at socket
+ * time, manual redirects revalidated as same-origin (no protocol downgrade),
+ * and a hard hop limit. Raw global fetch follows up to 20 redirects — including
+ * cross-origin and https→http — with no outbound policy at all.
+ */
+export async function fetchProvider(
+  url: string,
+  init: RequestInit = {},
+  options: ProviderFetchOptions = {},
+): Promise<Response> {
+  const doFetch = options.allowPrivate
+    ? (target: string) => fetch(target, { ...init, redirect: "manual" })
+    : (target: string) => guardedHttpFetch(target, init);
+
+  let current = url;
+  let response = await doFetch(current);
+  for (let hop = 0; hop < MAX_PROVIDER_REDIRECTS && isRedirectStatus(response.status); hop += 1) {
+    const location = response.headers.get("location");
+    await response.body?.cancel();
+    if (!location) throw new Error("provider redirect without a location header");
+    const next = new URL(location, current);
+    const base = new URL(current);
+    const insecureDowngrade = next.protocol === "http:" && !options.allowPrivate;
+    if (next.origin !== base.origin || insecureDowngrade) {
+      throw new Error(`provider redirect blocked: ${next.origin} is cross-origin or insecure`);
+    }
+    current = next.toString();
+    response = await doFetch(current);
+  }
+  if (isRedirectStatus(response.status)) throw new Error("provider redirect limit exceeded");
+  return response;
+}
+
+/**
+ * Reads at most maxBytes of a provider response body and aborts fail-closed on
+ * overflow, so a hostile or compromised endpoint cannot buffer unbounded heap.
+ */
+export async function readCapped(response: Response, maxBytes = DEFAULT_PROVIDER_MAX_BYTES): Promise<string> {
+  const body = response.body;
+  if (!body) return "";
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) throw new Error(`provider response too large (over ${maxBytes} bytes)`);
+      chunks.push(value);
+    }
+  } finally {
+    // Release the connection on overflow/error; a no-op after a clean read.
+    await reader.cancel().catch(() => {});
+  }
+  return Buffer.concat(chunks).toString("utf8");
 }

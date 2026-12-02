@@ -55,6 +55,14 @@ function sendJson(response: ServerResponse, status: number, body: unknown): void
 function fail(response: ServerResponse, status: number, error: string): void {
   sendJson(response, status, { error });
 }
+/**
+ * Append-only structured audit trail on stderr. Token minting is a read-only
+ * operation, so the DB audit triggers never see it; every mint (success and
+ * denial) and every admin auth failure must leave a forensic record here.
+ */
+function audit(event: string, fields: Record<string, unknown>): void {
+  console.error(JSON.stringify({ timestamp: new Date().toISOString(), event, ...fields }));
+}
 
 export type ProvisioningServer = {
   server: Server;
@@ -75,17 +83,19 @@ export async function startProvisioningServer(options: ProvisioningOptions): Pro
       return;
     }
 
+    const path = (request.url ?? "").split("?")[0];
+    const peer = request.socket.remoteAddress ?? "unknown";
     const header = request.headers.authorization ?? "";
     const authorized =
       typeof header === "string" &&
       header.startsWith("Bearer ") &&
       secretEqual(header.slice("Bearer ".length), options.adminToken);
     if (!authorized) {
+      audit("admin_auth_failure", { peer, method: request.method, path });
       fail(response, 401, "unauthenticated");
       return;
     }
 
-    const path = (request.url ?? "").split("?")[0];
     try {
       // Operator panel (Faz D, minimal scope): token-protected, no external assets.
       if (request.method === "GET" && path === "/admin/panel") {
@@ -128,7 +138,7 @@ export async function startProvisioningServer(options: ProvisioningOptions): Pro
 
       const chunks: Buffer[] = [];
       let size = 0;
-      const body: Record<string, unknown> = await new Promise((resolve, reject) => {
+      const parsed: unknown = await new Promise((resolve, reject) => {
         request.on("data", (chunk: Buffer) => {
           size += chunk.length;
           if (size > MAX_BODY_BYTES) {
@@ -147,6 +157,13 @@ export async function startProvisioningServer(options: ProvisioningOptions): Pro
         });
         request.on("error", reject);
       });
+      // `JSON.parse("null")` and arrays are valid JSON but not request objects;
+      // destructuring them would throw a TypeError and surface as a 500.
+      if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+        fail(response, 400, "invalid_body");
+        return;
+      }
+      const body = parsed as Record<string, unknown>;
 
       if (path === "/admin/workspaces") {
         const { workspaceId, tenantId } = body as { workspaceId?: unknown; tenantId?: unknown };
@@ -169,10 +186,25 @@ export async function startProvisioningServer(options: ProvisioningOptions): Pro
           fail(response, 400, "invalid_membership_id");
           return;
         }
-        const perms =
-          Array.isArray(permissions) && permissions.every((p) => typeof p === "string")
-            ? (permissions as string[])
-            : DEFAULT_PERMISSIONS;
+        // Fail closed on malformed shapes: silently substituting the full
+        // default grant would escalate a mistyped least-privilege request.
+        if (
+          permissions !== undefined &&
+          (!Array.isArray(permissions) || !permissions.every((p) => typeof p === "string"))
+        ) {
+          fail(response, 400, "invalid_permissions");
+          return;
+        }
+        const perms = permissions === undefined ? DEFAULT_PERMISSIONS : (permissions as string[]);
+        // Pre-check existence so a missing workspace is a clean 404 instead of
+        // an FK violation surfacing as 500 internal_error.
+        const workspace = await pool.query("SELECT 1 FROM mcp_identity.workspaces WHERE workspace_id=$1", [
+          workspaceId,
+        ]);
+        if (workspace.rowCount !== 1) {
+          fail(response, 404, "workspace_not_found");
+          return;
+        }
         await pool.query(
           "INSERT INTO mcp_identity.workspace_memberships(issuer,principal_id,workspace_id,permissions) VALUES ($1,$2,$3,$4) ON CONFLICT (issuer,principal_id,workspace_id) DO NOTHING",
           [options.issuer, principalId, workspaceId, perms],
@@ -220,11 +252,26 @@ export async function startProvisioningServer(options: ProvisioningOptions): Pro
       if (path === "/admin/tokens") {
         const { principalId, workspaceId, ttlDays } = body as Record<string, unknown>;
         if (!validName(principalId) || !validName(workspaceId)) {
+          audit("admin_token_mint", {
+            outcome: "denied",
+            reason: "invalid_token_request",
+            principalId,
+            workspaceId,
+            peer,
+          });
           fail(response, 400, "invalid_token_request");
           return;
         }
         const days = ttlDays === undefined ? 7 : Number(ttlDays);
         if (!Number.isSafeInteger(days) || days < 1 || days > TOKEN_TTL_DAYS_MAX) {
+          audit("admin_token_mint", {
+            outcome: "denied",
+            reason: "invalid_ttl",
+            principalId,
+            workspaceId,
+            ttlDays,
+            peer,
+          });
           fail(response, 400, "invalid_ttl");
           return;
         }
@@ -235,6 +282,13 @@ export async function startProvisioningServer(options: ProvisioningOptions): Pro
           [options.issuer, principalId, workspaceId],
         );
         if (membership.rowCount !== 1) {
+          audit("admin_token_mint", {
+            outcome: "denied",
+            reason: "membership_not_found",
+            principalId,
+            workspaceId,
+            peer,
+          });
           fail(response, 404, "membership_not_found");
           return;
         }
@@ -248,6 +302,7 @@ export async function startProvisioningServer(options: ProvisioningOptions): Pro
         })
           .setProtectedHeader({ alg: options.tokenAlgorithm, typ: "at+jwt" })
           .sign(options.tokenPrivateKey);
+        audit("admin_token_mint", { outcome: "success", principalId, workspaceId, ttlDays: days, peer });
         sendJson(response, 200, {
           token,
           mcpEndpoint: options.audience,

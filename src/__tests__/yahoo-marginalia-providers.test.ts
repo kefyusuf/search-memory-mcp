@@ -1,9 +1,20 @@
 import { readFileSync } from "node:fs";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseMarginaliaResults, parseYahooResults } from "../search-utils.js";
 import { searchMarginalia } from "../providers/marginalia.js";
 import { searchYahoo } from "../providers/yahoo.js";
 import { buildProviders } from "../providers/registry.js";
+
+// Providers now use the guarded transport; delegate it to the test's fetch stub.
+const { guardedFetchMock } = vi.hoisted(() => ({ guardedFetchMock: vi.fn() }));
+vi.mock("../security/guarded-fetch.js", () => ({
+  guardedHttpFetch: guardedFetchMock,
+  isGuardedFetchRejection: () => false,
+}));
+beforeEach(() => {
+  guardedFetchMock.mockReset();
+  guardedFetchMock.mockImplementation((url: string, init?: RequestInit) => fetch(url, init));
+});
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
 const locale = { acceptLanguage: "en-US,en;q=0.9", market: "en-US" };

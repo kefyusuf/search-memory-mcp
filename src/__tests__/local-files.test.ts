@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -36,6 +36,15 @@ describe("parseAllowedDirs", () => {
     expect(parseAllowedDirs(undefined)).toEqual([]);
     expect(parseAllowedDirs(" ,  ")).toEqual([]);
     expect(parseAllowedDirs(`${allowed}, ~/Documents`, home)).toEqual([allowed, join(home, "Documents")]);
+  });
+
+  it("drops relative entries with a warning instead of anchoring them to the client cwd", () => {
+    const warn = vi.spyOn(console, "error").mockImplementation(() => {});
+    const home = process.platform === "win32" ? "C:\\Users\\me" : "/home/me";
+    expect(parseAllowedDirs(`relative/docs, ${allowed}`, home)).toEqual([allowed]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain("INGEST_ALLOWED_DIRS");
+    warn.mockRestore();
   });
 });
 

@@ -1,6 +1,17 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { searchGoogle } from "../providers/google.js";
 import type { SearchLocale } from "../search-utils.js";
+
+// Providers now use the guarded transport; delegate it to the test's fetch stub.
+const { guardedFetchMock } = vi.hoisted(() => ({ guardedFetchMock: vi.fn() }));
+vi.mock("../security/guarded-fetch.js", () => ({
+  guardedHttpFetch: guardedFetchMock,
+  isGuardedFetchRejection: () => false,
+}));
+beforeEach(() => {
+  guardedFetchMock.mockReset();
+  guardedFetchMock.mockImplementation((url: string, init?: RequestInit) => fetch(url, init));
+});
 
 const locale: SearchLocale = { acceptLanguage: "en-US,en;q=0.9", market: "en-US" };
 

@@ -43,9 +43,12 @@ export function resolveAdminBind(env: NodeJS.ProcessEnv): string {
 
 /** Operator bearer token guards the provisioning surface; require a non-trivial secret. */
 const ADMIN_TOKEN_MIN_LENGTH = 32;
+const ADMIN_TOKEN_MIN_DISTINCT_CHARS = 10;
 
 export function isValidAdminToken(token: string): boolean {
-  return token.length >= ADMIN_TOKEN_MIN_LENGTH;
+  // Length alone accepts "a".repeat(32); character diversity rejects
+  // low-entropy placeholders while still passing random hex/base64 secrets.
+  return token.length >= ADMIN_TOKEN_MIN_LENGTH && new Set(token).size >= ADMIN_TOKEN_MIN_DISTINCT_CHARS;
 }
 
 /**

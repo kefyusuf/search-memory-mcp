@@ -1,5 +1,7 @@
 import type { SearchResultItem } from "../cache/types.js";
 import type { SearchLocale } from "../search-utils.js";
+import { fetchProvider, readCapped } from "./shared.js";
+import { SERVER_VERSION } from "../version.js";
 
 type SearXngJsonResult = {
   title?: string;
@@ -56,25 +58,35 @@ export async function searchSearXng(query: string, locale: SearchLocale): Promis
   url.searchParams.set("format", "json");
   url.searchParams.set("language", locale.market.split("-")[0] || "en");
 
-  const response = await fetch(url, {
-    headers: {
-      "User-Agent": "search-memory-mcp/1.0",
-      Accept: "application/json",
-      "Accept-Language": locale.acceptLanguage,
+  // Self-hosted SearXNG instances may live on private networks; the operator
+  // opts out of the outbound guard explicitly. Public instances stay guarded.
+  const allowPrivate = ["true", "1"].includes((process.env.SEARXNG_UNGUARDED ?? "").trim().toLowerCase());
+  const response = await fetchProvider(
+    url.toString(),
+    {
+      headers: {
+        "User-Agent": `search-memory-mcp/${SERVER_VERSION}`,
+        Accept: "application/json",
+        "Accept-Language": locale.acceptLanguage,
+      },
+      signal: AbortSignal.timeout(10_000),
     },
-    signal: AbortSignal.timeout(10_000),
-  });
+    { allowPrivate },
+  );
 
   if (!response.ok) {
     throw new Error(`searxng returned HTTP ${response.status}`);
   }
 
+  const text = await readCapped(response);
   let payload: SearXngJsonResponse;
   try {
-    payload = (await response.json()) as SearXngJsonResponse;
-  } catch (error) {
-    console.error("SearXNG response was not valid JSON:", error);
-    return [];
+    payload = JSON.parse(text) as SearXngJsonResponse;
+  } catch {
+    // A block page or outage must surface as an error, not as "no results"
+    // (same contract as the other providers; empty results feed the health
+    // tracker wrong signals).
+    throw new Error("searxng returned a non-JSON response (possible block page)");
   }
 
   return parseSearXngResults(payload);
