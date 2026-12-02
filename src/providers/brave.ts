@@ -1,6 +1,6 @@
 import { parseBraveResults, type SearchLocale } from "../search-utils.js";
 import type { SearchResultItem } from "../cache/types.js";
-import { stripTags } from "./shared.js";
+import { BROWSER_USER_AGENT, fetchProvider, readCapped, stripTags } from "./shared.js";
 
 type BraveApiResponse = {
   web?: { results?: Array<{ title?: string; url?: string; description?: string }> };
@@ -11,7 +11,7 @@ async function searchBraveApi(query: string, locale: SearchLocale, apiKey: strin
   const url = new URL("https://api.search.brave.com/res/v1/web/search");
   url.searchParams.set("q", query);
   url.searchParams.set("count", "20");
-  const response = await fetch(url, {
+  const response = await fetchProvider(url.toString(), {
     headers: {
       Accept: "application/json",
       "Accept-Language": locale.acceptLanguage,
@@ -25,7 +25,7 @@ async function searchBraveApi(query: string, locale: SearchLocale, apiKey: strin
     throw new Error(`brave api returned HTTP ${response.status}`);
   }
 
-  const payload = (await response.json()) as BraveApiResponse;
+  const payload = JSON.parse(await readCapped(response)) as BraveApiResponse;
   const items: SearchResultItem[] = [];
   for (const result of payload.web?.results ?? []) {
     const resultUrl = (result.url ?? "").trim();
@@ -41,10 +41,9 @@ export async function searchBrave(query: string, locale: SearchLocale): Promise<
   if (apiKey) return searchBraveApi(query, locale, apiKey);
 
   const url = `https://search.brave.com/search?q=${encodeURIComponent(query)}`;
-  const response = await fetch(url, {
+  const response = await fetchProvider(url, {
     headers: {
-      "User-Agent":
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
+      "User-Agent": BROWSER_USER_AGENT,
       Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       "Accept-Language": locale.acceptLanguage,
     },
@@ -56,6 +55,6 @@ export async function searchBrave(query: string, locale: SearchLocale): Promise<
     throw new Error(`brave returned HTTP ${response.status}`);
   }
 
-  const html = await response.text();
+  const html = await readCapped(response);
   return parseBraveResults(html);
 }

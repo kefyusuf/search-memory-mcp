@@ -3,7 +3,6 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { chromium, type Browser, type BrowserContext } from "playwright";
 import { z } from "zod";
@@ -22,6 +21,7 @@ import { KnowledgeIndex } from "./knowledge/index-store.js";
 import { SessionMemory } from "./memory/session-memory.js";
 import { EntityGraph } from "./graph/entity-graph.js";
 import { createLocalRequestContext, InvocationError } from "./runtime/request-context.js";
+import { SERVER_VERSION } from "./version.js";
 import { parseEnvBool, parseMaxNotes } from "./runtime/env.js";
 import { ToolDispatcher } from "./runtime/tool-dispatcher.js";
 import { launchWithAutoInstall } from "./browser-launcher.js";
@@ -61,9 +61,7 @@ function getEnvBool(key: string, defaultVal: boolean): boolean {
 
 // --- Server Implementation ---
 
-// The MCP server identity follows the npm package version instead of a
-// hand-maintained literal that drifted across releases.
-export const SERVER_VERSION: string = createRequire(import.meta.url)("../package.json").version;
+export { SERVER_VERSION };
 
 export class WebSearchServer {
   private server: Server;
@@ -384,7 +382,8 @@ export class WebSearchServer {
       } else if (error instanceof z.ZodError) {
         text = `Invalid arguments: ${error.issues.map((issue) => issue.message).join("; ")}`;
       } else {
-        text = `Internal error: ${error instanceof Error ? error.message : String(error)}`;
+        console.error(`[callTool:${name}]`, error);
+        text = "Request failed (internal_error). Details are in the server log.";
       }
       return { content: [{ type: "text", text }], isError: true };
     }

@@ -3,13 +3,20 @@ import { z } from "zod";
 import type { EntityGraph } from "../graph/entity-graph.js";
 import type { KnowledgeChunkHit, KnowledgeIndex } from "../knowledge/index-store.js";
 import type { TokenBucket } from "../rate-limiter.js";
-import { parseAllowedDirs, readLocalDocument } from "../documents/local-files.js";
+import { parseAllowedDirs, readLocalDocument, LocalFileError } from "../documents/local-files.js";
 import { wrapUntrusted } from "../security/untrusted.js";
 import { rewriteQuery } from "../search/query-rewrite.js";
 import { validatePublicHttpUrl } from "../ssrf.js";
 import { buildIndexHitJson, formatToolResult } from "../format/structured-output.js";
 import type { ContentLoader, UrlValidator } from "./fetch.js";
-import { blockedUrlError, errorResult, rateLimitError, textResult, type ToolResult } from "./types.js";
+import {
+  blockedUrlError,
+  errorResult,
+  maskedErrorResult,
+  rateLimitError,
+  textResult,
+  type ToolResult,
+} from "./types.js";
 
 const IngestDocumentSchema = z
   .object({
@@ -102,7 +109,12 @@ export function createKnowledgeHandlers({
           `Indexed document "${doc.title}" (${doc.id.slice(0, 12)}…)\nSource: ${doc.source}\nChunks: ${doc.chunkCount}\nEntities: ${entityCount}\nCategory: ${doc.category}`,
         );
       } catch (error) {
-        return errorResult(`Failed to ingest document: ${error instanceof Error ? error.message : String(error)}`);
+        // User-input errors stay verbose; internal failures get a stable code.
+        if (error instanceof z.ZodError) {
+          return errorResult(`Invalid ingest_document input: ${error.issues.map((issue) => issue.message).join("; ")}`);
+        }
+        if (error instanceof LocalFileError) return errorResult(error.message);
+        return maskedErrorResult("ingest_failed", error, "ingest_document");
       }
     },
 
@@ -130,7 +142,7 @@ export function createKnowledgeHandlers({
           `Indexed ${url}\nTitle: ${doc.title}\nChunks: ${doc.chunkCount}\nEntities: ${entityCount}\nDoc ID: ${doc.id.slice(0, 12)}…`,
         );
       } catch (error) {
-        return errorResult(`Failed to index page: ${error instanceof Error ? error.message : String(error)}`);
+        return maskedErrorResult("index_failed", error, "index_url");
       }
     },
 

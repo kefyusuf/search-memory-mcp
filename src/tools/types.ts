@@ -17,6 +17,16 @@ export function errorResult(text: string): ToolResult {
   return { content: [{ type: "text", text }], isError: true };
 }
 
+/**
+ * Stable client-facing failure: raw internal messages (SQL fragments, engine
+ * errors, library text) go to the server log only. Hosted tenants must not see
+ * schema or path internals; local clients get the same contract.
+ */
+export function maskedErrorResult(code: string, error: unknown, context: string): ToolResult {
+  console.error(`[${context}]`, error);
+  return errorResult(`Request failed (${code}). Details are in the server log.`);
+}
+
 /** Returns an error result when the bucket is empty, otherwise null. */
 export function rateLimitError(
   limiter: TokenBucket,

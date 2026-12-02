@@ -3,7 +3,7 @@ import { detectHeuristicIntent } from "../search/heuristics.js";
 import type { SearchResultItem } from "../cache/types.js";
 import type { SearchLocale } from "../search-utils.js";
 import { extractSiteFilter } from "./api-query.js";
-import { stripTags } from "./shared.js";
+import { fetchProvider, readCapped, stripTags } from "./shared.js";
 
 type TavilyApiResponse = {
   results?: Array<{
@@ -28,7 +28,7 @@ async function searchTavilyApi(query: string, locale: SearchLocale, apiKey: stri
   if (detectHeuristicIntent(cleanQuery) === "news") body.topic = "news";
   if (includeDomain) body.include_domains = [includeDomain];
 
-  const response = await fetch("https://api.tavily.com/search", {
+  const response = await fetchProvider("https://api.tavily.com/search", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,
@@ -44,7 +44,7 @@ async function searchTavilyApi(query: string, locale: SearchLocale, apiKey: stri
     throw new Error(`tavily api returned HTTP ${response.status}`);
   }
 
-  const payload = (await response.json()) as TavilyApiResponse;
+  const payload = JSON.parse(await readCapped(response)) as TavilyApiResponse;
   const items: SearchResultItem[] = [];
   for (const result of payload.results ?? []) {
     const resultUrl = (result.url ?? "").trim();

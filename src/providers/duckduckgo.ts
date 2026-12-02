@@ -1,10 +1,10 @@
 import { parseDuckDuckGoResults, type SearchLocale } from "../search-utils.js";
 import type { SearchResultItem } from "../cache/types.js";
-import { BROWSER_USER_AGENT } from "./shared.js";
+import { BROWSER_USER_AGENT, fetchProvider, readCapped } from "./shared.js";
 
 export async function searchDDG(query: string, locale: SearchLocale): Promise<SearchResultItem[]> {
   const url = `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}`;
-  const response = await fetch(url, {
+  const response = await fetchProvider(url, {
     headers: {
       "User-Agent": BROWSER_USER_AGENT,
       Accept: "text/html",
@@ -18,6 +18,6 @@ export async function searchDDG(query: string, locale: SearchLocale): Promise<Se
     throw new Error(`duckduckgo returned HTTP ${response.status}`);
   }
 
-  const html = await response.text();
+  const html = await readCapped(response);
   return parseDuckDuckGoResults(html);
 }
