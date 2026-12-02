@@ -303,7 +303,7 @@ try {
     sub: "alice",
     iss: issuer,
     aud: "https://mcp.example.com/mcp",
-    exp: Math.floor(Date.now() / 1000) + 600,
+    exp: Math.floor(Date.now() / 1000) + 3600,
     scope: GRANTS.join(" "),
   })
     .setProtectedHeader({ alg: "ES256", typ: "at+jwt" })

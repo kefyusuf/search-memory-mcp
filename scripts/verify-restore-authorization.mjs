@@ -206,7 +206,7 @@ try {
     sub: "alice",
     iss: issuer,
     aud: audience,
-    exp: Math.floor(Date.now() / 1000) + 600,
+    exp: Math.floor(Date.now() / 1000) + 3600,
     scope: GRANTS.join(" "),
   })
     .setProtectedHeader({ alg: "ES256", typ: "at+jwt" })
@@ -215,7 +215,7 @@ try {
     sub: "bob",
     iss: issuer,
     aud: audience,
-    exp: Math.floor(Date.now() / 1000) + 600,
+    exp: Math.floor(Date.now() / 1000) + 3600,
     scope: GRANTS.join(" "),
   })
     .setProtectedHeader({ alg: "ES256", typ: "at+jwt" })

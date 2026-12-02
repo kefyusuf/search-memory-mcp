@@ -275,7 +275,7 @@ try {
   resolvers.push(liveResolver);
   const keys = await generateKeyPair("ES256");
   const mint = async (subject) =>
-    `Bearer ${await new SignJWT({ sub: subject, iss: issuer, aud: "https://mcp.example.com/mcp", exp: Math.floor(Date.now() / 1000) + 600, scope: GRANTS.join(" ") }).setProtectedHeader({ alg: "ES256", typ: "at+jwt" }).sign(keys.privateKey)}`;
+    `Bearer ${await new SignJWT({ sub: subject, iss: issuer, aud: "https://mcp.example.com/mcp", exp: Math.floor(Date.now() / 1000) + 3600, scope: GRANTS.join(" ") }).setProtectedHeader({ alg: "ES256", typ: "at+jwt" }).sign(keys.privateKey)}`;
   const adapter = new JwtAuthorizationAdapter({
     issuer,
     audience: "https://mcp.example.com/mcp",
