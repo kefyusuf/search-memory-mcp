@@ -41,13 +41,16 @@ type ZeroShotRunner = (query: string, labels: string[]) => Promise<{ labels: str
 
 export type PipelineLoader = (task: "zero-shot-classification", model: string) => Promise<ZeroShotRunner>;
 
+/** Default intent model; exported so the CI availability check can probe it. */
+export const DEFAULT_INTENT_MODEL = "Xenova/nli-deberta-v3-xsmall";
+
 export class SearchIntentClassifier implements IntentClassifier {
   private classifier: ZeroShotRunner | null = null;
   private classifierLoadPromise: Promise<ZeroShotRunner | null> | null = null;
   private classifierLoadFailed = false;
 
   constructor(
-    private readonly modelName = "Xenova/nli-deberta-v3-xsmall",
+    private readonly modelName = DEFAULT_INTENT_MODEL,
     private readonly loadPipeline: PipelineLoader = pipeline as unknown as PipelineLoader,
   ) {}
 

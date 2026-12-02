@@ -1,12 +1,20 @@
 import { pipeline } from "@huggingface/transformers";
 import type { TranslationResult, ClassificationResult } from "./types.js";
 
-const OPUS_MT_REGISTRY: Record<string, string> = {
+/**
+ * Bilingual OPUS-MT ONNX models per detected source language.
+ *
+ * por_Latn is deliberately absent: the whole Xenova/Helsinki-NLP pt OPUS-MT
+ * set (incl. roa-en group models) was withdrawn/gated on Hugging Face (401 on
+ * anonymous download, verified 2026-12-02). Portuguese queries pass through
+ * untranslated instead of tripping the permanent translation-failure latch.
+ * scripts/check-model-availability.mjs gates every listed ID in CI.
+ */
+export const OPUS_MT_REGISTRY: Record<string, string> = {
   tur_Latn: "Xenova/opus-mt-tr-en",
   fra_Latn: "Xenova/opus-mt-fr-en",
   deu_Latn: "Xenova/opus-mt-de-en",
   spa_Latn: "Xenova/opus-mt-es-en",
-  por_Latn: "Xenova/opus-mt-pt-en",
   ita_Latn: "Xenova/opus-mt-it-en",
   nld_Latn: "Xenova/opus-mt-nl-en",
   rus_Cyrl: "Xenova/opus-mt-ru-en",
@@ -14,7 +22,7 @@ const OPUS_MT_REGISTRY: Record<string, string> = {
   jpn_Jpan: "Xenova/opus-mt-ja-en",
 };
 
-const LANG_DETECT_MODEL = "onnx-community/language_detection-ONNX";
+export const LANG_DETECT_MODEL = "onnx-community/language_detection-ONNX";
 
 class TranslationProvider {
   private models = new Map<string, (text: string) => Promise<unknown>>();
