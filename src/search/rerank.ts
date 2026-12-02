@@ -69,6 +69,9 @@ export async function rerankResults(
  * Local cross-encoder scorer using Transformers.js when available.
  * Designed as an opt-in upgrade over embedding similarity reranking.
  */
+/** Default reranker model; exported so the CI availability check can probe it. */
+export const DEFAULT_RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2";
+
 export class CrossEncoderReranker {
   private pipeline: CrossEncoderPipeline | null = null;
   private loadFailed = false;
@@ -77,7 +80,7 @@ export class CrossEncoderReranker {
   private readonly loadPipeline: (task: string, model: string) => Promise<CrossEncoderPipeline>;
 
   constructor(options?: CrossEncoderRerankerOptions) {
-    this.modelName = options?.modelName ?? "Xenova/ms-marco-MiniLM-L-6-v2";
+    this.modelName = options?.modelName ?? DEFAULT_RERANK_MODEL;
     this.loadPipeline =
       options?.loadPipeline ??
       (async (task: string, model: string) => {

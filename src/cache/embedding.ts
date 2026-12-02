@@ -7,6 +7,9 @@ type FeatureExtractor = (
   options: { pooling: "mean"; normalize: boolean },
 ) => Promise<{ data: ArrayLike<number | bigint> }>;
 
+/** Default embedding model; exported so the CI availability check can probe it. */
+export const DEFAULT_EMBEDDING_MODEL = "Xenova/paraphrase-multilingual-MiniLM-L12-v2";
+
 export class TransformersEmbeddingProvider implements IEmbeddingProvider {
   private extractorLoading: Promise<FeatureExtractor | null> | null = null;
   private extractorFailed = false;
@@ -20,7 +23,7 @@ export class TransformersEmbeddingProvider implements IEmbeddingProvider {
   private extractorReady = false;
 
   constructor(
-    modelName: string = "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+    modelName: string = DEFAULT_EMBEDDING_MODEL,
     options: { maxConcurrentInferences?: number; maxQueuedInferences?: number; loadWaitMs?: number } = {},
   ) {
     this.modelName = modelName;
