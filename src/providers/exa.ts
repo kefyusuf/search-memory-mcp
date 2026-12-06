@@ -2,7 +2,7 @@ import { normalizePublishedDate } from "../documents/dates.js";
 import type { SearchResultItem } from "../cache/types.js";
 import type { SearchLocale } from "../search-utils.js";
 import { extractSiteFilter } from "./api-query.js";
-import { stripTags } from "./shared.js";
+import { fetchProvider, readCapped, stripTags } from "./shared.js";
 
 type ExaApiResponse = {
   results?: Array<{
@@ -29,7 +29,7 @@ async function searchExaApi(query: string, locale: SearchLocale, apiKey: string)
   };
   if (includeDomain) body.includeDomains = [includeDomain];
 
-  const response = await fetch("https://api.exa.ai/search", {
+  const response = await fetchProvider("https://api.exa.ai/search", {
     method: "POST",
     headers: {
       "x-api-key": apiKey,
@@ -45,7 +45,7 @@ async function searchExaApi(query: string, locale: SearchLocale, apiKey: string)
     throw new Error(`exa api returned HTTP ${response.status}`);
   }
 
-  const payload = (await response.json()) as ExaApiResponse;
+  const payload = JSON.parse(await readCapped(response)) as ExaApiResponse;
   const items: SearchResultItem[] = [];
   for (const result of payload.results ?? []) {
     const resultUrl = (result.url ?? "").trim();

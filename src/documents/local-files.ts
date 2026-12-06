@@ -26,6 +26,13 @@ export function parseAllowedDirs(raw: string | undefined, home: string = homedir
     .map((entry) => entry.trim())
     .filter(Boolean)
     .map((entry) => (entry === "~" ? home : entry.startsWith("~/") ? join(home, entry.slice(2)) : entry))
+    .filter((entry) => {
+      if (isAbsolute(entry)) return true;
+      // A relative entry would anchor to the MCP client's arbitrary cwd
+      // (Claude Desktop may start in System32) and authorize unintended dirs.
+      console.error(`Ignoring relative INGEST_ALLOWED_DIRS entry ${JSON.stringify(entry)}; use an absolute path or ~.`);
+      return false;
+    })
     .map((entry) => resolve(entry));
 }
 
