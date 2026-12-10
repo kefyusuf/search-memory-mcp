@@ -473,6 +473,10 @@ export async function startProvisioningServer(options: ProvisioningOptions): Pro
   const server = createServer((request, response) => {
     void handler(request, response);
   });
+  server.headersTimeout = 10_000;
+  server.requestTimeout = 15_000;
+  server.keepAliveTimeout = 5_000;
+  server.maxConnections = 128;
   server.on("error", (error) => {
     logEvent("error", "provisioning_server_error", { error });
   });

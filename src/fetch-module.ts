@@ -16,6 +16,7 @@ import { guardedHttpFetch, isGuardedFetchRejection } from "./security/guarded-fe
 import { parseEnvBool } from "./runtime/env.js";
 import { logEvent, redactUrl } from "./observability/logger.js";
 import { combineTimeoutSignal, InvocationError, throwIfAborted } from "./runtime/request-context.js";
+import { SingleFlight } from "./runtime/single-flight.js";
 
 type WaitUntilMode = "domcontentloaded" | "networkidle";
 
@@ -104,6 +105,8 @@ type ContentFetcherOptions = {
   readerFallbackUrl?: string;
   /** Optional caller-owned per-scope in-memory page cache; close() will not clear it. */
   pageCache?: LRUCache<string, FetchArticle>;
+  /** Optional prefix when sharing a single byte-bounded pageCache across scopes. */
+  pageCacheKeyPrefix?: string;
 };
 
 const DOCUMENT_CONTENT_TYPES =
@@ -230,6 +233,8 @@ export class ContentFetcher {
   private readonly turndown: TurndownService;
   private readonly pageCache: LRUCache<string, FetchArticle>;
   private readonly ownsPageCache: boolean;
+  private readonly pageCacheKeyPrefix: string;
+  private readonly inflightFetches = new SingleFlight<FetchContentResult>();
 
   constructor(options: ContentFetcherOptions) {
     this.cache = options.cache;
@@ -264,10 +269,14 @@ export class ContentFetcher {
       emDelimiter: "_",
     });
     this.ownsPageCache = !options.pageCache;
+    this.pageCacheKeyPrefix = options.pageCacheKeyPrefix ?? "";
     this.pageCache =
       options.pageCache ??
-      new LRUCache({
+      new LRUCache<string, FetchArticle>({
         max: 100,
+        maxSize: 16 * 1024 * 1024,
+        sizeCalculation: (article) =>
+          Math.max(1, (article.fullText.length + article.content.length + article.title.length) * 2),
         ttl: 10 * 60 * 1000,
       });
   }
@@ -293,6 +302,14 @@ export class ContentFetcher {
       }
     }
 
+    if (forceRefresh) {
+      return this.fetchContentUncached(url, signal);
+    }
+
+    return this.inflightFetches.run(url, () => this.fetchContentUncached(url, signal));
+  }
+
+  private async fetchContentUncached(url: string, signal?: AbortSignal): Promise<FetchContentResult> {
     const result = await this.acquireArticle(url, {
       allowPageCache: false,
       persistContentCache: true,
@@ -341,7 +358,7 @@ export class ContentFetcher {
     throwIfAborted(signal);
 
     if (options.allowPageCache) {
-      const cachedPage = this.pageCache.get(url);
+      const cachedPage = this.pageCache.get(`${this.pageCacheKeyPrefix}${url}`);
       if (cachedPage) {
         logEvent("debug", "page_cache_hit", { url: redactUrl(url) });
         return {
@@ -640,7 +657,7 @@ export class ContentFetcher {
   ): Promise<void> {
     sanitizeArticle(article);
     if (options.allowPageCache) {
-      this.pageCache.set(article.url, article);
+      this.pageCache.set(`${this.pageCacheKeyPrefix}${article.url}`, article);
     }
 
     if (!options.persistContentCache) {
@@ -809,11 +826,17 @@ export class ContentFetcher {
           // Bot challenges (e.g. Cloudflare) often target a browser User-Agent that lacks
           // the rest of a real browser's fingerprint; a plain client may be let through.
           const plain = await httpGet(currentUrl, PLAIN_HEADERS, signal);
-          if (!CHALLENGE_STATUSES.has(plain.status)) response = plain;
+          if (!CHALLENGE_STATUSES.has(plain.status)) {
+            await response.body?.cancel().catch(() => {});
+            response = plain;
+          } else {
+            await plain.body?.cancel().catch(() => {});
+          }
         }
 
         if (isRedirectStatus(response.status)) {
           const location = response.headers.get("location");
+          await response.body?.cancel().catch(() => {});
           if (!location) return null;
 
           const nextUrl = new URL(location, currentUrl).toString();
@@ -833,6 +856,7 @@ export class ContentFetcher {
         }
 
         if (!response.ok || !contentType.includes("text/html")) {
+          await response.body?.cancel().catch(() => {});
           return null;
         }
 
@@ -891,7 +915,10 @@ export class ContentFetcher {
           continue;
         }
 
-        if (!response.ok) return null;
+        if (!response.ok) {
+          await response.body?.cancel().catch(() => {});
+          return null;
+        }
 
         // Reject oversized fast-path text without retrying the same resource
         // through HTTP, Chromium or a reader service.

@@ -1,4 +1,5 @@
 import { pipeline } from "@huggingface/transformers";
+import { LRUCache } from "lru-cache";
 import type { TranslationResult, ClassificationResult } from "./types.js";
 
 /**
@@ -7,7 +8,7 @@ import type { TranslationResult, ClassificationResult } from "./types.js";
  * por_Latn is deliberately absent: the whole Xenova/Helsinki-NLP pt OPUS-MT
  * set (incl. roa-en group models) was withdrawn/gated on Hugging Face (401 on
  * anonymous download, verified 2026-12-02). Portuguese queries pass through
- * untranslated instead of tripping the permanent translation-failure latch.
+ * untranslated instead of tripping the translation-failure backoff.
  * scripts/check-model-availability.mjs gates every listed ID in CI.
  */
 export const OPUS_MT_REGISTRY: Record<string, string> = {
@@ -24,27 +25,46 @@ export const OPUS_MT_REGISTRY: Record<string, string> = {
 
 export const LANG_DETECT_MODEL = "onnx-community/language_detection-ONNX";
 
+const DEFAULT_ML_RETRY_BACKOFF_MS = 60_000;
+const MAX_CACHED_TRANSLATION_MODELS = 3;
+
+type TextPipeline = (text: string) => Promise<unknown>;
+
 class TranslationProvider {
-  private models = new Map<string, (text: string) => Promise<unknown>>();
-  private loadFailed = false;
+  private readonly models = new LRUCache<string, TextPipeline>({ max: MAX_CACHED_TRANSLATION_MODELS });
+  private readonly loading = new Map<string, Promise<TextPipeline | null>>();
+  private readonly failedUntil = new Map<string, number>();
 
   async translate(text: string, sourceLang: string): Promise<string> {
     const modelName = OPUS_MT_REGISTRY[sourceLang];
     if (!modelName) return text;
 
-    if (this.loadFailed) return text;
+    if ((this.failedUntil.get(modelName) ?? 0) > performance.now()) return text;
 
-    let model = this.models.get(modelName);
+    let model: TextPipeline | null | undefined = this.models.get(modelName);
     if (!model) {
-      try {
-        model = await pipeline("translation", modelName);
-        this.models.set(modelName, model);
-        console.error(`Translation model loaded: ${modelName}`);
-      } catch (e) {
-        this.loadFailed = true;
-        console.error("Translation model permanently failed:", e);
-        return text;
+      let pending = this.loading.get(modelName);
+      if (!pending) {
+        pending = Promise.resolve()
+          .then(() => pipeline("translation", modelName) as unknown as Promise<TextPipeline>)
+          .then((loaded) => {
+            this.models.set(modelName, loaded);
+            this.failedUntil.delete(modelName);
+            console.error(`Translation model loaded: ${modelName}`);
+            return loaded;
+          })
+          .catch((e) => {
+            this.failedUntil.set(modelName, performance.now() + DEFAULT_ML_RETRY_BACKOFF_MS);
+            console.error("Translation model load failed (will retry after backoff):", e);
+            return null;
+          })
+          .finally(() => {
+            this.loading.delete(modelName);
+          });
+        this.loading.set(modelName, pending);
       }
+      model = await pending;
+      if (!model) return text;
     }
     const [result] = (await model(text)) as TranslationResult[];
     return result.translation_text;
@@ -52,8 +72,9 @@ class TranslationProvider {
 }
 
 export class CrossLingualEngine {
-  private langDetector: ((text: string) => Promise<unknown>) | null = null;
-  private langDetectFailed = false;
+  private langDetector: TextPipeline | null = null;
+  private langDetectorLoading: Promise<TextPipeline | null> | null = null;
+  private langDetectFailedUntil = 0;
   private translator: TranslationProvider;
 
   constructor() {
@@ -61,19 +82,28 @@ export class CrossLingualEngine {
   }
 
   private async getLangDetector() {
-    if (this.langDetectFailed) return null;
+    if (this.langDetectFailedUntil > performance.now()) return null;
+    if (this.langDetector) return this.langDetector;
 
-    if (!this.langDetector) {
-      try {
-        this.langDetector = await pipeline("text-classification", LANG_DETECT_MODEL);
-        console.error("Language detection model loaded.");
-      } catch (e) {
-        this.langDetectFailed = true;
-        console.error("Language detection model permanently failed:", e);
-        return null;
-      }
+    if (!this.langDetectorLoading) {
+      this.langDetectorLoading = Promise.resolve()
+        .then(() => pipeline("text-classification", LANG_DETECT_MODEL) as unknown as Promise<TextPipeline>)
+        .then((detector) => {
+          this.langDetector = detector;
+          this.langDetectFailedUntil = 0;
+          console.error("Language detection model loaded.");
+          return detector;
+        })
+        .catch((e) => {
+          this.langDetectFailedUntil = performance.now() + DEFAULT_ML_RETRY_BACKOFF_MS;
+          console.error("Language detection model load failed (will retry after backoff):", e);
+          return null;
+        })
+        .finally(() => {
+          this.langDetectorLoading = null;
+        });
     }
-    return this.langDetector;
+    return this.langDetectorLoading;
   }
 
   async detectLanguage(text: string): Promise<string> {

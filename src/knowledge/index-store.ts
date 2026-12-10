@@ -74,6 +74,8 @@ export class KnowledgeIndex {
   private readonly scope: readonly [string, string, string];
   private readonly scopeWhere = "execution_mode = ? AND tenant_id = ? AND workspace_id = ?";
   private readonly docScopeWhere = "d.execution_mode = ? AND d.tenant_id = ? AND d.workspace_id = ?";
+  private readonly maxDocsPerScope: number;
+  private readonly maxBytesPerScope: number;
 
   constructor(
     dbPath: string = "websearch_cache.db",
@@ -84,12 +86,19 @@ export class KnowledgeIndex {
       embeddingProvider?: TransformersEmbeddingProvider;
       db?: Database.Database;
       embeddingQueue?: KnowledgeEmbeddingQueue;
+      maxDocsPerScope?: number;
+      maxBytesPerScope?: number;
     } = {},
   ) {
     // Omitted context is the legacy local adapter; an invalid supplied context cannot fall back.
     if ("context" in options) assertRequestContext(options.context);
     this.queue = options.embeddingQueue ?? new KnowledgeEmbeddingQueue(options.maxPendingEmbeddingChunks ?? 256);
     this.context = options.context;
+    const envDocs = Number(process.env.KNOWLEDGE_MAX_DOCS_PER_SCOPE ?? "");
+    const envBytes = Number(process.env.KNOWLEDGE_MAX_BYTES_PER_SCOPE ?? "");
+    this.maxDocsPerScope = options.maxDocsPerScope ?? (Number.isSafeInteger(envDocs) && envDocs > 0 ? envDocs : 10_000);
+    this.maxBytesPerScope =
+      options.maxBytesPerScope ?? (Number.isSafeInteger(envBytes) && envBytes > 0 ? envBytes : 50 * 1024 * 1024);
     // Share the server's provider so the model is loaded once.
     if (options.embeddingProvider) this.embeddingProvider = Promise.resolve(options.embeddingProvider);
     this.scope = this.context
@@ -203,6 +212,16 @@ export class KnowledgeIndex {
     const content = input.content.trim();
     if (!content) {
       throw new Error("ingest requires non-empty content");
+    }
+
+    const usage = this.db
+      .prepare(
+        `SELECT COUNT(*) AS docs, COALESCE(SUM(LENGTH(CAST(content AS BLOB))), 0) AS bytes FROM knowledge_docs WHERE ${this.scopeWhere}`,
+      )
+      .get(...this.scope) as { docs: number; bytes: number };
+    const incomingBytes = Buffer.byteLength(content, "utf8");
+    if (usage.docs + 1 > this.maxDocsPerScope || usage.bytes + incomingBytes > this.maxBytesPerScope) {
+      throw new InvocationError("storage_quota_exceeded");
     }
 
     const source = (input.source || "inline").trim();

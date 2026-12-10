@@ -40,7 +40,7 @@ import {
   purgeExpiredCacheRows,
   serializeScopeKey,
 } from "../storage/sqlite-handle.js";
-import { createFetchRateLimiter, createSearchRateLimiter } from "../rate-limiter.js";
+import { createFetchRateLimiter, createSearchRateLimiter, type TokenBucket } from "../rate-limiter.js";
 import type { SearchProvider } from "../providers/base.js";
 import { buildProviders, isProviderConfigurable } from "../providers/registry.js";
 import { ProviderHealthTracker } from "../providers/health.js";
@@ -150,13 +150,12 @@ try {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(1);
 }
-const searchLimiter = createSearchRateLimiter();
-const fetchLimiter = createFetchRateLimiter();
 const healthTracker = new ProviderHealthTracker();
 // Hosted mode must not retain cross-tenant raw queries in a shared process-wide trace list.
 const traces = new SearchTraceHistory(0);
 const intentDetector = new SearchIntentDetector();
 const embeddingProvider = new TransformersEmbeddingProvider(undefined, { loadWaitMs: 0 });
+embeddingProvider.warmUp();
 const defaultProviders = (process.env.BRAVE_SEARCH_API_KEY ?? "").trim()
   ? "brave,duckduckgo,marginalia,bing"
   : "duckduckgo,marginalia,bing";
@@ -259,18 +258,22 @@ const cleanupTimer = setInterval(() => {
 }, cleanupIntervalMs);
 cleanupTimer.unref();
 
-// Context-free in-memory page caches per (tenant, workspace). No RequestContext
-// or SQLite handle is ever stored in a cross-request cache; each request gets
-// lightweight facades bound to its active RequestContext over `sharedDb`.
-const scopePageCaches = new ScopeCache<LRUCache<string, FetchArticle>>({
-  maxEntries: maxScopeCaches,
-  onClose: (cache) => cache.clear(),
+// Shared byte-bounded page cache (64 MiB cap) keyed by scope + URL so memory
+// stays strictly bounded regardless of active tenant count.
+const sharedPageCache = new LRUCache<string, FetchArticle>({
+  max: 500,
+  maxSize: 64 * 1024 * 1024,
+  sizeCalculation: (article) =>
+    Math.max(1, (article.fullText.length + article.content.length + article.title.length) * 2),
+  ttl: 10 * 60 * 1000,
 });
-const pageCacheFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
-  scopePageCaches.get(
-    serializeScopeKey(context.tenantId, context.workspaceId),
-    () => new LRUCache<string, FetchArticle>({ max: 100, ttl: 10 * 60 * 1000 }),
-  );
+// Per-tenant/workspace search and fetch rate limiters prevent noisy-neighbor DoS.
+const scopeSearchLimiters = new ScopeCache<TokenBucket>({ maxEntries: maxScopeCaches });
+const scopeFetchLimiters = new ScopeCache<TokenBucket>({ maxEntries: maxScopeCaches });
+const searchLimiterFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
+  scopeSearchLimiters.get(serializeScopeKey(context.tenantId, context.workspaceId), () => createSearchRateLimiter());
+const fetchLimiterFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
+  scopeFetchLimiters.get(serializeScopeKey(context.tenantId, context.workspaceId), () => createFetchRateLimiter());
 const searchCacheFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
   new SemanticCache(embeddingProvider, new SQLiteVectorStore(appDb, { context, db: sharedDb }), 0.75, intentDetector);
 const fetcherFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
@@ -280,7 +283,8 @@ const fetcherFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
     fetchWaitUntil,
     readerFallbackUrl,
     detectIntent: null,
-    pageCache: pageCacheFor(context),
+    pageCache: sharedPageCache,
+    pageCacheKeyPrefix: `${serializeScopeKey(context.tenantId, context.workspaceId)}\0`,
   });
 
 const memoryHandlers = {
@@ -302,7 +306,7 @@ const searchToolFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
   const cache = searchCacheFor(context);
   const fetcher = fetcherFor(context);
   return createSearchHandler({
-    searchLimiter,
+    searchLimiter: searchLimiterFor(context),
     cache: () => cache,
     providers: () => sharedProviders,
     healthTracker: () => healthTracker,
@@ -316,7 +320,7 @@ const searchToolFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
 const fetchToolFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) => {
   const fetcher = fetcherFor(context);
   return createFetchHandler({
-    fetchLimiter,
+    fetchLimiter: fetchLimiterFor(context),
     fetchContent: (url: string, forceRefresh: boolean, signal?: AbortSignal) =>
       fetcher.fetchContent(url, forceRefresh, signal),
   });
@@ -331,13 +335,14 @@ const knowledgeFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) => 
   const entityGraph = new EntityGraph(appDb, { context, db: sharedDb });
   const fetcher = fetcherFor(context);
   const embed = (text: string, signal?: AbortSignal) => embeddingProvider.getEmbedding(text, { signal });
+  const tenantFetchLimiter = fetchLimiterFor(context);
   const handlers = createKnowledgeHandlers({
     knowledgeIndex,
     entityGraph,
     embed,
     fetchContent: (url: string, forceRefresh: boolean, signal?: AbortSignal) =>
       fetcher.fetchContent(url, forceRefresh, signal),
-    fetchLimiter,
+    fetchLimiter: tenantFetchLimiter,
     allowedDirs: () => [],
     context,
   });
@@ -345,7 +350,7 @@ const knowledgeFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) => 
     search: async (innerArgs: unknown, signal?: AbortSignal) => searchToolFor(context)(innerArgs, signal),
     fetchContent: (url: string, forceRefresh: boolean, signal?: AbortSignal) =>
       fetcher.fetchContent(url, forceRefresh, signal),
-    fetchLimiter,
+    fetchLimiter: tenantFetchLimiter,
     knowledgeIndex,
     entityGraph,
     embed,
@@ -444,6 +449,7 @@ function hostedStatus(context: Parameters<TenantStoreCache["memoryFor"]>[0]): To
   return textResult(summary, payload);
 }
 
+const requestTimeoutMs = Number(process.env.HOSTED_REQUEST_TIMEOUT_MS ?? "30000");
 const server = createServer(
   createHostedHttpAuthHandler({
     authorization: {
@@ -463,7 +469,7 @@ const server = createServer(
       "knowledge:write",
       "status:read",
     ],
-    requestTimeoutMs: Number(process.env.HOSTED_REQUEST_TIMEOUT_MS ?? "30000"),
+    requestTimeoutMs,
     probes: {
       isReady: async () => {
         if (isShuttingDown || !sharedDb.open) return false;
@@ -562,7 +568,9 @@ const shuttingDown = (exitCode = 0): Promise<void> => {
     await browserManager.close();
     clearInterval(cleanupTimer);
     metrics.close();
-    scopePageCaches.closeAll();
+    sharedPageCache.clear();
+    scopeSearchLimiters.closeAll();
+    scopeFetchLimiters.closeAll();
     try {
       await embeddingQueue.flush();
     } catch (error) {
@@ -600,6 +608,10 @@ process.on("uncaughtException", (error) => {
   void shuttingDown(1);
 });
 
+server.headersTimeout = 10_000;
+server.requestTimeout = Math.max(15_000, requestTimeoutMs + 5_000);
+server.keepAliveTimeout = 5_000;
+server.maxConnections = 512;
 server.on("error", (error) => {
   logEvent("error", "hosted_http_server_error", { error });
   void shuttingDown(1);

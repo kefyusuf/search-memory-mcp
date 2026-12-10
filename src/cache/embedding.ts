@@ -12,25 +12,33 @@ export const DEFAULT_EMBEDDING_MODEL = "Xenova/paraphrase-multilingual-MiniLM-L1
 
 export class TransformersEmbeddingProvider implements IEmbeddingProvider {
   private extractorLoading: Promise<FeatureExtractor | null> | null = null;
-  private extractorFailed = false;
+  private extractorFailedUntil = 0;
+  private readonly retryBackoffMs: number;
   private modelName: string;
   private readonly maxConcurrentInferences: number;
   private readonly maxQueuedInferences: number;
   private activeInferences = 0;
-  private readonly inferenceWaiters: Array<{ resolve: () => void; cleanup: () => void }> = [];
+  private readonly highPriorityWaiters: Array<{ resolve: () => void; cleanup: () => void }> = [];
+  private readonly lowPriorityWaiters: Array<{ resolve: () => void; cleanup: () => void }> = [];
   /** How long a query waits for the model; undefined waits until it is loaded. */
   private readonly loadWaitMs?: number;
   private extractorReady = false;
 
   constructor(
     modelName: string = DEFAULT_EMBEDDING_MODEL,
-    options: { maxConcurrentInferences?: number; maxQueuedInferences?: number; loadWaitMs?: number } = {},
+    options: {
+      maxConcurrentInferences?: number;
+      maxQueuedInferences?: number;
+      loadWaitMs?: number;
+      retryBackoffMs?: number;
+    } = {},
   ) {
     this.modelName = modelName;
     // Loading takes seconds from disk and minutes on the first download. Queries made
     // meanwhile get no vector (keyword-only search) instead of waiting for it;
     // background work passes waitForModel to wait for the model instead.
     this.loadWaitMs = options.loadWaitMs;
+    this.retryBackoffMs = options.retryBackoffMs ?? 60_000;
     this.maxConcurrentInferences = options.maxConcurrentInferences ?? 1;
     this.maxQueuedInferences = options.maxQueuedInferences ?? 32;
     if (
@@ -43,8 +51,12 @@ export class TransformersEmbeddingProvider implements IEmbeddingProvider {
     }
   }
 
+  private isInBackoff(): boolean {
+    return this.extractorFailedUntil > performance.now();
+  }
+
   private async getExtractor() {
-    if (this.extractorFailed) return null;
+    if (this.isInBackoff()) return null;
 
     if (!this.extractorLoading) {
       // Publish the promise before starting the loader so concurrent callers share it.
@@ -52,11 +64,13 @@ export class TransformersEmbeddingProvider implements IEmbeddingProvider {
         .then(() => pipeline("feature-extraction", this.modelName))
         .then((extractor) => {
           this.extractorReady = true;
+          this.extractorFailedUntil = 0;
           return extractor;
         })
         .catch((e) => {
-          this.extractorFailed = true;
-          console.error("Embedding model permanently failed:", e);
+          this.extractorFailedUntil = performance.now() + this.retryBackoffMs;
+          this.extractorLoading = null;
+          console.error("Embedding model load failed (will retry after backoff):", e);
           return null;
         });
     }
@@ -93,7 +107,7 @@ export class TransformersEmbeddingProvider implements IEmbeddingProvider {
     }
   }
 
-  private acquireInference(signal?: AbortSignal): Promise<void> {
+  private acquireInference(priority: "high" | "low", signal?: AbortSignal): Promise<void> {
     if (signal?.aborted) {
       return Promise.reject(new InvocationError("cancelled"));
     }
@@ -101,13 +115,14 @@ export class TransformersEmbeddingProvider implements IEmbeddingProvider {
       this.activeInferences++;
       return Promise.resolve();
     }
-    if (this.inferenceWaiters.length >= this.maxQueuedInferences) {
+    if (this.highPriorityWaiters.length + this.lowPriorityWaiters.length >= this.maxQueuedInferences) {
       return Promise.reject(new InvocationError("embedding_capacity_exceeded"));
     }
+    const queue = priority === "high" ? this.highPriorityWaiters : this.lowPriorityWaiters;
     return new Promise((resolve, reject) => {
       const onAbort = () => {
-        const index = this.inferenceWaiters.indexOf(waiter);
-        if (index >= 0) this.inferenceWaiters.splice(index, 1);
+        const index = queue.indexOf(waiter);
+        if (index >= 0) queue.splice(index, 1);
         reject(new InvocationError("cancelled"));
       };
       const waiter = {
@@ -116,16 +131,17 @@ export class TransformersEmbeddingProvider implements IEmbeddingProvider {
           signal?.removeEventListener("abort", onAbort);
         },
       };
-      this.inferenceWaiters.push(waiter);
+      queue.push(waiter);
       signal?.addEventListener("abort", onAbort, { once: true });
     });
   }
 
   private releaseInference(): void {
-    const next = this.inferenceWaiters.shift();
+    // Interactive query waiters always run ahead of background indexing waiters.
+    const next = this.highPriorityWaiters.shift() ?? this.lowPriorityWaiters.shift();
     if (next) {
       next.cleanup();
-      next.resolve(); // Transfer the occupied slot; new arrivals cannot jump the FIFO queue.
+      next.resolve(); // Transfer the occupied slot; new arrivals cannot jump the queue.
     } else {
       this.activeInferences--;
     }
@@ -140,12 +156,13 @@ export class TransformersEmbeddingProvider implements IEmbeddingProvider {
     throwIfAborted(signal);
     // A query that will not wait for the model returns before taking an inference slot.
     if (!waitForModel && this.loadWaitMs !== undefined && !(await this.waitForExtractor(signal))) return [];
-    await this.acquireInference(signal);
+    const priority = waitForModel ? "low" : "high";
+    await this.acquireInference(priority, signal);
     try {
       throwIfAborted(signal);
       const extractor = await this.getExtractor();
       throwIfAborted(signal);
-      if (!extractor || this.extractorFailed) return [];
+      if (!extractor || this.isInBackoff()) return [];
       const output = await extractor(text, { pooling: "mean", normalize: true });
       return Array.from(output.data, (value) => Number(value));
     } finally {
@@ -154,6 +171,6 @@ export class TransformersEmbeddingProvider implements IEmbeddingProvider {
   }
 
   isAvailable(): boolean {
-    return !this.extractorFailed;
+    return !this.isInBackoff();
   }
 }

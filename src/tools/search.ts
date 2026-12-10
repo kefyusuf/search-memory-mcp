@@ -10,6 +10,7 @@ import type { SearchProvider } from "../providers/base.js";
 import type { ProviderHealthTracker } from "../providers/health.js";
 import type { TokenBucket } from "../rate-limiter.js";
 import { throwIfAborted } from "../runtime/request-context.js";
+import { SingleFlight } from "../runtime/single-flight.js";
 import { filterResultsByDate } from "../search/date-filter.js";
 import { executeProviderSearch, executeSearchPlan, type ProviderAttempt } from "../search/executor.js";
 import { detectHeuristicIntent } from "../search/heuristics.js";
@@ -87,6 +88,7 @@ export type SearchToolDeps = {
 
 export function createSearchHandler(deps: SearchToolDeps) {
   const { searchLimiter, intentDetector, crossLingual, reranker, traces } = deps;
+  const inflightSearches = new SingleFlight<SearchResultItem[]>();
 
   const finalizeTrace = (trace: SearchTrace, resultCount: number): void => {
     const snapshot = trace.toJSON();
@@ -283,34 +285,38 @@ export function createSearchHandler(deps: SearchToolDeps) {
       ? (candidates: SearchResultItem[]) => filterSearchResultsByDomain(candidates, normalizedDomain)
       : undefined;
     trace.startStage("providers");
-    const resultSets = await Promise.all(
-      queries.map((variant) => {
-        const providerQuery = normalizedDomain ? `${variant} site:${normalizedDomain}` : variant;
-        return searchPlan
-          ? executeSearchPlan({
-              providers,
-              query: providerQuery,
-              locale: queryLocale,
-              plan: searchPlan,
-              healthTracker: deps.healthTracker(),
-              resultFilter: domainResultFilter,
-              onAttempt,
-              signal,
-            })
-          : executeProviderSearch({
-              providers,
-              query: providerQuery,
-              locale: queryLocale,
-              strategy: strategy === "aggregate" ? "aggregate" : "fallback",
-              healthTracker: deps.healthTracker(),
-              resultFilter: domainResultFilter,
-              onAttempt,
-              signal,
-            });
-      }),
-    );
+    const flightKey = `${cacheNamespace}\0${cacheKey}`;
+    const executeProviders = async (): Promise<SearchResultItem[]> => {
+      const resultSets = await Promise.all(
+        queries.map((variant) => {
+          const providerQuery = normalizedDomain ? `${variant} site:${normalizedDomain}` : variant;
+          return searchPlan
+            ? executeSearchPlan({
+                providers,
+                query: providerQuery,
+                locale: queryLocale,
+                plan: searchPlan,
+                healthTracker: deps.healthTracker(),
+                resultFilter: domainResultFilter,
+                onAttempt,
+                signal,
+              })
+            : executeProviderSearch({
+                providers,
+                query: providerQuery,
+                locale: queryLocale,
+                strategy: strategy === "aggregate" ? "aggregate" : "fallback",
+                healthTracker: deps.healthTracker(),
+                resultFilter: domainResultFilter,
+                onAttempt,
+                signal,
+              });
+        }),
+      );
+      return resultSets.length > 1 ? fuseQueryResults(resultSets) : resultSets[0];
+    };
+    const rawResults = await inflightSearches.run(flightKey, executeProviders);
     throwIfAborted(signal);
-    const rawResults = resultSets.length > 1 ? fuseQueryResults(resultSets) : resultSets[0];
     trace.endStage("providers", {
       status: rawResults.length > 0 ? "ok" : "empty",
       resultCount: rawResults.length,

@@ -40,26 +40,37 @@ export const DEFAULT_INTENT_MODEL = "Xenova/nli-deberta-v3-xsmall";
 export class SearchIntentClassifier implements IntentClassifier {
   private classifier: ZeroShotRunner | null = null;
   private classifierLoadPromise: Promise<ZeroShotRunner | null> | null = null;
-  private classifierLoadFailed = false;
+  private classifierFailedUntil = 0;
+  private readonly retryBackoffMs: number;
+  private readonly maxConcurrent: number;
+  private readonly maxQueued: number;
+  private active = 0;
+  private readonly waiters: Array<() => void> = [];
 
   constructor(
     private readonly modelName = DEFAULT_INTENT_MODEL,
     private readonly loadPipeline: PipelineLoader = pipeline as unknown as PipelineLoader,
-  ) {}
+    options: { retryBackoffMs?: number; maxConcurrent?: number; maxQueued?: number } = {},
+  ) {
+    this.retryBackoffMs = options.retryBackoffMs ?? 60_000;
+    this.maxConcurrent = options.maxConcurrent ?? 2;
+    this.maxQueued = options.maxQueued ?? 16;
+  }
 
   private async getClassifier(): Promise<ZeroShotRunner | null> {
-    if (this.classifierLoadFailed) return null;
+    if (this.classifierFailedUntil > performance.now()) return null;
     if (this.classifier) return this.classifier;
 
     if (!this.classifierLoadPromise) {
       this.classifierLoadPromise = this.loadPipeline("zero-shot-classification", this.modelName)
         .then((classifier) => {
           this.classifier = classifier;
+          this.classifierFailedUntil = 0;
           return classifier;
         })
         .catch((error) => {
-          this.classifierLoadFailed = true;
-          console.error("Intent classification model permanently failed:", error);
+          this.classifierFailedUntil = performance.now() + this.retryBackoffMs;
+          console.error("Intent classification model load failed (will retry after backoff):", error);
           return null;
         })
         .finally(() => {
@@ -70,16 +81,39 @@ export class SearchIntentClassifier implements IntentClassifier {
     return this.classifierLoadPromise;
   }
 
-  async classify(query: string): Promise<SearchIntent> {
-    const classifier = await this.getClassifier();
-    if (!classifier) return "general";
+  private acquireSlot(): Promise<boolean> {
+    if (this.active < this.maxConcurrent) {
+      this.active += 1;
+      return Promise.resolve(true);
+    }
+    if (this.waiters.length >= this.maxQueued) {
+      return Promise.resolve(false);
+    }
+    return new Promise((resolve) => {
+      this.waiters.push(() => resolve(true));
+    });
+  }
 
+  private releaseSlot(): void {
+    const next = this.waiters.shift();
+    if (next) next();
+    else this.active -= 1;
+  }
+
+  async classify(query: string): Promise<SearchIntent> {
+    const acquired = await this.acquireSlot();
+    if (!acquired) return "general";
     try {
+      const classifier = await this.getClassifier();
+      if (!classifier) return "general";
+
       const output = await classifier(query, LABELS);
       return LABEL_TO_INTENT[output.labels[0]] ?? "general";
     } catch (error) {
       console.error("Intent classification error:", error);
       return "general";
+    } finally {
+      this.releaseSlot();
     }
   }
 }

@@ -74,13 +74,15 @@ export const DEFAULT_RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2";
 
 export class CrossEncoderReranker {
   private pipeline: CrossEncoderPipeline | null = null;
-  private loadFailed = false;
+  private loadFailedUntil = 0;
+  private readonly retryBackoffMs: number;
   private loadPromise: Promise<CrossEncoderPipeline | null> | null = null;
   private readonly modelName: string;
   private readonly loadPipeline: (task: string, model: string) => Promise<CrossEncoderPipeline>;
 
-  constructor(options?: CrossEncoderRerankerOptions) {
+  constructor(options?: CrossEncoderRerankerOptions & { retryBackoffMs?: number }) {
     this.modelName = options?.modelName ?? DEFAULT_RERANK_MODEL;
+    this.retryBackoffMs = options?.retryBackoffMs ?? 60_000;
     this.loadPipeline =
       options?.loadPipeline ??
       (async (task: string, model: string) => {
@@ -90,22 +92,23 @@ export class CrossEncoderReranker {
   }
 
   isAvailable(): boolean {
-    return this.pipeline !== null && !this.loadFailed;
+    return this.pipeline !== null && this.loadFailedUntil <= performance.now();
   }
 
   private async getPipeline(): Promise<CrossEncoderPipeline | null> {
-    if (this.loadFailed) return null;
+    if (this.loadFailedUntil > performance.now()) return null;
     if (this.pipeline) return this.pipeline;
 
     if (!this.loadPromise) {
       this.loadPromise = this.loadPipeline("text-classification", this.modelName)
         .then((loaded) => {
           this.pipeline = loaded;
+          this.loadFailedUntil = 0;
           return loaded;
         })
         .catch((error) => {
-          this.loadFailed = true;
-          console.error("Cross-encoder model permanently failed:", error);
+          this.loadFailedUntil = performance.now() + this.retryBackoffMs;
+          console.error("Cross-encoder model load failed (will retry after backoff):", error);
           return null;
         })
         .finally(() => {
