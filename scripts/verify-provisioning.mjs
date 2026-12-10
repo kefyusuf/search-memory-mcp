@@ -333,7 +333,7 @@ try {
   assert.match(panelAnonymous.headers["content-security-policy"] ?? "", /script-src 'nonce-/);
   assert.match(panelAnonymous.headers["content-security-policy"] ?? "", /frame-ancestors 'none'/);
   checks++;
-  assert.match(panelAnonymous.text, /Hosted Pilot Paneli/);
+  assert.match(panelAnonymous.text, /Hosted Pilot Panel/);
   assert.match(panelAnonymous.text, /mcp\.example\.com/);
   checks++;
   const usageAnonymous = await rawSend(adminPort, "/admin/usage", {}, "GET");
