@@ -27,7 +27,13 @@ import { ToolDispatcher } from "./runtime/tool-dispatcher.js";
 import { BrowserManager } from "./runtime/browser-manager.js";
 import { checkSqliteBinding } from "./runtime/native-check.js";
 import { resolveCacheDbPath } from "./runtime/db-path.js";
-import { closeSharedSqlite, openSharedSqlite } from "./storage/sqlite-handle.js";
+import {
+  checkSqliteIntegrity,
+  closeSharedSqlite,
+  openSharedSqlite,
+  rebuildDisposableCacheTables,
+  runLocalSqliteMigrations,
+} from "./storage/sqlite-handle.js";
 import { logEvent } from "./observability/logger.js";
 import { closeGuardedHttpAgents } from "./security/guarded-fetch.js";
 import { TOOL_DEFINITIONS } from "./tools/definitions.js";
@@ -119,14 +125,34 @@ export class WebSearchServer {
     const embeddingProvider = new TransformersEmbeddingProvider(undefined, { loadWaitMs: 0 });
     this.embeddingProvider = embeddingProvider;
     this.db = openSharedSqlite(this.cacheDbPath);
-    const vectorStore = new SQLiteVectorStore(this.cacheDbPath, { db: this.db });
-    this.cache = new SemanticCache(embeddingProvider, vectorStore, 0.75, this.intentDetector);
-    this.knowledgeIndex = new KnowledgeIndex(this.cacheDbPath, { embeddingProvider, db: this.db });
-    this.sessionMemory = new SessionMemory(this.cacheDbPath, {
-      maxNotes: parseMaxNotes(process.env.MEMORY_MAX_NOTES),
-      db: this.db,
-    });
-    this.entityGraph = new EntityGraph(this.cacheDbPath, { db: this.db });
+    try {
+      const integrity = checkSqliteIntegrity(this.db);
+      if (!integrity.ok) {
+        logEvent("warn", "sqlite_integrity_failed_rebuilding_cache", {
+          dbPath: this.cacheDbPath,
+          messages: integrity.messages,
+        });
+        rebuildDisposableCacheTables(this.db);
+        const recheck = checkSqliteIntegrity(this.db);
+        if (!recheck.ok) {
+          throw new Error(
+            `Local SQLite database at ${this.cacheDbPath} failed integrity_check (${recheck.messages.join("; ")}). Back up and remove or repair the file before restarting.`,
+          );
+        }
+      }
+      runLocalSqliteMigrations(this.db);
+      const vectorStore = new SQLiteVectorStore(this.cacheDbPath, { db: this.db });
+      this.cache = new SemanticCache(embeddingProvider, vectorStore, 0.75, this.intentDetector);
+      this.knowledgeIndex = new KnowledgeIndex(this.cacheDbPath, { embeddingProvider, db: this.db });
+      this.sessionMemory = new SessionMemory(this.cacheDbPath, {
+        maxNotes: parseMaxNotes(process.env.MEMORY_MAX_NOTES),
+        db: this.db,
+      });
+      this.entityGraph = new EntityGraph(this.cacheDbPath, { db: this.db });
+    } catch (error) {
+      closeSharedSqlite(this.db);
+      throw error;
+    }
 
     if (getEnvBool("ENABLE_RERANKER", false)) {
       this.reranker = new CrossEncoderReranker();
@@ -402,7 +428,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error(sqliteHelp);
     process.exit(1);
   }
-  const server = new WebSearchServer();
+  let server: WebSearchServer;
+  try {
+    server = new WebSearchServer();
+  } catch (error) {
+    logEvent("error", "local_initialization_failed", { error });
+    process.exit(1);
+  }
   process.on("unhandledRejection", (reason) => {
     logEvent("error", "local_unhandled_rejection", { error: reason instanceof Error ? reason : String(reason) });
     process.exit(1);

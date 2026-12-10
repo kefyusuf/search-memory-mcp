@@ -1,4 +1,5 @@
 export function cosineSimilarity(vecA: number[], vecB: number[]): number {
+  if (vecA.length === 0 || vecA.length !== vecB.length) return 0;
   let dotProduct = 0;
   let normA = 0;
   let normB = 0;
