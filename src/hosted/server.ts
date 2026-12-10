@@ -230,6 +230,13 @@ const resolver = new PostgresMembershipResolver({
   lookupTimeoutMs,
   ssl: dbSsl,
 });
+try {
+  await resolver.verifySchema();
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  await resolver.close().catch(() => {});
+  process.exit(1);
+}
 const sharedDb = openSharedSqlite(appDb);
 const embeddingQueue = new KnowledgeEmbeddingQueue();
 const storeCache = new TenantStoreCache({ appDbPath: appDb, maxStores: maxTenantStores, db: sharedDb });
