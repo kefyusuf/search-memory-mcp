@@ -94,6 +94,8 @@ jobs:
 
       - name: Clean up SearXNG
         if: always() && steps.changes.outputs.docker == 'true'
+        env:
+          SEARXNG_SECRET: ci-only-secret
         run: docker compose --profile searxng down --volumes
 
       - name: Image tags
