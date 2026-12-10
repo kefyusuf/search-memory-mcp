@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { generateKeyPair } from "jose";
+import { decodeJwt, decodeProtectedHeader, generateKeyPair } from "jose";
 
 // Mock pg at the driver boundary; the provisioning HTTP API is the seam under test.
-const { queryMock } = vi.hoisted(() => ({ queryMock: vi.fn() }));
+const { queryMock, poolConfigs } = vi.hoisted(() => ({
+  queryMock: vi.fn(),
+  poolConfigs: [] as Array<Record<string, unknown>>,
+}));
 vi.mock("pg", () => ({
   Pool: class {
+    constructor(config: Record<string, unknown>) {
+      poolConfigs.push(config);
+    }
     on() {}
     query(...args: unknown[]) {
       return queryMock(...args);
@@ -48,6 +54,7 @@ async function call(method: string, path: string, body?: unknown, token: string 
 
 beforeEach(async () => {
   queryMock.mockReset();
+  poolConfigs.length = 0;
   mockDb();
   const pair = await generateKeyPair("ES256");
   server = await startProvisioningServer({
@@ -58,6 +65,7 @@ beforeEach(async () => {
     audience: "https://mcp.test",
     tokenPrivateKey: pair.privateKey,
     tokenAlgorithm: "ES256",
+    tokenKid: "pilot-key-1",
     usageSnapshot: () => ({ since: new Date().toISOString(), totals: { calls: 0, errors: 0 }, scopes: [] }),
   });
 });
@@ -256,5 +264,104 @@ describe("issue #173: panel access flow, security headers, and CSRF defenses", (
       body: JSON.stringify({ workspaceId: "ws-ok" }),
     });
     expect(ok.status).toBe(200);
+  });
+});
+
+describe("issue #172: pilot JWT claims, DB pool hardening, scoping, and conflict accuracy", () => {
+  it("mints pilot JWTs with jti, iat, kid, and workspace binding", async () => {
+    const res = await call("POST", "/admin/tokens", { principalId: "alice", workspaceId: "ws-alpha", ttlDays: 3 });
+    expect(res.status).toBe(200);
+    const jwt = String(res.json?.token);
+    const header = decodeProtectedHeader(jwt);
+    const claims = decodeJwt(jwt);
+
+    expect(header.kid).toBe("pilot-key-1");
+    expect(header.typ).toBe("at+jwt");
+    expect(typeof claims.jti).toBe("string");
+    expect((claims.jti as string).length).toBeGreaterThan(0);
+    expect(typeof claims.iat).toBe("number");
+    expect(claims.workspace).toBe("ws-alpha");
+  });
+
+  it("validates permissions against the ToolPermission allowlist with 400", async () => {
+    const res = await call("POST", "/admin/memberships", {
+      principalId: "p1",
+      workspaceId: "w1",
+      permissions: ["memory:read", "admin:all"],
+    });
+    expect(res.status).toBe(400);
+    expect(res.json?.error).toBe("invalid_permissions");
+  });
+
+  it("scopes GET /admin/workspaces memberships by issuer with bounded pagination", async () => {
+    const res = await call("GET", "/admin/workspaces?limit=25&offset=10");
+    expect(res.status).toBe(200);
+    const membershipCall = queryMock.mock.calls.find(([sql]) =>
+      String(sql).includes("FROM mcp_identity.workspace_memberships"),
+    );
+    expect(membershipCall).toBeDefined();
+    expect(String(membershipCall![0])).toMatch(/WHERE\s+issuer\s*=\s*\$1/i);
+    expect(String(membershipCall![0])).toMatch(/LIMIT\s+\$2\s+OFFSET\s+\$3/i);
+    expect(membershipCall![1]).toEqual(["https://issuer.test", 25, 10]);
+
+    const badPage = await call("GET", "/admin/workspaces?limit=9999");
+    expect(badPage.status).toBe(400);
+  });
+
+  it("reports accurate conflict/created status on workspace and membership mutations", async () => {
+    queryMock.mockImplementation(async (sql: string) => {
+      if (sql.startsWith("INSERT INTO mcp_identity.workspaces")) {
+        return { rowCount: 0, rows: [] };
+      }
+      if (sql.startsWith("SELECT 1 FROM mcp_identity.workspaces")) {
+        return { rowCount: 1, rows: [] };
+      }
+      if (sql.startsWith("INSERT INTO mcp_identity.workspace_memberships")) {
+        return { rowCount: 1, rows: [{ created: false }] };
+      }
+      return { rowCount: 0, rows: [] };
+    });
+
+    const dupWs = await call("POST", "/admin/workspaces", { workspaceId: "ws-existing" });
+    expect(dupWs.status).toBe(409);
+    expect(dupWs.json?.created).toBe(false);
+
+    const reactivated = await call("POST", "/admin/memberships", { principalId: "p1", workspaceId: "ws-existing" });
+    expect(reactivated.status).toBe(200);
+    expect(reactivated.json).toMatchObject({ ok: true, created: false, reactivated: true });
+
+    // Already-active conflict -> 409.
+    queryMock.mockImplementation(async (sql: string) => {
+      if (sql.startsWith("SELECT 1 FROM mcp_identity.workspaces")) return { rowCount: 1, rows: [] };
+      if (sql.startsWith("INSERT INTO mcp_identity.workspace_memberships")) return { rowCount: 0, rows: [] };
+      return { rowCount: 0, rows: [] };
+    });
+    const dupMem = await call("POST", "/admin/memberships", { principalId: "p1", workspaceId: "ws-existing" });
+    expect(dupMem.status).toBe(409);
+    expect(dupMem.json?.created).toBe(false);
+  });
+
+  it("enforces validConnection and hardened pool timeouts/keepAlive on provisioning DB pool", async () => {
+    expect(poolConfigs[0]).toMatchObject({
+      max: expect.any(Number),
+      idleTimeoutMillis: expect.any(Number),
+      statement_timeout: expect.any(Number),
+      query_timeout: expect.any(Number),
+      keepAlive: true,
+    });
+
+    const pair = await generateKeyPair("ES256");
+    await expect(
+      startProvisioningServer({
+        adminPort: 0,
+        adminToken: ADMIN_TOKEN,
+        operatorDatabaseUrl: "postgres://operator@db.remote.example/prod",
+        issuer: "https://issuer.test",
+        audience: "https://mcp.test",
+        tokenPrivateKey: pair.privateKey,
+        tokenAlgorithm: "ES256",
+        usageSnapshot: () => ({ since: new Date().toISOString(), totals: { calls: 0, errors: 0 }, scopes: [] }),
+      }),
+    ).rejects.toThrow("invalid_provisioning_database");
   });
 });

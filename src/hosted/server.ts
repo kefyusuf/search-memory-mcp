@@ -20,6 +20,11 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprot
 import { PostgresMembershipResolver } from "../identity/postgres-membership.js";
 import { InvocationError } from "../runtime/request-context.js";
 import { createHostedHttpAuthHandler } from "../runtime/hosted-http-auth.js";
+import {
+  JwtVerificationKeyRing,
+  type JwtSignatureAlgorithm,
+  type JwtVerificationKey,
+} from "../runtime/jwt-key-ring.js";
 import { ToolDispatcher } from "../runtime/tool-dispatcher.js";
 import { InMemoryInvocationAdmission, type RateLimits } from "../runtime/invocation-admission.js";
 import { TransformersEmbeddingProvider } from "../cache/embedding.js";
@@ -49,7 +54,15 @@ import { textResult, type ToolResult } from "../tools/types.js";
 import { BrowserManager } from "../runtime/browser-manager.js";
 import { TenantStoreCache, ScopeCache } from "./tenant-stores.js";
 import { UsageCounters } from "./usage.js";
-import { isValidAdminToken, resolveAdminBind, resolveAdminRateLimit, resolveRateLimits } from "./config.js";
+import {
+  deriveKeyId,
+  isValidAdminToken,
+  resolveAdditionalPublicKeySpecs,
+  resolveAdminBind,
+  resolveAdminRateLimit,
+  resolvePostgresSsl,
+  resolveRateLimits,
+} from "./config.js";
 import { startProvisioningServer } from "./provisioning.js";
 import { ContentFetcher, validateReaderFallbackUrl, type FetchArticle } from "../fetch-module.js";
 
@@ -149,6 +162,14 @@ if (process.env.HOSTED_SKIP_BROWSER_PREFLIGHT !== "1") {
   }
 }
 
+let dbSsl: ReturnType<typeof resolvePostgresSsl>;
+try {
+  dbSsl = resolvePostgresSsl(process.env);
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
+}
+
 // Extractable import is required by the key-pair match check below; the key
 // is already process-readable from the PEM file, so this is not a weakening.
 const verificationKey = await importSPKI(keyPem, algorithm, { extractable: true }).catch((error: unknown) => {
@@ -157,12 +178,29 @@ const verificationKey = await importSPKI(keyPem, algorithm, { extractable: true 
   );
   process.exit(1);
 });
+const primaryKid = (process.env.HOSTED_PUBLIC_KEY_KID ?? "").trim() || deriveKeyId(keyPem);
+let keyRing: JwtVerificationKeyRing;
+try {
+  const ringEntries: JwtVerificationKey[] = [{ kid: primaryKid, key: verificationKey }];
+  for (const extra of resolveAdditionalPublicKeySpecs(process.env)) {
+    const extraPem = readFileSync(extra.file, "utf8");
+    const extraKey = await importSPKI(extraPem, algorithm, { extractable: true });
+    ringEntries.push({ kid: extra.kid, key: extraKey });
+  }
+  keyRing = new JwtVerificationKeyRing(algorithm as JwtSignatureAlgorithm, ringEntries);
+} catch (error) {
+  console.error(
+    `Hosted JWT verification key ring failed validation: ${error instanceof Error ? error.message : String(error)}`,
+  );
+  process.exit(1);
+}
 
 const resolver = new PostgresMembershipResolver({
   connectionString: membershipUrl,
   issuer,
   maxConcurrentLookups: lookupConcurrency,
   lookupTimeoutMs,
+  ssl: dbSsl,
 });
 const sharedDb = openSharedSqlite(appDb);
 const embeddingQueue = new KnowledgeEmbeddingQueue();
@@ -287,6 +325,7 @@ const knowledgeFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) => 
     fetchContent: (url: string, forceRefresh: boolean) => fetcher.fetchContent(url, forceRefresh),
     fetchLimiter,
     allowedDirs: () => [],
+    context,
   });
   const research = createResearchHandler({
     search: async (innerArgs: unknown) => searchToolFor(context)(innerArgs),
@@ -295,6 +334,7 @@ const knowledgeFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) => 
     knowledgeIndex,
     entityGraph,
     embed,
+    context,
   });
   return { knowledgeIndex, entityGraph, handlers, research };
 };
@@ -395,7 +435,7 @@ const server = createServer(
       issuer,
       audience,
       algorithm: algorithm as "ES256" | "RS256" | "EdDSA",
-      verificationKey,
+      verificationKey: keyRing,
       resolveMembership: resolver.resolveMembership,
     },
     allowedOrigins,
@@ -406,6 +446,7 @@ const server = createServer(
       "content:read",
       "knowledge:read",
       "knowledge:write",
+      "status:read",
     ],
     requestTimeoutMs: Number(process.env.HOSTED_REQUEST_TIMEOUT_MS ?? "30000"),
     onAuthorized: async (req, res, context) => {
@@ -501,13 +542,13 @@ if (adminPort !== null) {
   // Key-pair probe: a token signed by the mint key must verify with the
   // hosted server's verification key; a mismatched pair is a startup error.
   const probe = await new SignJWT({ probe: true })
-    .setProtectedHeader({ alg: algorithm, typ: "JWT" })
+    .setProtectedHeader({ alg: algorithm, typ: "JWT", kid: primaryKid })
     .setIssuedAt()
     .setIssuer("keypair-probe")
     .setExpirationTime("5m")
     .sign(tokenPrivateKey);
   try {
-    await jwtVerify(probe, verificationKey, { issuer: "keypair-probe", algorithms: [algorithm] });
+    await jwtVerify(probe, keyRing.select(primaryKid).key, { issuer: "keypair-probe", algorithms: [algorithm] });
   } catch {
     console.error("HOSTED_TOKEN_PRIVATE_KEY_FILE does not match HOSTED_PUBLIC_KEY_FILE.");
     process.exit(1);
@@ -516,10 +557,12 @@ if (adminPort !== null) {
     adminPort,
     adminToken,
     operatorDatabaseUrl: adminDatabaseUrl,
+    ssl: dbSsl,
     issuer,
     audience,
     tokenPrivateKey,
     tokenAlgorithm: algorithm as "ES256" | "RS256" | "EdDSA",
+    tokenKid: primaryKid,
     bind: adminBind,
     hostedEnabledTools: Object.keys(hostedHandlers).length,
     usageSnapshot: () => usage.snapshot(),

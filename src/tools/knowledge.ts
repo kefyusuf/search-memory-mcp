@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { EntityGraph } from "../graph/entity-graph.js";
 import type { KnowledgeChunkHit, KnowledgeIndex } from "../knowledge/index-store.js";
 import type { TokenBucket } from "../rate-limiter.js";
+import { assertRequestAuthorization, InvocationError, type RequestContext } from "../runtime/request-context.js";
 import { parseAllowedDirs, readLocalDocument, LocalFileError } from "../documents/local-files.js";
 import { wrapUntrusted } from "../security/untrusted.js";
 import { rewriteQuery } from "../search/query-rewrite.js";
@@ -66,6 +67,8 @@ export type KnowledgeToolDeps = {
   validateUrl?: UrlValidator;
   /** Directories ingest_document may read files from; empty disables local files. */
   allowedDirs?: () => string[];
+  /** Optional hosted request context for mid-flight authorization rechecks before persisting writes. */
+  context?: RequestContext;
 };
 
 export function createKnowledgeHandlers({
@@ -76,6 +79,7 @@ export function createKnowledgeHandlers({
   fetchLimiter,
   validateUrl = validatePublicHttpUrl,
   allowedDirs = () => parseAllowedDirs(process.env.INGEST_ALLOWED_DIRS),
+  context,
 }: KnowledgeToolDeps) {
   const collectExistingIdsForSource = (source: string | undefined): string[] => {
     const trimmed = source?.trim();
@@ -174,6 +178,10 @@ export function createKnowledgeHandlers({
         return errorResult(`Could not fetch page for indexing: ${result.reason}`);
       }
 
+      if (context) {
+        await assertRequestAuthorization(context);
+      }
+
       try {
         const { doc, entityCount } = ingest({
           content: result.text,
@@ -188,6 +196,7 @@ export function createKnowledgeHandlers({
           )}`,
         );
       } catch (error) {
+        if (error instanceof InvocationError) throw error;
         return maskedErrorResult("index_failed", error, "index_url");
       }
     },

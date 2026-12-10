@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { isValidAdminToken, resolveAdminBind, resolveRateLimits } from "../hosted/config.js";
+import {
+  deriveKeyId,
+  isValidAdminToken,
+  resolveAdminBind,
+  resolvePostgresSsl,
+  resolveRateLimits,
+} from "../hosted/config.js";
 
 describe("resolveRateLimits", () => {
   it("stays concurrency-only when no rate window is configured", () => {
@@ -72,5 +78,25 @@ describe("isValidAdminToken", () => {
   it("accepts high-entropy tokens of sufficient length", () => {
     expect(isValidAdminToken("0123456789abcdef".repeat(2))).toBe(true);
     expect(isValidAdminToken("f3a9c1d7e5b2846091cfad37e0b5d2c8a4e6f190b3d7c2e5f8a1b4d6c9e0f3a7")).toBe(true);
+  });
+});
+
+describe("resolvePostgresSsl and deriveKeyId", () => {
+  it("returns undefined when SSL is not requested and verified TLS when enabled", () => {
+    expect(resolvePostgresSsl({})).toBeUndefined();
+    expect(resolvePostgresSsl({ HOSTED_DB_SSL: "false" })).toBeUndefined();
+    expect(resolvePostgresSsl({ HOSTED_DB_SSL: "true" })).toEqual({ rejectUnauthorized: true });
+    expect(resolvePostgresSsl({ HOSTED_DB_SSL: "verify-full" })).toEqual({ rejectUnauthorized: true });
+  });
+
+  it("rejects unverified or invalid HOSTED_DB_SSL settings", () => {
+    expect(() => resolvePostgresSsl({ HOSTED_DB_SSL: "no-verify" })).toThrow(/HOSTED_DB_SSL/);
+    expect(() => resolvePostgresSsl({ HOSTED_DB_SSL: "bogus" })).toThrow(/HOSTED_DB_SSL/);
+  });
+
+  it("derives a deterministic valid kid from a PEM public key", () => {
+    const kid = deriveKeyId("-----BEGIN PUBLIC KEY-----\nTEST\n-----END PUBLIC KEY-----\n");
+    expect(kid).toMatch(/^[A-Za-z0-9._-]{1,128}$/);
+    expect(deriveKeyId("-----BEGIN PUBLIC KEY-----\nTEST\n-----END PUBLIC KEY-----")).toBe(kid);
   });
 });

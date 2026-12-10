@@ -1,7 +1,9 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { SignJWT } from "jose";
-import { Pool } from "pg";
+import { Pool, type PoolConfig } from "pg";
+import { validConnection } from "../identity/postgres-membership.js";
+import { InvocationError, PERMISSIONS } from "../runtime/request-context.js";
 import { AdminRateLimiter, type AdminRateLimit } from "./admin-rate-limit.js";
 import { panelHtml } from "./panel.js";
 import type { UsageSnapshot } from "./usage.js";
@@ -12,11 +14,19 @@ export type ProvisioningOptions = {
   adminToken: string;
   /** Operator-role DSN (DML on identity tables); the MCP ingress never sees this credential. */
   operatorDatabaseUrl: string;
+  /** Verified TLS config for non-loopback PostgreSQL hosts (must not set rejectUnauthorized=false). */
+  ssl?: PoolConfig["ssl"];
+  /** Pool size cap for the operator database connection pool (default 8). */
+  maxConnections?: number;
+  /** Statement and query timeout in milliseconds (default 5000). */
+  queryTimeoutMs?: number;
   issuer: string;
   audience: string;
   /** Private key matching the hosted server's verification key; used to mint pilot user tokens. */
   tokenPrivateKey: CryptoKey;
   tokenAlgorithm: "ES256" | "RS256" | "EdDSA";
+  /** Key ID included in minted pilot JWT protected headers so JwtVerificationKeyRing can select the verification key. */
+  tokenKid?: string;
   bind?: string;
   /** Number of hosted-enabled tools, shown in the panel header. */
   hostedEnabledTools?: number;
@@ -27,6 +37,11 @@ export type ProvisioningOptions = {
 };
 
 const MAX_BODY_BYTES = 64 * 1024;
+const DEFAULT_PAGE_LIMIT = 100;
+const MAX_PAGE_LIMIT = 500;
+const DEFAULT_POOL_MAX = 8;
+const DEFAULT_QUERY_TIMEOUT_MS = 5_000;
+const ALLOWED_PERMISSIONS = new Set<string>(PERMISSIONS);
 const DEFAULT_PERMISSIONS = [
   "memory:read",
   "memory:write",
@@ -102,8 +117,38 @@ export type ProvisioningServer = {
   close(): Promise<void>;
 };
 
+function parsePagination(rawUrl: string | undefined): { limit: number; offset: number } | null {
+  try {
+    const parsed = new URL(rawUrl ?? "/", "http://127.0.0.1");
+    const limitParam = parsed.searchParams.get("limit");
+    const offsetParam = parsed.searchParams.get("offset");
+    const limit = limitParam === null || limitParam === "" ? DEFAULT_PAGE_LIMIT : Number(limitParam);
+    const offset = offsetParam === null || offsetParam === "" ? 0 : Number(offsetParam);
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_PAGE_LIMIT) return null;
+    if (!Number.isSafeInteger(offset) || offset < 0) return null;
+    return { limit, offset };
+  } catch {
+    return null;
+  }
+}
+
 export async function startProvisioningServer(options: ProvisioningOptions): Promise<ProvisioningServer> {
-  const pool = new Pool({ connectionString: options.operatorDatabaseUrl, connectionTimeoutMillis: 2000 });
+  if (!validConnection(options.operatorDatabaseUrl, options.ssl)) {
+    throw new InvocationError("invalid_provisioning_database");
+  }
+  const maxConnections = options.maxConnections ?? DEFAULT_POOL_MAX;
+  const queryTimeoutMs = options.queryTimeoutMs ?? DEFAULT_QUERY_TIMEOUT_MS;
+  const pool = new Pool({
+    connectionString: options.operatorDatabaseUrl,
+    ssl: typeof options.ssl === "object" && options.ssl !== null ? { ...options.ssl } : options.ssl,
+    max: maxConnections,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 2_000,
+    statement_timeout: queryTimeoutMs,
+    query_timeout: queryTimeoutMs,
+    keepAlive: true,
+    application_name: "websearch-provisioning",
+  });
   pool.on("error", () => {});
   const limiter = options.rateLimit ? new AdminRateLimiter(options.rateLimit) : null;
 
@@ -158,17 +203,24 @@ export async function startProvisioningServer(options: ProvisioningOptions): Pro
       }
 
       if (request.method === "GET" && path === "/admin/workspaces") {
+        const page = parsePagination(request.url);
+        if (!page) {
+          fail(response, 400, "invalid_pagination");
+          return;
+        }
         const workspaces = (
           await pool.query(
-            "SELECT workspace_id, tenant_id, disabled_at FROM mcp_identity.workspaces ORDER BY workspace_id",
+            "SELECT workspace_id, tenant_id, disabled_at FROM mcp_identity.workspaces ORDER BY workspace_id LIMIT $1 OFFSET $2",
+            [page.limit, page.offset],
           )
         ).rows;
         const memberships = (
           await pool.query(
-            "SELECT issuer, principal_id, workspace_id, permissions, revoked_at FROM mcp_identity.workspace_memberships ORDER BY principal_id",
+            "SELECT issuer, principal_id, workspace_id, permissions, revoked_at FROM mcp_identity.workspace_memberships WHERE issuer = $1 ORDER BY principal_id, workspace_id LIMIT $2 OFFSET $3",
+            [options.issuer, page.limit, page.offset],
           )
         ).rows;
-        sendJson(response, 200, { workspaces, memberships });
+        sendJson(response, 200, { workspaces, memberships, pagination: page });
         return;
       }
 
@@ -222,10 +274,14 @@ export async function startProvisioningServer(options: ProvisioningOptions): Pro
           return;
         }
         const tenant = (tenantId as string) ?? (workspaceId as string);
-        await pool.query(
-          "INSERT INTO mcp_identity.workspaces(workspace_id,tenant_id) VALUES ($1,$2) ON CONFLICT (workspace_id) DO NOTHING",
+        const inserted = await pool.query(
+          "INSERT INTO mcp_identity.workspaces(workspace_id,tenant_id) VALUES ($1,$2) ON CONFLICT (workspace_id) DO NOTHING RETURNING workspace_id",
           [workspaceId, tenant],
         );
+        if (inserted.rowCount === 0) {
+          sendJson(response, 409, { error: "already_exists", workspaceId, created: false });
+          return;
+        }
         sendJson(response, 200, { ok: true, workspaceId, tenantId: tenant, created: true });
         return;
       }
@@ -236,16 +292,17 @@ export async function startProvisioningServer(options: ProvisioningOptions): Pro
           fail(response, 400, "invalid_membership_id");
           return;
         }
-        // Fail closed on malformed shapes: silently substituting the full
-        // default grant would escalate a mistyped least-privilege request.
+        // Fail closed on malformed shapes or unknown permissions before hitting SQL.
         if (
           permissions !== undefined &&
-          (!Array.isArray(permissions) || !permissions.every((p) => typeof p === "string"))
+          (!Array.isArray(permissions) ||
+            permissions.length > PERMISSIONS.length ||
+            !permissions.every((p) => typeof p === "string" && ALLOWED_PERMISSIONS.has(p)))
         ) {
           fail(response, 400, "invalid_permissions");
           return;
         }
-        const perms = permissions === undefined ? DEFAULT_PERMISSIONS : (permissions as string[]);
+        const perms = permissions === undefined ? DEFAULT_PERMISSIONS : [...new Set(permissions as string[])];
         // Pre-check existence so a missing workspace is a clean 404 instead of
         // an FK violation surfacing as 500 internal_error.
         const workspace = await pool.query("SELECT 1 FROM mcp_identity.workspaces WHERE workspace_id=$1", [
@@ -255,11 +312,28 @@ export async function startProvisioningServer(options: ProvisioningOptions): Pro
           fail(response, 404, "workspace_not_found");
           return;
         }
-        await pool.query(
-          "INSERT INTO mcp_identity.workspace_memberships(issuer,principal_id,workspace_id,permissions) VALUES ($1,$2,$3,$4) ON CONFLICT (issuer,principal_id,workspace_id) DO NOTHING",
+        const upsert = await pool.query(
+          `INSERT INTO mcp_identity.workspace_memberships(issuer,principal_id,workspace_id,permissions)
+           VALUES ($1,$2,$3,$4)
+           ON CONFLICT (issuer,principal_id,workspace_id) DO UPDATE
+             SET permissions = EXCLUDED.permissions, revoked_at = NULL
+             WHERE mcp_identity.workspace_memberships.revoked_at IS NOT NULL
+           RETURNING (xmax = 0) AS created`,
           [options.issuer, principalId, workspaceId, perms],
         );
-        sendJson(response, 200, { ok: true, principalId, workspaceId, permissions: perms });
+        if (upsert.rowCount === 0) {
+          sendJson(response, 409, { error: "membership_already_exists", principalId, workspaceId, created: false });
+          return;
+        }
+        const created = upsert.rows?.[0]?.created !== false;
+        sendJson(response, 200, {
+          ok: true,
+          principalId,
+          workspaceId,
+          permissions: perms,
+          created,
+          ...(created ? {} : { reactivated: true }),
+        });
         return;
       }
 
@@ -343,22 +417,30 @@ export async function startProvisioningServer(options: ProvisioningOptions): Pro
           return;
         }
         const permissions = membership.rows[0].permissions as string[];
+        const nowSec = Math.floor(Date.now() / 1000);
+        const jti = randomUUID();
+        const kid = options.tokenKid ?? "pilot";
         const token = await new SignJWT({
           sub: principalId,
           iss: options.issuer,
           aud: options.audience,
-          exp: Math.floor(Date.now() / 1000) + days * 86_400,
+          iat: nowSec,
+          exp: nowSec + days * 86_400,
+          jti,
+          workspace: workspaceId,
           scope: permissions.join(" "),
         })
-          .setProtectedHeader({ alg: options.tokenAlgorithm, typ: "at+jwt" })
+          .setProtectedHeader({ alg: options.tokenAlgorithm, typ: "at+jwt", kid })
           .sign(options.tokenPrivateKey);
-        audit("admin_token_mint", { outcome: "success", principalId, workspaceId, ttlDays: days, peer });
+        audit("admin_token_mint", { outcome: "success", principalId, workspaceId, ttlDays: days, jti, kid, peer });
         sendJson(response, 200, {
           token,
           mcpEndpoint: options.audience,
           issuer: options.issuer,
           principalId,
           workspaceId,
+          jti,
+          kid,
           expiresInDays: days,
         });
         return;

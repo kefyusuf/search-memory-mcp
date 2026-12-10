@@ -3,6 +3,7 @@ import { extractAnswerFromDocuments } from "../answer-extraction.js";
 import type { EntityGraph } from "../graph/entity-graph.js";
 import type { KnowledgeIndex } from "../knowledge/index-store.js";
 import type { TokenBucket } from "../rate-limiter.js";
+import { assertRequestAuthorization, InvocationError, type RequestContext } from "../runtime/request-context.js";
 import type { ContentLoader } from "./fetch.js";
 import { wrapUntrusted, UNTRUSTED_NOTICE } from "../security/untrusted.js";
 import { errorResult, textResult, type ToolResult } from "./types.js";
@@ -51,6 +52,8 @@ export type ResearchToolDeps = {
   knowledgeIndex: KnowledgeIndex;
   entityGraph: EntityGraph;
   embed: (text: string) => Promise<number[]>;
+  /** Optional hosted request context for mid-flight authorization rechecks before persisting writes. */
+  context?: RequestContext;
 };
 
 type WebResult = { title: string; url: string };
@@ -77,7 +80,7 @@ function describeSource(source: ResearchSource): string {
  * top pages, answers with citations from both, and keeps what it read.
  */
 export function createResearchHandler(deps: ResearchToolDeps) {
-  const { search, fetchContent, fetchLimiter, knowledgeIndex, entityGraph, embed } = deps;
+  const { search, fetchContent, fetchLimiter, knowledgeIndex, entityGraph, embed, context } = deps;
 
   return async (args: unknown): Promise<ToolResult> => {
     const { query, max_sources = 3, index = true, domain, from_date, to_date } = ResearchSchema.parse(args);
@@ -121,6 +124,9 @@ export function createResearchHandler(deps: ResearchToolDeps) {
       if (knowledgeIndex.findDocBySource(result.url)) {
         status = "already_indexed";
       } else if (index) {
+        if (context) {
+          await assertRequestAuthorization(context);
+        }
         let ingestedDocId: string | null = null;
         try {
           const doc = knowledgeIndex.ingest({
@@ -134,6 +140,7 @@ export function createResearchHandler(deps: ResearchToolDeps) {
           status = "indexed";
           indexedCount += 1;
         } catch (error) {
+          if (error instanceof InvocationError) throw error;
           if (ingestedDocId) {
             try {
               knowledgeIndex.deleteDoc(ingestedDocId);

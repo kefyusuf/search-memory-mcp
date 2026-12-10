@@ -176,6 +176,7 @@ try {
   const keyFile = join(scratch, "public.spki");
   writeFileSync(keyFile, await exportSPKI(keys.publicKey));
   const appDb = join(scratch, "app.db");
+  const keyKid = "bootstrap-key-1";
   const mint = async (subject, scope = GRANTS.join(" ")) =>
     `Bearer ${await new SignJWT({
       sub: subject,
@@ -186,7 +187,7 @@ try {
       exp: Math.floor(Date.now() / 1000) + 3600,
       scope,
     })
-      .setProtectedHeader({ alg: "ES256", typ: "at+jwt" })
+      .setProtectedHeader({ alg: "ES256", typ: "at+jwt", kid: keyKid })
       .sign(keys.privateKey)}`;
   const bobFull = await mint("bob");
   const aliceFull = await mint("alice");
@@ -206,6 +207,7 @@ try {
       HOSTED_ALLOWED_ORIGINS: "https://app.example.com",
       HOSTED_JWT_ALGORITHM: "ES256",
       HOSTED_PUBLIC_KEY_FILE: keyFile,
+      HOSTED_PUBLIC_KEY_KID: keyKid,
       HOSTED_MEMBERSHIP_DATABASE_URL: readerUrl.href,
       HOSTED_APP_DB: appDb,
       HOSTED_ADMIT_GLOBAL: "8",
@@ -234,10 +236,15 @@ try {
   });
   const port = await portPromise;
 
-  // 1. Unauthenticated -> discoverable 401 challenge.
+  // 1. Unauthenticated -> discoverable 401 challenge + complete RFC 9728 metadata.
   const anonymous = await rawSend(port, "/team/mcp", { "x-workspace-id": "workspace-b1" });
   assert.equal(anonymous.status, 401);
   assert.equal(anonymous.headers["www-authenticate"], `Bearer resource_metadata="${metadata}"`);
+  checks++;
+  const metaRes = await rawSend(port, "/.well-known/oauth-protected-resource/team/mcp", {}, "GET");
+  assert.equal(metaRes.status, 200);
+  const metaJson = JSON.parse(metaRes.text);
+  assert.ok(metaJson.scopes_supported?.includes("status:read"), "RFC 9728 metadata advertises status:read");
   checks++;
 
   // 2. Catalog: the MCP client sees all 12 advertised tools.

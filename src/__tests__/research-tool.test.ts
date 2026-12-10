@@ -212,6 +212,55 @@ describe("research tool", () => {
     // Compensated: no orphaned document persisted in KnowledgeIndex.
     expect(knowledgeIndex.getStats().docCount).toBe(0);
   });
+
+  it("re-checks hosted authorization after outbound fetch before persisting in research", async () => {
+    const { createHostedRequestContext } = await import("../runtime/request-context.js");
+    let revoked = false;
+    const context = createHostedRequestContext({
+      authorization: {
+        subject: "alice",
+        audiences: ["https://mcp.example.com"],
+        expiresAt: Date.now() + 60_000,
+        scopes: ["knowledge:write", "knowledge:read"],
+      },
+      membership: {
+        principalId: "alice",
+        tenantId: "tenant-a",
+        workspaceId: "ws-a",
+        permissions: ["knowledge:write", "knowledge:read"],
+      },
+      expectedAudience: "https://mcp.example.com",
+      requestId: "req-midflight-2",
+      deadlineAt: Date.now() + 60_000,
+      signal: new AbortController().signal,
+      revalidateMembership: async () => !revoked,
+    });
+    const knowledgeIndex = new KnowledgeIndex(":memory:", { enableEmbeddings: false, context });
+    const entityGraph = new EntityGraph(":memory:", { context });
+    stores.push(knowledgeIndex, entityGraph);
+    const ingestSpy = vi.spyOn(knowledgeIndex, "ingest");
+
+    const research = createResearchHandler({
+      search: async () => textResult("ignored", { query: "q", resultCount: 1, results: [webResults[0]], meta: {} }),
+      fetchContent: async () => {
+        revoked = true;
+        return {
+          kind: "content",
+          text: pages["https://pgbouncer.example/docs"],
+          source: "http",
+          fetchedAt: "2026-10-09T08:00:00.000Z",
+        };
+      },
+      fetchLimiter: new TokenBucket({ maxTokens: 10, refillRatePerSecond: 0 }),
+      knowledgeIndex,
+      entityGraph,
+      embed: async () => [],
+      context,
+    });
+
+    await expect(research({ query: "pgbouncer pooling" })).rejects.toThrow("forbidden");
+    expect(ingestSpy).not.toHaveBeenCalled();
+  });
 });
 
 describe("research source dates", () => {

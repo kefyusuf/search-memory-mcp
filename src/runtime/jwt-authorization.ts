@@ -7,7 +7,7 @@ import {
   type VerifiedAuthorization,
   type WorkspaceMembership,
 } from "./request-context.js";
-import { JwtVerificationKeyRing, type JwtKeyLease, type JwtSignatureAlgorithm } from "./jwt-key-ring.js";
+import { JwtVerificationKeyRing, validKey, type JwtKeyLease, type JwtSignatureAlgorithm } from "./jwt-key-ring.js";
 
 export type AuthenticatedRequestInput = {
   workspaceId: string;
@@ -36,7 +36,7 @@ export class JwtAuthorizationAdapter {
       !secureIdentifier(options.audience) ||
       !["RS256", "ES256", "EdDSA"].includes(options.algorithm) ||
       !(
-        (options.verificationKey instanceof CryptoKey && options.verificationKey.type === "public") ||
+        validKey(options.verificationKey, options.algorithm) ||
         (options.verificationKey instanceof JwtVerificationKeyRing &&
           options.verificationKey.algorithm === options.algorithm)
       ) ||
@@ -58,6 +58,7 @@ export class JwtAuthorizationAdapter {
     const match = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i.exec(header);
     if (!match) throw new InvocationError("unauthenticated");
     let authorization: VerifiedAuthorization;
+    let boundWorkspace: string | undefined;
     try {
       let lease: JwtKeyLease | undefined;
       const verificationKey = this.options.verificationKey;
@@ -85,9 +86,13 @@ export class JwtAuthorizationAdapter {
         typeof payload.sub !== "string" ||
         !payload.sub.trim() ||
         !Number.isSafeInteger(expiresAt) ||
-        (payload.scope !== undefined && (typeof payload.scope !== "string" || !SCOPE.test(payload.scope)))
+        (payload.scope !== undefined && (typeof payload.scope !== "string" || !SCOPE.test(payload.scope))) ||
+        (payload.workspace !== undefined && (typeof payload.workspace !== "string" || !payload.workspace.trim()))
       ) {
         throw new InvocationError("unauthenticated");
+      }
+      if (typeof payload.workspace === "string") {
+        boundWorkspace = payload.workspace;
       }
       authorization = {
         subject: payload.sub,
@@ -100,6 +105,10 @@ export class JwtAuthorizationAdapter {
       throw new InvocationError("unauthenticated");
     }
     assertRequestInput(request);
+    // Reject cross-workspace replay of workspace-bound tokens before any DB lookup.
+    if (boundWorkspace !== undefined && boundWorkspace !== request.workspaceId) {
+      throw new InvocationError("forbidden");
+    }
     let membership: WorkspaceMembership | null;
     try {
       membership = await this.options.resolveMembership(

@@ -41,11 +41,11 @@ export class JwtVerificationKeyRing {
   }
 }
 
-function validKid(kid: unknown): kid is string {
+export function validKid(kid: unknown): kid is string {
   return typeof kid === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(kid);
 }
 
-function validKey(key: unknown, algorithm: JwtSignatureAlgorithm): key is CryptoKey {
+export function validKey(key: unknown, algorithm: JwtSignatureAlgorithm): key is CryptoKey {
   if (!(key instanceof CryptoKey) || key.type !== "public" || !key.usages.includes("verify")) return false;
   if (algorithm === "ES256") {
     const details = key.algorithm as EcKeyAlgorithm;
