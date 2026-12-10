@@ -8,24 +8,40 @@ function escapeHtml(value: string): string {
 }
 
 /**
+ * Serialize a value into an inline <script> literal on the server.
+ * JSON.stringify escapes quotes and backslashes; escaping `<`, `>`, U+2028,
+ * and U+2029 prevents `</script>` and JS line-terminator breakouts.
+ */
+export function jsonForScript(value: unknown): string {
+  return JSON.stringify(value)
+    .replaceAll("<", "\\u003c")
+    .replaceAll(">", "\\u003e")
+    .replaceAll("\u2028", "\\u2028")
+    .replaceAll("\u2029", "\\u2029");
+}
+
+/**
  * Self-contained operator panel (Faz D, minimal scope per ADR-0005):
  * workspace list/create, membership grant/revoke, pilot token mint with
- * one-time display, and MCP connection info. Zero dependencies, inline
- * script/style (operator-facing, token-protected, no external assets).
- * Scope notes: usage counters and end-user login are later slices; the
- * operator token lives in this browser's sessionStorage only.
+ * one-time display, usage counters, and MCP connection info. Zero external
+ * assets; CSP nonce is enforced via HTTP response headers.
  */
-export function panelHtml(config: { audience: string; issuer: string; hostedEnabledTools: number }): string {
-  const audience = escapeHtml(config.audience);
-  const issuer = escapeHtml(config.issuer);
+export function panelHtml(config: {
+  audience: string;
+  issuer: string;
+  hostedEnabledTools: number;
+  nonce?: string;
+}): string {
+  const nonceAttr = config.nonce ? ` nonce="${escapeHtml(config.nonce)}"` : "";
+  const audienceLiteral = jsonForScript(config.audience);
+  const issuerLiteral = jsonForScript(config.issuer);
   return `<!doctype html>
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Search Memory — Hosted Pilot Paneli</title>
-<style>
+<style${nonceAttr}>
   body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 60rem; padding: 0 1rem; color: #1a1a2e; background: #f6f7fb; }
   h1 { font-size: 1.3rem; } h2 { font-size: 1.05rem; margin-top: 1.6rem; }
   table { border-collapse: collapse; width: 100%; background: #fff; }
@@ -43,7 +59,7 @@ export function panelHtml(config: { audience: string; issuer: string; hostedEnab
 </head>
 <body>
 <h1>Search Memory — Hosted Pilot Paneli</h1>
-<p class="hint">Operatör yüzeyi (Faz D, minimal kapsam). Hosted araç yüzeyi: ${config.hostedEnabledTools}/12 araç. Kullanım sayaçları sonraki dilimdedir.</p>
+<p class="hint">Operatör yüzeyi (Faz D, minimal kapsam). Hosted araç yüzeyi: ${config.hostedEnabledTools}/12 araç.</p>
 <div id="login">
   <h2>Operatör girişi</h2>
   <p class="hint">Admin token bu tarayıcının sessionStorage'ında tutulur; sekme kapanınca silinir.</p>
@@ -60,7 +76,7 @@ export function panelHtml(config: { audience: string; issuer: string; hostedEnab
   </table>
   <h2>Workspaces</h2>
   <button id="reloadBtn" class="secondary">Yenile</button>
-  <table id="wsTable"><thead><tr><th>Workspace</th><th>Tenant</th><th>Üyelikler</th></tr></thead><tbody id="wsBody"></tbody></table>
+  <table id="wsTable"><thead><tr><th>Workspace</th><th>Tenant</th><th>Durum</th><th>Üyelikler</th></tr></thead><tbody id="wsBody"></tbody></table>
   <fieldset><legend>Workspace oluştur</legend>
     <label>workspaceId</label><input id="newWs" placeholder="ws-pilot">
     <label>tenantId (opsiyonel)</label><input id="newTenant" placeholder="boşsa workspaceId">
@@ -95,12 +111,10 @@ export function panelHtml(config: { audience: string; issuer: string; hostedEnab
   <p class="hint" id="usageTotals"></p>
   <p id="appError" class="error"></p>
 </div>
-<script>
+<script${nonceAttr}>
 "use strict";
-// Safe JSON-in-script: escape U+003C so "</script>" cannot break out.
-var jsonForScript = function (value) { return JSON.stringify(value).replaceAll("<", "\\\\u003c"); };
-var AUDIENCE_PLACEHOLDER = jsonForScript("${audience}");
-var ISSUER_PLACEHOLDER = jsonForScript("${issuer}");
+var AUDIENCE = ${audienceLiteral};
+var ISSUER = ${issuerLiteral};
 var TOKEN_KEY = "smm-admin-token";
 var api = {
   call: function (method, path, body) {
@@ -143,8 +157,8 @@ function loadWorkspaces() {
 function enterApp() {
   document.getElementById("login").hidden = true;
   show("app");
-  document.getElementById("cfgAudience").textContent = AUDIENCE_PLACEHOLDER;
-  document.getElementById("cfgIssuer").textContent = ISSUER_PLACEHOLDER;
+  document.getElementById("cfgAudience").textContent = AUDIENCE;
+  document.getElementById("cfgIssuer").textContent = ISSUER;
   loadWorkspaces().catch(function (e) { fail("appError", e); });
   loadUsage().catch(function (e) { fail("appError", e); });
 }
@@ -165,8 +179,13 @@ function loadUsage() {
     document.getElementById("usageSince").textContent = "(saymaya başlama: " + data.since + ")";
     document.getElementById("usageTotals").textContent = "Toplam: " + data.totals.calls + " çağrı, " + data.totals.errors + " hata. Sayaçlar sunucu yeniden başlayınca sıfırlanır.";
   });
-}document.getElementById("loginBtn").addEventListener("click", function () {
-  sessionStorage.setItem(TOKEN_KEY, document.getElementById("token").value.trim());
+}
+document.getElementById("loginBtn").addEventListener("click", function () {
+  var tokenInput = document.getElementById("token");
+  var token = tokenInput.value.trim();
+  tokenInput.value = "";
+  if (!token) { fail("loginError", new Error("Token gerekli")); return; }
+  sessionStorage.setItem(TOKEN_KEY, token);
   document.getElementById("loginError").textContent = "";
   enterApp();
   loadWorkspaces().catch(function (e) {
@@ -178,6 +197,9 @@ function loadUsage() {
 });
 document.getElementById("reloadBtn").addEventListener("click", function () {
   loadWorkspaces().catch(function (e) { fail("appError", e); });
+  loadUsage().catch(function (e) { fail("appError", e); });
+});
+document.getElementById("usageBtn").addEventListener("click", function () {
   loadUsage().catch(function (e) { fail("appError", e); });
 });
 document.getElementById("createWsBtn").addEventListener("click", function () {
@@ -206,7 +228,9 @@ document.getElementById("mintBtn").addEventListener("click", function () {
     return loadWorkspaces();
   }).catch(function (e) { fail("appError", e); });
 });
-enterApp();
+if (sessionStorage.getItem(TOKEN_KEY)) {
+  enterApp();
+}
 </script>
 </body>
 </html>`;

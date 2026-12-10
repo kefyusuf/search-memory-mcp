@@ -3,9 +3,12 @@ import { AdminRateLimiter } from "../hosted/admin-rate-limit.js";
 import { resolveAdminRateLimit } from "../hosted/config.js";
 
 describe("resolveAdminRateLimit", () => {
-  it("is disabled unless configured", () => {
-    expect(resolveAdminRateLimit({})).toBeUndefined();
-    expect(resolveAdminRateLimit({ HOSTED_ADMIN_RATE_LIMIT: "  ", HOSTED_ADMIN_RATE_WINDOW_MS: "" })).toBeUndefined();
+  it("enables a conservative default when unconfigured", () => {
+    const def = resolveAdminRateLimit({});
+    expect(def).toBeDefined();
+    expect(def!.limit).toBeGreaterThan(0);
+    expect(def!.windowMs).toBeGreaterThan(0);
+    expect(resolveAdminRateLimit({ HOSTED_ADMIN_RATE_LIMIT: "  ", HOSTED_ADMIN_RATE_WINDOW_MS: "" })).toEqual(def);
   });
 
   it("requires both variables together", () => {
@@ -86,5 +89,14 @@ describe("admin rate limiter", () => {
     expect(limiter.check("10.0.0.2")).toBe(true);
     // The idle peer's window has been swept out, so its full budget is available again.
     expect(limiter.check("10.0.0.1")).toBe(true);
+  });
+
+  it("caps tracked peer cardinality with bounded eviction", () => {
+    vi.spyOn(performance, "now").mockReturnValue(0);
+    const limiter = new AdminRateLimiter({ limit: 5, windowMs: 60_000, maxPeers: 3 });
+    for (let i = 0; i < 10; i++) {
+      expect(limiter.check(`10.0.0.${i}`)).toBe(true);
+    }
+    expect(limiter.size).toBeLessThanOrEqual(3);
   });
 });
