@@ -5,6 +5,7 @@ export const DEFAULT_BUSY_TIMEOUT_MS = 5_000;
 export const DEFAULT_JOURNAL_SIZE_LIMIT_BYTES = 64 * 1024 * 1024; // 64 MiB
 
 const vecLoadedHandles = new WeakSet<Database.Database>();
+const vecFailedHandles = new WeakSet<Database.Database>();
 
 /**
  * Open a SQLite database handle with durable WAL settings, busy timeout,
@@ -49,11 +50,17 @@ export function closeSharedSqlite(db: Database.Database | undefined): void {
 /** Load sqlite-vec at most once per handle; returns true when available. */
 export function ensureSqliteVecLoaded(db: Database.Database): boolean {
   if (vecLoadedHandles.has(db)) return true;
+  if (vecFailedHandles.has(db)) return false;
   try {
     sqlite_vec.load(db);
     vecLoadedHandles.add(db);
     return true;
-  } catch {
+  } catch (error) {
+    vecFailedHandles.add(db);
+    console.error(
+      "sqlite-vec unavailable for this database handle, skipping vector operations:",
+      error instanceof Error ? error.message : String(error),
+    );
     return false;
   }
 }

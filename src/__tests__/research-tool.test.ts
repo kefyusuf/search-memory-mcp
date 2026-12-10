@@ -179,6 +179,39 @@ describe("research tool", () => {
       (result.structuredContent?.sources as Array<{ status: string }> | undefined)?.map((source) => source.status),
     ).toEqual(["indexed", "rate_limited", "rate_limited"]);
   });
+
+  it("returns the synthesized answer and compensates when entityGraph indexing fails", async () => {
+    const knowledgeIndex = new KnowledgeIndex(":memory:", { enableEmbeddings: false });
+    const entityGraph = new EntityGraph(":memory:");
+    stores.push(knowledgeIndex, entityGraph);
+    vi.spyOn(entityGraph, "indexDocument").mockImplementation(() => {
+      throw new Error("SQLITE_BUSY: graph write failed");
+    });
+
+    const research = createResearchHandler({
+      search: async () => textResult("ignored", { query: "q", resultCount: 1, results: [webResults[0]], meta: {} }),
+      fetchContent: async () => ({
+        kind: "content",
+        text: pages["https://pgbouncer.example/docs"],
+        source: "http",
+        fetchedAt: "2026-10-09T08:00:00.000Z",
+      }),
+      fetchLimiter: new TokenBucket({ maxTokens: 10, refillRatePerSecond: 0 }),
+      knowledgeIndex,
+      entityGraph,
+      embed: async () => [],
+    });
+
+    const result = await research({ query: "what is pgbouncer connection pooling" });
+    expect(result.isError).toBeUndefined();
+    expect(result.content[0].text).toContain("PgBouncer is a lightweight connection pooler");
+    expect(result.structuredContent).toMatchObject({
+      indexedCount: 0,
+      sources: [{ origin: "web", url: "https://pgbouncer.example/docs", status: "not_indexed" }],
+    });
+    // Compensated: no orphaned document persisted in KnowledgeIndex.
+    expect(knowledgeIndex.getStats().docCount).toBe(0);
+  });
 });
 
 describe("research source dates", () => {

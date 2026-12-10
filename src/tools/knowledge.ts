@@ -77,14 +77,45 @@ export function createKnowledgeHandlers({
   validateUrl = validatePublicHttpUrl,
   allowedDirs = () => parseAllowedDirs(process.env.INGEST_ALLOWED_DIRS),
 }: KnowledgeToolDeps) {
+  const collectExistingIdsForSource = (source: string | undefined): string[] => {
+    const trimmed = source?.trim();
+    if (!trimmed || trimmed === "inline" || typeof knowledgeIndex.findDocBySource !== "function") return [];
+    const existing = knowledgeIndex.findDocBySource(trimmed);
+    return existing ? [existing.id] : [];
+  };
+
   const ingest = (input: { content: string; title?: string; source?: string; category?: string }) => {
+    const previousIds = collectExistingIdsForSource(input.source);
     const doc = knowledgeIndex.ingest(input);
-    const entityCount = entityGraph.indexDocument({
-      docId: doc.id,
-      source: doc.source,
-      title: doc.title,
-      content: doc.content,
-    });
+    let entityCount: number;
+    try {
+      entityCount = entityGraph.indexDocument({
+        docId: doc.id,
+        source: doc.source,
+        title: doc.title,
+        content: doc.content,
+      });
+    } catch (error) {
+      // Compensate so a graph write failure never leaves an orphaned doc in KnowledgeIndex.
+      try {
+        knowledgeIndex.deleteDoc?.(doc.id);
+      } catch (rollbackError) {
+        console.error("Failed to roll back knowledge doc after entity graph error:", rollbackError);
+      }
+      try {
+        entityGraph.deleteDocument?.(doc.id);
+      } catch {
+        /* ignore cleanup errors on failing graph */
+      }
+      throw error;
+    }
+
+    // Remove superseded copies for the same explicit source only after the replacement succeeded.
+    for (const oldId of previousIds) {
+      if (oldId === doc.id) continue;
+      knowledgeIndex.deleteDoc?.(oldId);
+      entityGraph.deleteDocument?.(oldId);
+    }
     return { doc, entityCount };
   };
 
@@ -125,6 +156,18 @@ export function createKnowledgeHandlers({
       const { url, title, force_refresh } = IndexUrlSchema.parse(args);
       const validation = await validateUrl(url);
       if (!validation.ok) return blockedUrlError(validation.hostname ?? url);
+
+      if (!force_refresh && typeof knowledgeIndex.findDocBySource === "function") {
+        const existing = knowledgeIndex.findDocBySource(url);
+        if (existing) {
+          return textResult(
+            `Already indexed (${existing.chunkCount} chunks, id=${existing.id.slice(0, 12)}…; pass force_refresh=true to re-index)\n\n${wrapUntrusted(
+              `Already indexed ${url}\nTitle: ${existing.title}\nChunks: ${existing.chunkCount}\nDoc ID: ${existing.id.slice(0, 12)}…`,
+              url,
+            )}`,
+          );
+        }
+      }
 
       const result = await fetchContent(url, force_refresh ?? false);
       if (result.kind === "error") {
