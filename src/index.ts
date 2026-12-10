@@ -28,6 +28,8 @@ import { BrowserManager } from "./runtime/browser-manager.js";
 import { checkSqliteBinding } from "./runtime/native-check.js";
 import { resolveCacheDbPath } from "./runtime/db-path.js";
 import { closeSharedSqlite, openSharedSqlite } from "./storage/sqlite-handle.js";
+import { logEvent } from "./observability/logger.js";
+import { closeGuardedHttpAgents } from "./security/guarded-fetch.js";
 import { TOOL_DEFINITIONS } from "./tools/definitions.js";
 import { createFetchHandler } from "./tools/fetch.js";
 import { createKnowledgeHandlers } from "./tools/knowledge.js";
@@ -68,6 +70,7 @@ export class WebSearchServer {
   private dispatcher: ToolDispatcher<ToolResult>;
   private browserManager: BrowserManager;
   private browserShuttingDown = false;
+  private cleanupTimer: NodeJS.Timeout;
   private cache: SemanticCache;
   private crossLingual: CrossLingualEngine | null = null;
   private searchLimiter: TokenBucket;
@@ -132,14 +135,20 @@ export class WebSearchServer {
     const cleanupIntervalHours = parseInt(getEnv("CACHE_CLEANUP_INTERVAL_HOURS", "24"), 10);
     const cleanupIntervalMs =
       (Number.isNaN(cleanupIntervalHours) || cleanupIntervalHours <= 0 ? 24 : cleanupIntervalHours) * 60 * 60 * 1000;
-    setInterval(() => {
-      const purged = this.cache.deleteExpired();
-      if (purged.content > 0 || purged.semantic > 0) {
-        console.error(
-          `Cache cleanup: removed ${purged.content} expired content and ${purged.semantic} expired semantic entries`,
-        );
+    this.cleanupTimer = setInterval(() => {
+      try {
+        const purged = this.cache.deleteExpired();
+        if (purged.content > 0 || purged.semantic > 0) {
+          logEvent("info", "cache_cleanup", {
+            expiredContent: purged.content,
+            expiredSemantic: purged.semantic,
+          });
+        }
+      } catch (error) {
+        logEvent("error", "cache_cleanup_error", { error });
       }
-    }, cleanupIntervalMs).unref();
+    }, cleanupIntervalMs);
+    this.cleanupTimer.unref();
 
     if (this.enableCrosslingual) {
       this.crossLingual = new CrossLingualEngine();
@@ -281,20 +290,35 @@ export class WebSearchServer {
   }
 
   /** Stdio keeps the event loop alive after cleanup, so exit explicitly. */
-  private async shutdown(): Promise<void> {
+  private async shutdown(exitCode = 0): Promise<void> {
     if (this.browserShuttingDown) return; // ignore concurrent signals
-    console.error("Shutting down Search Memory MCP Server...");
+    this.browserShuttingDown = true;
+    logEvent("info", "local_shutdown_start", { exitCode });
+    const forceTimer = setTimeout(() => {
+      logEvent("error", "local_shutdown_timeout");
+      process.exit(exitCode || 1);
+    }, 10_000);
+    forceTimer.unref();
+
+    clearInterval(this.cleanupTimer);
     await this.closeBrowserResources();
+    try {
+      await this.knowledgeIndex.flush?.();
+    } catch (error) {
+      logEvent("warn", "knowledge_flush_failed", { error });
+    }
     this.contentFetcher.close();
     this.cache.close();
     this.knowledgeIndex.close();
     this.sessionMemory.close();
     this.entityGraph.close();
+    await closeGuardedHttpAgents();
     closeSharedSqlite(this.db);
     try {
       await this.server.close();
     } catch {}
-    process.exit(0);
+    clearTimeout(forceTimer);
+    process.exit(exitCode);
   }
 
   private setupTools() {
@@ -379,5 +403,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exit(1);
   }
   const server = new WebSearchServer();
-  server.run().catch(console.error);
+  process.on("unhandledRejection", (reason) => {
+    logEvent("error", "local_unhandled_rejection", { error: reason instanceof Error ? reason : String(reason) });
+    process.exit(1);
+  });
+  process.on("uncaughtException", (error) => {
+    logEvent("error", "local_uncaught_exception", { error });
+    process.exit(1);
+  });
+  server.run().catch((error) => {
+    logEvent("error", "local_startup_failed", { error });
+    process.exit(1);
+  });
 }

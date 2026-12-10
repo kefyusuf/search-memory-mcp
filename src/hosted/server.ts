@@ -61,11 +61,17 @@ import {
   resolveAdditionalPublicKeySpecs,
   resolveAdminBind,
   resolveAdminRateLimit,
+  resolvePort,
   resolvePostgresSsl,
   resolveRateLimits,
 } from "./config.js";
 import { startProvisioningServer } from "./provisioning.js";
 import { ContentFetcher, validateReaderFallbackUrl, type FetchArticle } from "../fetch-module.js";
+import { logEvent } from "../observability/logger.js";
+import { MetricsRegistry } from "../observability/metrics.js";
+import { drainHttpServer } from "../runtime/graceful-close.js";
+import { closeGuardedHttpAgents } from "../security/guarded-fetch.js";
+import { SERVER_VERSION } from "../version.js";
 
 function requireEnv(name: string, validate?: (value: string) => boolean): string {
   const value = (process.env[name] ?? "").trim();
@@ -84,8 +90,24 @@ function requireInt(name: string, min = 1): number {
   return value;
 }
 
-const port = Number(process.env.HOSTED_HTTP_PORT ?? "8080");
+let port: number;
+try {
+  port = resolvePort(process.env.HOSTED_HTTP_PORT, "HOSTED_HTTP_PORT", { defaultPort: 8080, allowZero: true });
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
+}
 const bind = process.env.HOSTED_BIND ?? "0.0.0.0";
+const adminPortRaw = process.env.HOSTED_ADMIN_PORT?.trim();
+let adminPort: number | null = null;
+if (adminPortRaw) {
+  try {
+    adminPort = resolvePort(adminPortRaw, "HOSTED_ADMIN_PORT", { allowZero: true });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
+}
 const issuer = requireEnv("HOSTED_ISSUER", (v) => v.startsWith("https://"));
 const audience = requireEnv("HOSTED_AUDIENCE", (v) => v.startsWith("https://"));
 const allowedOrigins = requireEnv("HOSTED_ALLOWED_ORIGINS")
@@ -131,7 +153,8 @@ try {
 const searchLimiter = createSearchRateLimiter();
 const fetchLimiter = createFetchRateLimiter();
 const healthTracker = new ProviderHealthTracker();
-const traces = new SearchTraceHistory();
+// Hosted mode must not retain cross-tenant raw queries in a shared process-wide trace list.
+const traces = new SearchTraceHistory(0);
 const intentDetector = new SearchIntentDetector();
 const embeddingProvider = new TransformersEmbeddingProvider(undefined, { loadWaitMs: 0 });
 const defaultProviders = (process.env.BRAVE_SEARCH_API_KEY ?? "").trim()
@@ -208,6 +231,12 @@ const embeddingQueue = new KnowledgeEmbeddingQueue();
 const storeCache = new TenantStoreCache({ appDbPath: appDb, maxStores: maxTenantStores, db: sharedDb });
 const admission = new InMemoryInvocationAdmission(admit, rateLimits ? { rateLimits } : {});
 const usage = new UsageCounters();
+const metrics = new MetricsRegistry({
+  admissionSnapshot: () => admission.getSnapshot(),
+  embeddingQueueDepth: () => embeddingQueue.pendingChunks,
+  postgresPoolStats: () => resolver.getPoolStats(),
+});
+let isShuttingDown = false;
 
 const cleanupIntervalHours = Number.parseInt(process.env.CACHE_CLEANUP_INTERVAL_HOURS ?? "24", 10);
 const cleanupIntervalMs =
@@ -435,32 +464,72 @@ const server = createServer(
       "status:read",
     ],
     requestTimeoutMs: Number(process.env.HOSTED_REQUEST_TIMEOUT_MS ?? "30000"),
+    probes: {
+      isReady: async () => {
+        if (isShuttingDown || !sharedDb.open) return false;
+        try {
+          sharedDb.prepare("SELECT 1").get();
+        } catch {
+          return false;
+        }
+        return resolver.checkHealth();
+      },
+      metrics: () => metrics.renderPrometheus(),
+    },
     onAuthorized: async (req, res, context) => {
       const mcp = new McpServer(
-        { name: "search-memory-hosted", version: process.env.npm_package_version ?? "hosted" },
+        { name: "search-memory-hosted", version: SERVER_VERSION },
         { capabilities: { tools: {} } },
       );
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       mcp.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOL_DEFINITIONS }));
       mcp.setRequestHandler(CallToolRequestSchema, async (request) => {
         const tool = request.params.name;
+        const callStartedAt = performance.now();
         try {
           const result = await dispatcher.call(tool, request.params.arguments, context);
+          const durationMs = Math.round(performance.now() - callStartedAt);
           usage.record(context.tenantId, context.workspaceId, tool, true);
+          metrics.observeToolCall(tool, "ok", durationMs);
+          logEvent("info", "hosted_tool_call", {
+            requestId: context.requestId,
+            tenantId: context.tenantId,
+            workspaceId: context.workspaceId,
+            tool,
+            durationMs,
+            outcome: "ok",
+          });
           return result;
         } catch (error) {
+          const durationMs = Math.round(performance.now() - callStartedAt);
           usage.record(context.tenantId, context.workspaceId, tool, false);
-          if (error instanceof McpError) throw error;
+          if (error instanceof McpError) {
+            metrics.observeToolCall(tool, "error", durationMs, "invalid_params");
+            throw error;
+          }
           if (error instanceof InvocationError && error.code === "unknown_tool") {
+            metrics.observeToolCall(tool, "error", durationMs, "unknown_tool");
             throw new McpError(ErrorCode.InvalidParams, `Unknown tool: ${tool}`);
           }
           if (error instanceof z.ZodError) {
+            metrics.observeToolCall(tool, "error", durationMs, "invalid_params");
             throw new McpError(
               ErrorCode.InvalidParams,
               `Invalid arguments: ${error.issues.map((issue) => issue.message).join("; ")}`,
             );
           }
           const code = error instanceof InvocationError ? error.code : "internal_error";
+          metrics.observeToolCall(tool, "error", durationMs, code);
+          logEvent(code === "internal_error" ? "error" : "warn", "hosted_tool_call", {
+            requestId: context.requestId,
+            tenantId: context.tenantId,
+            workspaceId: context.workspaceId,
+            tool,
+            durationMs,
+            outcome: "error",
+            errorCode: code,
+            ...(code === "internal_error" ? { error } : {}),
+          });
           return { content: [{ type: "text", text: `Request rejected: ${code}` }], isError: true };
         }
       });
@@ -474,58 +543,70 @@ const server = createServer(
 );
 
 const shuttingDownHooks: Array<() => Promise<void>> = [];
-const shuttingDown = async () => {
-  console.error("Hosted MCP server shutting down...");
-  server.closeAllConnections();
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  await browserManager.close();
-  clearInterval(cleanupTimer);
-  scopePageCaches.closeAll();
-  try {
-    await embeddingQueue.flush();
-  } catch {
-    /* pending embeddings failed */
-  }
-  for (const hook of shuttingDownHooks.splice(0)) {
+const shutdownTimeoutRaw = Number(process.env.HOSTED_SHUTDOWN_TIMEOUT_MS ?? "10000");
+const shutdownTimeoutMs =
+  Number.isSafeInteger(shutdownTimeoutRaw) && shutdownTimeoutRaw > 0 ? shutdownTimeoutRaw : 10_000;
+let shutdownPromise: Promise<void> | null = null;
+const shuttingDown = (exitCode = 0): Promise<void> => {
+  if (shutdownPromise) return shutdownPromise;
+  isShuttingDown = true;
+  shutdownPromise = (async () => {
+    logEvent("info", "hosted_shutdown_start", { exitCode });
+    const forceTimer = setTimeout(() => {
+      logEvent("error", "hosted_shutdown_timeout", { timeoutMs: shutdownTimeoutMs });
+      process.exit(exitCode || 1);
+    }, shutdownTimeoutMs + 5_000);
+    forceTimer.unref();
+
+    await drainHttpServer(server, shutdownTimeoutMs);
+    await browserManager.close();
+    clearInterval(cleanupTimer);
+    metrics.close();
+    scopePageCaches.closeAll();
     try {
-      await hook();
-    } catch {
-      /* already closed */
+      await embeddingQueue.flush();
+    } catch (error) {
+      logEvent("warn", "hosted_embedding_flush_failed", { error });
     }
-  }
-  await resolver.close();
-  storeCache.close();
-  closeSharedSqlite(sharedDb);
-  process.exit(0);
+    for (const hook of shuttingDownHooks.splice(0)) {
+      try {
+        await hook();
+      } catch (error) {
+        logEvent("warn", "hosted_shutdown_hook_failed", { error });
+      }
+    }
+    await resolver.close();
+    storeCache.close();
+    await closeGuardedHttpAgents();
+    closeSharedSqlite(sharedDb);
+    clearTimeout(forceTimer);
+    logEvent("info", "hosted_shutdown_complete", { exitCode });
+    process.exit(exitCode);
+  })();
+  return shutdownPromise;
 };
 process.on("SIGINT", () => {
-  void shuttingDown();
+  void shuttingDown(0);
 });
 process.on("SIGTERM", () => {
-  void shuttingDown();
+  void shuttingDown(0);
+});
+process.on("unhandledRejection", (reason) => {
+  logEvent("error", "hosted_unhandled_rejection", { error: reason instanceof Error ? reason : String(reason) });
+  void shuttingDown(1);
+});
+process.on("uncaughtException", (error) => {
+  logEvent("error", "hosted_uncaught_exception", { error });
+  void shuttingDown(1);
 });
 
-server.listen(port, bind, () => {
-  const bound = server.address();
-  const boundPort = bound && typeof bound === "object" ? bound.port : port;
-  console.error(`Hosted MCP server listening on ${bind}:${boundPort}`);
-  console.error(
-    `Tools: ${TOOL_DEFINITIONS.length} advertised, ${Object.keys(hostedHandlers).length} hosted-enabled (all 12; tenant-safe server_status included).`,
-  );
-  console.error(
-    `Authority: ${issuer}; admission caps global=${admit.global} tenant=${admit.tenant} workspace=${admit.workspace} principal=${admit.principal}.`,
-  );
-  console.error(
-    rateLimits
-      ? `Rate limits: global=${rateLimits.global} tenant=${rateLimits.tenant} workspace=${rateLimits.workspace} principal=${rateLimits.principal} per ${rateLimits.windowMs}ms window.`
-      : "Rate limits: disabled (concurrency-only; set HOSTED_RATE_WINDOW_MS to enable).",
-  );
+server.on("error", (error) => {
+  logEvent("error", "hosted_http_server_error", { error });
+  void shuttingDown(1);
 });
 
-// Provisioning surface (Faz C, ADR-0006): a separate admin port with operator
-// token auth; disabled entirely when HOSTED_ADMIN_PORT is unset. The admin API
-// never accepts user JWTs and connects with the operator DSN (DML role).
-const adminPort = process.env.HOSTED_ADMIN_PORT ? Number(process.env.HOSTED_ADMIN_PORT) : null;
+// Provisioning surface (Faz C, ADR-0006): validate & start before opening the
+// public MCP listener so a misconfigured admin server fails fast before traffic arrives.
 if (adminPort !== null) {
   const adminBind = resolveAdminBind(process.env);
   const adminRateLimit = resolveAdminRateLimit(process.env);
@@ -576,3 +657,20 @@ if (adminPort !== null) {
       : "Admin rate limit: disabled (set HOSTED_ADMIN_RATE_LIMIT and HOSTED_ADMIN_RATE_WINDOW_MS to enable).",
   );
 }
+
+server.listen(port, bind, () => {
+  const bound = server.address();
+  const boundPort = bound && typeof bound === "object" ? bound.port : port;
+  console.error(`Hosted MCP server listening on ${bind}:${boundPort}`);
+  console.error(
+    `Tools: ${TOOL_DEFINITIONS.length} advertised, ${Object.keys(hostedHandlers).length} hosted-enabled (all 12; tenant-safe server_status included).`,
+  );
+  console.error(
+    `Authority: ${issuer}; admission caps global=${admit.global} tenant=${admit.tenant} workspace=${admit.workspace} principal=${admit.principal}.`,
+  );
+  console.error(
+    rateLimits
+      ? `Rate limits: global=${rateLimits.global} tenant=${rateLimits.tenant} workspace=${rateLimits.workspace} principal=${rateLimits.principal} per ${rateLimits.windowMs}ms window.`
+      : "Rate limits: disabled (concurrency-only; set HOSTED_RATE_WINDOW_MS to enable).",
+  );
+});

@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
 import { getOAuthProtectedResourceMetadataUrl } from "@modelcontextprotocol/sdk/server/auth/router.js";
+import { logEvent } from "../observability/logger.js";
 import { JwtAuthorizationAdapter, type JwtAuthorizationOptions } from "./jwt-authorization.js";
 import {
   assertRequestContext,
@@ -10,12 +11,18 @@ import {
   type RequestContext,
 } from "./request-context.js";
 
+export type HostedProbeHandlers = {
+  isReady: () => Promise<boolean>;
+  metrics?: () => string;
+};
+
 export type HostedHttpAuthOptions = {
   authorization: JwtAuthorizationOptions;
   requestTimeoutMs: number;
   allowedOrigins: readonly string[];
   scopesSupported: readonly Permission[];
   onAuthorized: (request: IncomingMessage, response: ServerResponse, context: RequestContext) => Promise<void>;
+  probes?: HostedProbeHandlers;
 };
 
 /** Authentication ingress only. Bootstrap must explicitly supply a safe transport callback. */
@@ -37,6 +44,7 @@ export function createHostedHttpAuthHandler(options: HostedHttpAuthOptions) {
   const origins = new Set(options.allowedOrigins);
   const timeoutMs = options.requestTimeoutMs;
   const onAuthorized = options.onAuthorized;
+  const probes = options.probes;
   const metadataUrl = getOAuthProtectedResourceMetadataUrl(resource);
   const metadataPath = new URL(metadataUrl).pathname;
   const metadata = JSON.stringify({
@@ -48,8 +56,63 @@ export function createHostedHttpAuthHandler(options: HostedHttpAuthOptions) {
   const challenge = `Bearer resource_metadata="${metadataUrl}"`;
 
   return async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
+    const requestId = randomUUID();
+    const baseHeaders = { "x-request-id": requestId };
     const fail = (status: number, code: string, headers: Record<string, string> = {}) =>
-      reply(response, status, JSON.stringify({ error: code }), headers);
+      reply(response, status, JSON.stringify({ error: code }), { ...baseHeaders, ...headers });
+
+    // Exact origin-form routes: query/body credentials cannot replace the Authorization header.
+    const path = request.url ?? "";
+    if (path.includes("?") || path.includes("#") || !path.startsWith("/") || path.startsWith("//")) {
+      fail(400, "invalid_request");
+      return;
+    }
+
+    // Health, readiness, and loopback-only metrics probes must work with Pod-IP Host headers.
+    if (probes && path === "/healthz") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        fail(405, "method_not_allowed", { allow: "GET, HEAD" });
+        return;
+      }
+      reply(response, 200, request.method === "HEAD" ? "" : JSON.stringify({ status: "ok" }), baseHeaders);
+      return;
+    }
+    if (probes && path === "/readyz") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        fail(405, "method_not_allowed", { allow: "GET, HEAD" });
+        return;
+      }
+      let ready = false;
+      try {
+        ready = await probes.isReady();
+      } catch (error) {
+        logEvent("error", "readiness_probe_error", { requestId, error });
+        ready = false;
+      }
+      reply(
+        response,
+        ready ? 200 : 503,
+        request.method === "HEAD" ? "" : JSON.stringify({ status: ready ? "ready" : "not_ready" }),
+        baseHeaders,
+      );
+      return;
+    }
+    if (probes?.metrics && path === "/metrics") {
+      if (!isLoopbackPeer(request.socket.remoteAddress)) {
+        fail(403, "forbidden");
+        return;
+      }
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        fail(405, "method_not_allowed", { allow: "GET, HEAD" });
+        return;
+      }
+      reply(response, 200, request.method === "HEAD" ? "" : probes.metrics(), {
+        ...baseHeaders,
+        "content-type": "text/plain; version=0.0.4; charset=utf-8",
+      });
+      return;
+    }
+
     // Proxy headers never select trusted URLs. The proxy must preserve the configured resource Host.
     if (
       headerCount(request, "host") !== 1 ||
@@ -60,18 +123,12 @@ export function createHostedHttpAuthHandler(options: HostedHttpAuthOptions) {
       fail(403, "forbidden");
       return;
     }
-    // Exact origin-form routes: query/body credentials cannot replace the Authorization header.
-    const path = request.url ?? "";
-    if (path.includes("?") || path.includes("#") || !path.startsWith("/") || path.startsWith("//")) {
-      fail(400, "invalid_request");
-      return;
-    }
     if (path === metadataPath) {
       if (request.method !== "GET" && request.method !== "HEAD") {
         fail(405, "method_not_allowed", { allow: "GET, HEAD" });
         return;
       }
-      reply(response, 200, request.method === "HEAD" ? "" : metadata);
+      reply(response, 200, request.method === "HEAD" ? "" : metadata, baseHeaders);
       return;
     }
     if (path !== resource.pathname) {
@@ -121,11 +178,14 @@ export function createHostedHttpAuthHandler(options: HostedHttpAuthOptions) {
     try {
       const context = await authorization.authenticate(request.headers.authorization, {
         workspaceId: workspace,
-        requestId: randomUUID(),
+        requestId,
         deadlineAt,
         signal: controller.signal,
       });
       assertRequestContext(context);
+      if (!response.headersSent) {
+        response.setHeader("x-request-id", requestId);
+      }
       if (!response.destroyed && !response.writableEnded) await onAuthorized(request, response, context);
     } catch (error) {
       const code = error instanceof InvocationError ? error.code : "internal_error";
@@ -143,6 +203,9 @@ export function createHostedHttpAuthHandler(options: HostedHttpAuthOptions) {
                   : code === "invalid_context"
                     ? 400
                     : 500;
+      if (status >= 500) {
+        logEvent("error", "hosted_http_error", { requestId, status, errorCode: code, error });
+      }
       fail(status, status === 500 ? "internal_error" : code, status === 401 ? { "www-authenticate": challenge } : {});
     } finally {
       // SDK streaming handlers can return while the response is still open.
@@ -167,6 +230,10 @@ function reply(response: ServerResponse, status: number, body: string, headers: 
     return;
   }
   response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", ...headers }).end(body);
+}
+
+function isLoopbackPeer(address: string | undefined): boolean {
+  return address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
 }
 
 function isSecureOrigin(value: string): boolean {
