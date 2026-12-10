@@ -36,7 +36,7 @@ This Code of Conduct applies within all community spaces, and also applies when 
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the project team through a private GitHub issue or by contacting the maintainer (@kefyusuf) directly. All complaints will be reviewed and investigated promptly and fairly.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported privately via [GitHub Security Advisories](https://github.com/kefyusuf/search-memory-mcp/security/advisories/new) or by contacting the maintainer (`@kefyusuf`) directly. All complaints will be acknowledged within 72 hours and reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the reporter of any incident.
 
