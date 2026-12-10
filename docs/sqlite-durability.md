@@ -25,7 +25,7 @@ After reopening, the test requires the committed note to survive, the interrupte
 - The active Node `24.19.0` native binding reports SQLite `3.53.0`, newer than the upstream [WAL-reset fix](https://www.sqlite.org/wal.html#walreset). Other installed bindings must be verified independently.
 - The unchanged synthetic in-memory quality fixture retained retrieval precision@1 0.84615, recall@3 0.92308 and MRR 0.88462; entity F1 0.81250 and zero count mismatches.
 
-The child uses the repository's existing `ts-node/esm` development loader so it executes current source rather than stale compiled artifacts. `TS_NODE_TRANSPILE_ONLY` applies only to that child; the normal project typecheck remains a separate verification step.
+The child uses the repository's `tsx` TypeScript loader (`node --import tsx`) so it executes current source rather than stale compiled artifacts; the normal project typecheck remains a separate verification step.
 
 ## Limits
 
