@@ -1,5 +1,5 @@
 BEGIN;
-CREATE TABLE mcp_identity.membership_audit (
+CREATE TABLE IF NOT EXISTS mcp_identity.membership_audit (
   event_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   occurred_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
   transaction_id xid8 NOT NULL DEFAULT pg_catalog.pg_current_xact_id(),
@@ -17,7 +17,7 @@ CREATE TABLE mcp_identity.membership_audit (
 REVOKE ALL ON mcp_identity.membership_audit FROM PUBLIC;
 
 -- Only the trusted migration owner owns this function. Explicit fields avoid logging future secrets.
-CREATE FUNCTION mcp_identity.record_membership_audit() RETURNS trigger
+CREATE OR REPLACE FUNCTION mcp_identity.record_membership_audit() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, mcp_identity, pg_temp
 AS $$
@@ -57,9 +57,11 @@ END;
 $$;
 REVOKE ALL ON FUNCTION mcp_identity.record_membership_audit() FROM PUBLIC;
 
+DROP TRIGGER IF EXISTS workspace_membership_audit ON mcp_identity.workspace_memberships;
 CREATE TRIGGER workspace_membership_audit
 AFTER INSERT OR UPDATE OR DELETE ON mcp_identity.workspace_memberships
 FOR EACH ROW EXECUTE FUNCTION mcp_identity.record_membership_audit();
+DROP TRIGGER IF EXISTS workspace_audit ON mcp_identity.workspaces;
 CREATE TRIGGER workspace_audit
 AFTER INSERT OR UPDATE OR DELETE ON mcp_identity.workspaces
 FOR EACH ROW EXECUTE FUNCTION mcp_identity.record_membership_audit();

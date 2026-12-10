@@ -73,6 +73,7 @@
     "test:hosted-bootstrap": "node scripts/verify-hosted-bootstrap.mjs",
     "test:d2e-drill": "node scripts/verify-d2e-drill.mjs",
     "test:provisioning": "node scripts/verify-provisioning.mjs",
+    "migrate:hosted": "node scripts/migrate-hosted.mjs",
     "eval:retrieval": "node scripts/eval-retrieval.mjs",
     "check:models": "node scripts/check-model-availability.mjs",
     "eval:quality": "node scripts/eval-quality.mjs",

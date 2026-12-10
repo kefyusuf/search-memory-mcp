@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
 import { generateKeyPair, SignJWT } from "jose";
 import { PostgresMembershipResolver } from "../build/identity/postgres-membership.js";
+import { runHostedMigrations, verifyHostedSchema } from "../build/identity/migrations.js";
 import { JwtAuthorizationAdapter } from "../build/runtime/jwt-authorization.js";
 import { assertRequestAuthorization, assertRequestContext } from "../build/runtime/request-context.js";
 import { verifyMembershipAudit } from "./verify-membership-audit.mjs";
@@ -68,12 +69,18 @@ try {
   fixtureUrl.pathname = `/${database}`;
   fixture = new Pool({ connectionString: fixtureUrl.href, connectionTimeoutMillis: 2000 });
   await fixture.query(await readFile(new URL("../migrations/0001-hosted-membership.sql", import.meta.url), "utf8"));
+  // Startup schema verification must fail closed when 0002 audit table/triggers are missing.
+  await assert.rejects(() => verifyHostedSchema(fixture), /membership_audit/);
+  checks++;
   await fixture.query(
     "INSERT INTO mcp_identity.workspaces(workspace_id,tenant_id) VALUES ('pre-audit-workspace','pre-audit-tenant')",
   );
-  await fixture.query(
-    await readFile(new URL("../migrations/0002-hosted-membership-audit.sql", import.meta.url), "utf8"),
-  );
+  // Concurrent idempotent migration runs must succeed cleanly and record schema_migrations.
+  await Promise.all([runHostedMigrations(fixture), runHostedMigrations(fixture)]);
+  const rerun = await runHostedMigrations(fixture);
+  assert.equal(rerun.applied.length, 0);
+  await verifyHostedSchema(fixture);
+  checks++;
   await admin.query(`CREATE ROLE ${ownerRole} NOLOGIN`);
   createdOwner = true;
   await fixture.query(`ALTER SCHEMA mcp_identity OWNER TO ${ownerRole}`);

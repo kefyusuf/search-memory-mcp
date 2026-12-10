@@ -1,4 +1,5 @@
 import { Pool, type PoolClient, type PoolConfig } from "pg";
+import { verifyHostedSchema } from "./migrations.js";
 import { logEvent } from "../observability/logger.js";
 import type { MembershipLookupInput } from "../runtime/jwt-authorization.js";
 import { InvocationError, PERMISSIONS, type WorkspaceMembership } from "../runtime/request-context.js";
@@ -152,6 +153,10 @@ export class PostgresMembershipResolver {
       this.active--;
     }
   };
+
+  async verifySchema(): Promise<void> {
+    await verifyHostedSchema(this.pool);
+  }
 
   async checkHealth(): Promise<boolean> {
     if (this.closed) return false;
