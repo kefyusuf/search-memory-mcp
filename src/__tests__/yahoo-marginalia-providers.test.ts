@@ -29,7 +29,12 @@ describe("parseYahooResults", () => {
       source: "yahoo",
     });
     expect(results[0].snippet).toMatch(/Starting with Node\.js 27/);
-    expect(results.every((result) => !result.url.includes("yahoo.com"))).toBe(true);
+    expect(
+      results.every((result) => {
+        const host = new URL(result.url).hostname.toLowerCase();
+        return host !== "yahoo.com" && !host.endsWith(".yahoo.com");
+      }),
+    ).toBe(true);
   });
 
   it("unwraps r.search.yahoo.com redirect links", () => {
@@ -50,7 +55,12 @@ describe("parseMarginaliaResults", () => {
       source: "marginalia",
     });
     expect(results[0].snippet).toMatch(/^Release Schedule\. Node\.js Releasers/);
-    expect(results.every((result) => !result.url.includes("marginalia-search.com"))).toBe(true);
+    expect(
+      results.every((result) => {
+        const host = new URL(result.url).hostname.toLowerCase();
+        return host !== "marginalia-search.com" && !host.endsWith(".marginalia-search.com");
+      }),
+    ).toBe(true);
   });
 });
 

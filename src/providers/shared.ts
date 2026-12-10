@@ -7,7 +7,13 @@ export const BROWSER_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
 
 export function stripTags(text: string): string {
-  return text.replace(/<[^>]*>/g, "").trim();
+  let previous: string;
+  let current = text;
+  do {
+    previous = current;
+    current = current.replace(/<[^<>]*>/g, "");
+  } while (current !== previous);
+  return current.replace(/[<>]/g, "").trim();
 }
 
 const MAX_PROVIDER_REDIRECTS = 3;
