@@ -67,6 +67,9 @@ jobs:
       - name: Offline quality set (P1-03, FTS baseline)
         run: npm run eval:quality
 
+      - name: Offline retrieval baseline (30+ cases, FTS gate)
+        run: npm run eval:retrieval
+
       - name: Runtime model availability (live HF probe, issue #196)
         run: npm run check:models
 

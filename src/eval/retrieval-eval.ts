@@ -58,7 +58,7 @@ export function precisionAtK(retrievedIds: string[], relevantIds: string[], k: n
   if (top.length === 0) return 0;
   const relevant = new Set(relevantIds);
   const hits = top.filter((id) => relevant.has(id)).length;
-  return hits / top.length;
+  return hits / k;
 }
 
 export function meanReciprocalRank(retrievedIds: string[], relevantIds: string[]): number {

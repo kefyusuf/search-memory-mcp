@@ -85,25 +85,47 @@ for (const q of localQueries) {
     locale: q.locale,
     split: q.split,
     ndcgAt5: ndcg,
-    recallAt5: undefined,
-    reciprocalRank: undefined,
+    top1Hit: q.top1DocId ? retrievedIds[0] === `evals-quality://${q.top1DocId}` : null,
   });
 }
 
 const report = evaluateRetrieval(positiveCases, { ks: [1, 3, 5] });
-// Attach nDCG@5 per query and aggregate manually (evaluateRetrieval has no nDCG).
-const ndcgByQuery = positiveCases.map((c) => ndcgAtK(c.retrievedIds, c.relevantIds, 5));
-const ndcgAt5 = ndcgByQuery.reduce((sum, v) => sum + v, 0) / Math.max(positiveCases.length, 1);
+// Reuse the per-query nDCG@5 already computed in the loop above.
+const ndcgAt5 = perQuery.reduce((sum, entry) => sum + entry.ndcgAt5, 0) / Math.max(positiveCases.length, 1);
 const byLocale = {};
+const splitBuckets = {};
 for (let i = 0; i < positiveCases.length; i++) {
-  const locale = perQuery[i].locale;
+  const entry = perQuery[i];
+  const locale = entry.locale;
   byLocale[locale] ??= { count: 0, ndcgSum: 0 };
   byLocale[locale].count++;
-  byLocale[locale].ndcgSum += ndcgByQuery[i];
+  byLocale[locale].ndcgSum += entry.ndcgAt5;
+
+  const split = entry.split ?? "unspecified";
+  splitBuckets[split] ??= { cases: [], ndcgSum: 0, top1Hits: 0, top1Total: 0 };
+  splitBuckets[split].cases.push(positiveCases[i]);
+  splitBuckets[split].ndcgSum += entry.ndcgAt5;
+  if (entry.top1Hit !== null) {
+    splitBuckets[split].top1Total++;
+    if (entry.top1Hit) splitBuckets[split].top1Hits++;
+  }
 }
 for (const locale of Object.keys(byLocale)) {
   byLocale[locale].ndcgAt5 = byLocale[locale].ndcgSum / byLocale[locale].count;
   delete byLocale[locale].ndcgSum;
+}
+const bySplit = {};
+for (const [split, bucket] of Object.entries(splitBuckets)) {
+  const splitReport = evaluateRetrieval(bucket.cases, { ks: [1, 3, 5] });
+  bySplit[split] = {
+    count: bucket.cases.length,
+    ndcgAt5: bucket.ndcgSum / Math.max(bucket.cases.length, 1),
+    mrr: splitReport.metrics.mrr,
+    recallAt5: splitReport.metrics.recallAt5 ?? 0,
+    precisionAt1: splitReport.metrics.precisionAt1,
+    precisionAt5: splitReport.metrics.precisionAt5 ?? 0,
+    top1Accuracy: bucket.top1Total > 0 ? bucket.top1Hits / bucket.top1Total : null,
+  };
 }
 const top1Accuracy = top1Total > 0 ? top1Hits / top1Total : null;
 
@@ -122,8 +144,9 @@ const summary = {
     top1Accuracy,
   },
   byLocale,
+  bySplit,
   negatives: { passed: negativesPassed, failed: negativeFailures.length, failures: negativeFailures },
-  perQuery,
+  perQuery: perQuery.map(({ id, locale, split, ndcgAt5: score }) => ({ id, locale, split, ndcgAt5: score })),
 };
 
 const formatKey = (key) => key.replace(/^recallAt(\d+)$/, "recall@$1").replace(/^precisionAt(\d+)$/, "precision@$1");
@@ -136,6 +159,11 @@ console.log(
 );
 for (const [locale, stats] of Object.entries(byLocale)) {
   console.log(`  ${locale}: nDCG@5 ${stats.ndcgAt5.toFixed(4)} over ${stats.count} queries`);
+}
+for (const [split, stats] of Object.entries(bySplit)) {
+  console.log(
+    `  split=${split}: nDCG@5 ${stats.ndcgAt5.toFixed(4)}, MRR ${stats.mrr.toFixed(4)}, recall@5 ${stats.recallAt5.toFixed(4)} over ${stats.count} queries`,
+  );
 }
 console.log(`  top1Accuracy: ${top1Accuracy === null ? "n/a" : top1Accuracy.toFixed(4)} (${top1Hits}/${top1Total})`);
 console.log(
