@@ -20,6 +20,16 @@ const { evaluateRetrieval, ndcgAtK } = await import(pathToFileURL(join(root, "bu
 
 const jsonArg = process.argv.indexOf("--json");
 const jsonPath = jsonArg >= 0 ? process.argv[jsonArg + 1] : null;
+const readFloatArg = (flag, fallback) => {
+  const idx = process.argv.indexOf(flag);
+  if (idx < 0 || idx + 1 >= process.argv.length) return fallback;
+  const parsed = Number(process.argv[idx + 1]);
+  return Number.isFinite(parsed) ? parsed : fallback;
+};
+const MIN_NDCG_AT_5 = readFloatArg("--min-ndcg", 0.9);
+const MIN_MRR = readFloatArg("--min-mrr", 0.9);
+const MIN_RECALL_AT_5 = readFloatArg("--min-recall", 0.9);
+const MIN_TOP1_ACCURACY = readFloatArg("--min-top1", 0.9);
 
 async function readJsonl(path) {
   const rows = [];
@@ -131,8 +141,22 @@ console.log(`  top1Accuracy: ${top1Accuracy === null ? "n/a" : top1Accuracy.toFi
 console.log(
   `  negatives (expectEmpty): ${negativesPassed}/${negativesPassed + negativeFailures.length} returned zero hits`,
 );
+const gateFailures = [];
 if (negativeFailures.length > 0) {
   for (const failure of negativeFailures) console.error(`  NEGATIVE FAIL ${failure.id}: first hit ${failure.firstHit}`);
+  gateFailures.push(`${negativeFailures.length} negative query failure(s)`);
+}
+if (ndcgAt5 < MIN_NDCG_AT_5) {
+  gateFailures.push(`ndcgAt5 ${ndcgAt5.toFixed(4)} < floor ${MIN_NDCG_AT_5.toFixed(4)}`);
+}
+if (report.metrics.mrr < MIN_MRR) {
+  gateFailures.push(`mrr ${report.metrics.mrr.toFixed(4)} < floor ${MIN_MRR.toFixed(4)}`);
+}
+if ((report.metrics.recallAt5 ?? 0) < MIN_RECALL_AT_5) {
+  gateFailures.push(`recall@5 ${(report.metrics.recallAt5 ?? 0).toFixed(4)} < floor ${MIN_RECALL_AT_5.toFixed(4)}`);
+}
+if (top1Accuracy !== null && top1Accuracy < MIN_TOP1_ACCURACY) {
+  gateFailures.push(`top1Accuracy ${top1Accuracy.toFixed(4)} < floor ${MIN_TOP1_ACCURACY.toFixed(4)}`);
 }
 
 if (jsonPath) {
@@ -141,3 +165,8 @@ if (jsonPath) {
   console.log(`report written: ${jsonPath}`);
 }
 index.close();
+
+if (gateFailures.length > 0) {
+  console.error(`P1-03 quality gate FAILED: ${gateFailures.join("; ")}`);
+  process.exitCode = 1;
+}
