@@ -10,7 +10,11 @@ export function createMemoryHandlers({ sessionMemory }: { sessionMemory: Session
     async remember(args: unknown): Promise<ToolResult> {
       const { text, topic, tags, session } = RememberSchema.parse(args);
       try {
-        const note = sessionMemory.remember(text, { topic, tags, session });
+        const note = sessionMemory.remember(text, {
+          ...(topic !== undefined ? { topic } : {}),
+          ...(tags !== undefined ? { tags } : {}),
+          ...(session !== undefined ? { session } : {}),
+        });
         return textResult(`Remembered (id=${note.id}, topic=${note.topic}, session=${note.session}): ${note.text}`, {
           id: note.id,
           text: note.text,
@@ -26,7 +30,11 @@ export function createMemoryHandlers({ sessionMemory }: { sessionMemory: Session
 
     async recall(args: unknown): Promise<ToolResult> {
       const { query, topic, session, limit = 10 } = RecallSchema.parse(args ?? {});
-      const filter = { topic, session, limit };
+      const filter = {
+        ...(topic !== undefined ? { topic } : {}),
+        ...(session !== undefined ? { session } : {}),
+        limit,
+      };
       const notes = query?.trim() ? sessionMemory.search(query, filter) : sessionMemory.list(filter);
 
       const stats = sessionMemory.getStats();
@@ -62,7 +70,7 @@ export function createMemoryHandlers({ sessionMemory }: { sessionMemory: Session
       return {
         content: [{ type: "text", text: deleted ? `Deleted note ${id}` : `No note found with id ${id}` }],
         structuredContent: { id, deleted },
-        isError: deleted ? undefined : true,
+        ...(deleted ? {} : { isError: true }),
       };
     },
   };

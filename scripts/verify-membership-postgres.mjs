@@ -277,6 +277,11 @@ try {
   locked = undefined;
   assert.equal((await bounded.resolveMembership("alice", "workspace-a", request())).tenantId, "tenant-a");
   checks++;
+  const EXPECTED_MIN_CHECKS = 18;
+  assert.ok(
+    checks >= EXPECTED_MIN_CHECKS,
+    `Expected at least ${EXPECTED_MIN_CHECKS} PostgreSQL membership checks to run, got ${checks}`,
+  );
   console.log(`PostgreSQL membership verification passed: ${checks} checks against real PostgreSQL`);
 } finally {
   if (locked) {

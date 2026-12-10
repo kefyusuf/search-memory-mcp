@@ -48,7 +48,7 @@ export class BrowserManager {
   private readonly autoInstall: boolean;
   private readonly maxConcurrentPages: number;
   private readonly userAgent: string;
-  private readonly proxyOptions?: BrowserEgressProxyOptions;
+  private readonly proxyOptions: BrowserEgressProxyOptions | undefined;
   private readonly launchFn: () => Promise<Browser>;
   private readonly installFn: () => Promise<void>;
   private readonly checkExecutableFn: () => boolean;
@@ -194,7 +194,9 @@ export class BrowserManager {
       const [browser, proxy] = await Promise.all([this.ensureBrowser(), this.ensureProxy()]);
       const context = await browser.newContext(this.buildContextOptions(proxy));
       if (this.shuttingDown) {
-        await context.close().catch(() => {});
+        await context.close().catch(() => {
+          /* ignore close errors during shutdown */
+        });
         throw new Error("Browser is shutting down");
       }
       context.once?.("close", () => {
@@ -215,7 +217,9 @@ export class BrowserManager {
         const [browser, proxy] = await Promise.all([this.ensureBrowser(), this.ensureProxy()]);
         const context = await browser.newContext(this.buildContextOptions(proxy));
         if (this.shuttingDown) {
-          await context.close().catch(() => {});
+          await context.close().catch(() => {
+            /* ignore close errors during shutdown */
+          });
           throw new Error("Browser is shutting down");
         }
         this.activeEphemeralContexts.add(context);

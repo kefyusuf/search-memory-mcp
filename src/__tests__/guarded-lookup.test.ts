@@ -21,7 +21,9 @@ function query(
 ): Promise<{ error: NodeJS.ErrnoException | null; answer: string | LookupAddress[]; family?: number }> {
   return new Promise((resolve) => {
     const lookup = createGuardedLookup(fakeResolver(answers, error));
-    lookup("rebinding.example", options, (err, answer, family) => resolve({ error: err, answer, family }));
+    lookup("rebinding.example", options, (err, answer, family) =>
+      resolve({ error: err, answer, ...(family !== undefined ? { family } : {}) }),
+    );
   });
 }
 

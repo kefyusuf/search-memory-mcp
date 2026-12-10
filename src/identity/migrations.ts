@@ -90,7 +90,9 @@ export async function runHostedMigrations(
         latestVersion: files.length > 0 ? files[files.length - 1].version : null,
       };
     } finally {
-      await client.query(`SELECT pg_advisory_unlock(${MIGRATION_LOCK_KEY})`).catch(() => {});
+      await client.query(`SELECT pg_advisory_unlock(${MIGRATION_LOCK_KEY})`).catch(() => {
+        /* lock is released automatically when connection closes */
+      });
     }
   } finally {
     client.release();

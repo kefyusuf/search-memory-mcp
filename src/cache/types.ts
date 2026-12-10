@@ -33,7 +33,7 @@ export interface CacheMetadata {
 }
 
 export interface IEmbeddingProvider {
-  getEmbedding(text: string, options?: { waitForModel?: boolean; signal?: AbortSignal }): Promise<number[]>;
+  getEmbedding(text: string, options?: { waitForModel?: boolean; signal?: AbortSignal | undefined }): Promise<number[]>;
   isAvailable(): boolean;
 }
 
@@ -66,10 +66,4 @@ export interface ContentEntry {
   timestamp: number;
   /** Publication date (YYYY-MM-DD) found in the page, if any. */
   publishedAt?: string | null;
-}
-
-export interface CacheEntry {
-  query: string;
-  results: SearchResultItem[];
-  timestamp: number;
 }

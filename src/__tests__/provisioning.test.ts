@@ -47,7 +47,7 @@ async function call(method: string, path: string, body?: unknown, token: string 
   const response = await fetch(`http://127.0.0.1:${server.port}${path}`, {
     method,
     headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
   return { status: response.status, json: (await response.json().catch(() => null)) as Record<string, unknown> | null };
 }

@@ -31,7 +31,7 @@ import { InMemoryInvocationAdmission, type RateLimits } from "../runtime/invocat
 import { TransformersEmbeddingProvider } from "../cache/embedding.js";
 import { DEFAULT_SEARCH_CACHE_TTL_MS } from "../cache/search-ttl.js";
 import { SQLiteVectorStore } from "../cache/sqlite-store.js";
-import { SemanticCache } from "../cache/semantic-cache.js";
+import { resolveSemanticSimilarityThreshold, SemanticCache } from "../cache/semantic-cache.js";
 import { EntityGraph } from "../graph/entity-graph.js";
 import { KnowledgeEmbeddingQueue, KnowledgeIndex } from "../knowledge/index-store.js";
 import {
@@ -234,7 +234,9 @@ try {
   await resolver.verifySchema();
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
-  await resolver.close().catch(() => {});
+  await resolver.close().catch(() => {
+    /* ignore close error during fatal startup exit */
+  });
   process.exit(1);
 }
 const sharedDb = openSharedSqlite(appDb);
@@ -286,8 +288,14 @@ const searchLimiterFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0])
   scopeSearchLimiters.get(serializeScopeKey(context.tenantId, context.workspaceId), () => createSearchRateLimiter());
 const fetchLimiterFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
   scopeFetchLimiters.get(serializeScopeKey(context.tenantId, context.workspaceId), () => createFetchRateLimiter());
+const semanticThreshold = resolveSemanticSimilarityThreshold(process.env.SEMANTIC_CACHE_THRESHOLD);
 const searchCacheFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
-  new SemanticCache(embeddingProvider, new SQLiteVectorStore(appDb, { context, db: sharedDb }), 0.75, intentDetector);
+  new SemanticCache(
+    embeddingProvider,
+    new SQLiteVectorStore(appDb, { context, db: sharedDb }),
+    semanticThreshold,
+    intentDetector,
+  );
 const sharedRobotsChecker = new RobotsChecker();
 const sharedHostCooldowns = new HostCooldownTracker();
 const hostedRespectRobotsTxt = parseEnvBool(process.env.RESPECT_ROBOTS_TXT, true);
@@ -522,7 +530,7 @@ const server = createServer(
         { name: "search-memory-hosted", version: SERVER_VERSION },
         { capabilities: { tools: {} } },
       );
-      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+      const transport = new StreamableHTTPServerTransport({ enableJsonResponse: true });
       mcp.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOL_DEFINITIONS }));
       mcp.setRequestHandler(CallToolRequestSchema, async (request) => {
         const tool = request.params.name;

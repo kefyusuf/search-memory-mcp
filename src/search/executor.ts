@@ -29,9 +29,9 @@ export type ExecuteProviderSearchOptions = {
   locale: SearchLocale;
   strategy: SearchStrategy;
   healthTracker: ProviderHealthTracker;
-  resultFilter?: SearchResultFilter;
-  onAttempt?: ProviderAttemptListener;
-  signal?: AbortSignal;
+  resultFilter?: SearchResultFilter | undefined;
+  onAttempt?: ProviderAttemptListener | undefined;
+  signal?: AbortSignal | undefined;
 };
 
 export type ExecuteSearchPlanOptions = {
@@ -40,9 +40,9 @@ export type ExecuteSearchPlanOptions = {
   locale: SearchLocale;
   plan: SearchPlan;
   healthTracker: ProviderHealthTracker;
-  resultFilter?: SearchResultFilter;
-  onAttempt?: ProviderAttemptListener;
-  signal?: AbortSignal;
+  resultFilter?: SearchResultFilter | undefined;
+  onAttempt?: ProviderAttemptListener | undefined;
+  signal?: AbortSignal | undefined;
 };
 
 function dedupeProviderResults(results: SearchResultItem[]): SearchResultItem[] {

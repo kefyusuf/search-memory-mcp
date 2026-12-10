@@ -137,6 +137,248 @@ function parsePagination(rawUrl: string | undefined): { limit: number; offset: n
   }
 }
 
+function readJsonObjectBody(request: IncomingMessage): Promise<Record<string, unknown> | null> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  return new Promise((resolve, reject) => {
+    request.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(new Error("payload_too_large"));
+        request.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    request.on("end", () => {
+      try {
+        const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+        if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+          resolve(null);
+          return;
+        }
+        resolve(parsed as Record<string, unknown>);
+      } catch {
+        reject(new Error("invalid_json"));
+      }
+    });
+    request.on("error", reject);
+  });
+}
+
+type AdminRouteContext = {
+  pool: Pool;
+  options: ProvisioningOptions;
+  peer: string;
+  audit: (event: string, fields: Record<string, unknown>) => void;
+};
+
+async function handleAdminPostRoute(
+  path: string,
+  body: Record<string, unknown>,
+  response: ServerResponse,
+  ctx: AdminRouteContext,
+): Promise<void> {
+  const { pool, options, peer, audit } = ctx;
+  if (path === "/admin/workspaces") {
+    const { workspaceId, tenantId } = body as { workspaceId?: unknown; tenantId?: unknown };
+    if (!validName(workspaceId) || (tenantId !== undefined && !validName(tenantId))) {
+      fail(response, 400, "invalid_workspace_id");
+      return;
+    }
+    const tenant = (tenantId as string) ?? (workspaceId as string);
+    const inserted = await pool.query(
+      "INSERT INTO mcp_identity.workspaces(workspace_id,tenant_id) VALUES ($1,$2) ON CONFLICT (workspace_id) DO NOTHING RETURNING workspace_id",
+      [workspaceId, tenant],
+    );
+    if (inserted.rowCount === 0) {
+      sendJson(response, 409, { error: "already_exists", workspaceId, created: false });
+      return;
+    }
+    sendJson(response, 200, { ok: true, workspaceId, tenantId: tenant, created: true });
+    return;
+  }
+
+  if (path === "/admin/memberships") {
+    const { principalId, workspaceId, permissions } = body;
+    if (!validName(principalId) || !validName(workspaceId)) {
+      fail(response, 400, "invalid_membership_id");
+      return;
+    }
+    // Fail closed on malformed shapes or unknown permissions before hitting SQL.
+    if (
+      permissions !== undefined &&
+      (!Array.isArray(permissions) ||
+        permissions.length > PERMISSIONS.length ||
+        !permissions.every((p) => typeof p === "string" && ALLOWED_PERMISSIONS.has(p)))
+    ) {
+      fail(response, 400, "invalid_permissions");
+      return;
+    }
+    const perms = permissions === undefined ? DEFAULT_PERMISSIONS : [...new Set(permissions as string[])];
+    // Pre-check existence so a missing workspace is a clean 404 instead of
+    // an FK violation surfacing as 500 internal_error.
+    const workspace = await pool.query("SELECT 1 FROM mcp_identity.workspaces WHERE workspace_id=$1", [workspaceId]);
+    if (workspace.rowCount !== 1) {
+      fail(response, 404, "workspace_not_found");
+      return;
+    }
+    const upsert = await pool.query(
+      `INSERT INTO mcp_identity.workspace_memberships(issuer,principal_id,workspace_id,permissions)
+       VALUES ($1,$2,$3,$4)
+       ON CONFLICT (issuer,principal_id,workspace_id) DO UPDATE
+         SET permissions = EXCLUDED.permissions, revoked_at = NULL
+         WHERE mcp_identity.workspace_memberships.revoked_at IS NOT NULL
+       RETURNING (xmax = 0) AS created`,
+      [options.issuer, principalId, workspaceId, perms],
+    );
+    if (upsert.rowCount === 0) {
+      sendJson(response, 409, { error: "membership_already_exists", principalId, workspaceId, created: false });
+      return;
+    }
+    const created = upsert.rows?.[0]?.created !== false;
+    sendJson(response, 200, {
+      ok: true,
+      principalId,
+      workspaceId,
+      permissions: perms,
+      created,
+      ...(created ? {} : { reactivated: true }),
+    });
+    return;
+  }
+
+  if (path === "/admin/memberships/revoke") {
+    const { principalId, workspaceId } = body;
+    if (!validName(principalId) || !validName(workspaceId)) {
+      fail(response, 400, "invalid_membership_id");
+      return;
+    }
+    const result = await pool.query(
+      "UPDATE mcp_identity.workspace_memberships SET revoked_at=now() WHERE issuer=$1 AND principal_id=$2 AND workspace_id=$3 AND revoked_at IS NULL",
+      [options.issuer, principalId, workspaceId],
+    );
+    sendJson(
+      response,
+      result.rowCount === 1 ? 200 : 404,
+      result.rowCount === 1 ? { ok: true, revoked: principalId } : { error: "membership_not_found" },
+    );
+    return;
+  }
+
+  if (path === "/admin/workspaces/disable") {
+    const { workspaceId } = body;
+    if (!validName(workspaceId)) {
+      fail(response, 400, "invalid_workspace_id");
+      return;
+    }
+    const result = await pool.query(
+      "UPDATE mcp_identity.workspaces SET disabled_at=now() WHERE workspace_id=$1 AND disabled_at IS NULL",
+      [workspaceId],
+    );
+    sendJson(
+      response,
+      result.rowCount === 1 ? 200 : 404,
+      result.rowCount === 1 ? { ok: true, disabled: workspaceId } : { error: "workspace_not_found" },
+    );
+    return;
+  }
+
+  if (path === "/admin/workspaces/purge") {
+    const { tenantId, workspaceId } = body;
+    if (!validName(tenantId) || (workspaceId !== undefined && !validName(workspaceId))) {
+      fail(response, 400, "invalid_purge_request");
+      return;
+    }
+    if (!options.purgeScopeData) {
+      fail(response, 501, "purge_unavailable");
+      return;
+    }
+    const purged = options.purgeScopeData({
+      tenantId,
+      ...(workspaceId !== undefined ? { workspaceId } : {}),
+    });
+    audit("admin_data_purge", { outcome: "success", tenantId, workspaceId: workspaceId ?? "*", purged, peer });
+    sendJson(response, 200, { ok: true, tenantId, ...(workspaceId ? { workspaceId } : {}), purged });
+    return;
+  }
+
+  if (path === "/admin/tokens") {
+    const { principalId, workspaceId, ttlDays } = body;
+    if (!validName(principalId) || !validName(workspaceId)) {
+      audit("admin_token_mint", {
+        outcome: "denied",
+        reason: "invalid_token_request",
+        principalId,
+        workspaceId,
+        peer,
+      });
+      fail(response, 400, "invalid_token_request");
+      return;
+    }
+    const days = ttlDays === undefined ? 7 : Number(ttlDays);
+    if (!Number.isSafeInteger(days) || days < 1 || days > TOKEN_TTL_DAYS_MAX) {
+      audit("admin_token_mint", {
+        outcome: "denied",
+        reason: "invalid_ttl",
+        principalId,
+        workspaceId,
+        ttlDays,
+        peer,
+      });
+      fail(response, 400, "invalid_ttl");
+      return;
+    }
+    // Only currently-active members get tokens, and permissions come from
+    // the membership row (never from the request).
+    const membership = await pool.query(
+      "SELECT m.permissions FROM mcp_identity.workspace_memberships m JOIN mcp_identity.workspaces w ON w.workspace_id = m.workspace_id WHERE m.issuer=$1 AND m.principal_id=$2 AND m.workspace_id=$3 AND m.revoked_at IS NULL AND w.disabled_at IS NULL",
+      [options.issuer, principalId, workspaceId],
+    );
+    if (membership.rowCount !== 1) {
+      audit("admin_token_mint", {
+        outcome: "denied",
+        reason: "membership_not_found",
+        principalId,
+        workspaceId,
+        peer,
+      });
+      fail(response, 404, "membership_not_found");
+      return;
+    }
+    const permissions = membership.rows[0].permissions as string[];
+    const nowSec = Math.floor(Date.now() / 1000);
+    const jti = randomUUID();
+    const kid = options.tokenKid ?? "pilot";
+    const token = await new SignJWT({
+      sub: principalId,
+      iss: options.issuer,
+      aud: options.audience,
+      iat: nowSec,
+      exp: nowSec + days * 86_400,
+      jti,
+      workspace: workspaceId,
+      scope: permissions.join(" "),
+    })
+      .setProtectedHeader({ alg: options.tokenAlgorithm, typ: "at+jwt", kid })
+      .sign(options.tokenPrivateKey);
+    audit("admin_token_mint", { outcome: "success", principalId, workspaceId, ttlDays: days, jti, kid, peer });
+    sendJson(response, 200, {
+      token,
+      mcpEndpoint: options.audience,
+      issuer: options.issuer,
+      principalId,
+      workspaceId,
+      jti,
+      kid,
+      expiresInDays: days,
+    });
+    return;
+  }
+
+  fail(response, 404, "not_found");
+}
+
 export async function startProvisioningServer(options: ProvisioningOptions): Promise<ProvisioningServer> {
   if (!validConnection(options.operatorDatabaseUrl, options.ssl)) {
     throw new InvocationError("invalid_provisioning_database");
@@ -245,234 +487,12 @@ export async function startProvisioningServer(options: ProvisioningOptions): Pro
         return;
       }
 
-      const chunks: Buffer[] = [];
-      let size = 0;
-      const parsed: unknown = await new Promise((resolve, reject) => {
-        request.on("data", (chunk: Buffer) => {
-          size += chunk.length;
-          if (size > MAX_BODY_BYTES) {
-            reject(new Error("payload_too_large"));
-            request.destroy();
-            return;
-          }
-          chunks.push(chunk);
-        });
-        request.on("end", () => {
-          try {
-            resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"));
-          } catch {
-            reject(new Error("invalid_json"));
-          }
-        });
-        request.on("error", reject);
-      });
-      // `JSON.parse("null")` and arrays are valid JSON but not request objects;
-      // destructuring them would throw a TypeError and surface as a 500.
-      if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+      const body = await readJsonObjectBody(request);
+      if (body === null) {
         fail(response, 400, "invalid_body");
         return;
       }
-      const body = parsed as Record<string, unknown>;
-
-      if (path === "/admin/workspaces") {
-        const { workspaceId, tenantId } = body as { workspaceId?: unknown; tenantId?: unknown };
-        if (!validName(workspaceId) || (tenantId !== undefined && !validName(tenantId))) {
-          fail(response, 400, "invalid_workspace_id");
-          return;
-        }
-        const tenant = (tenantId as string) ?? (workspaceId as string);
-        const inserted = await pool.query(
-          "INSERT INTO mcp_identity.workspaces(workspace_id,tenant_id) VALUES ($1,$2) ON CONFLICT (workspace_id) DO NOTHING RETURNING workspace_id",
-          [workspaceId, tenant],
-        );
-        if (inserted.rowCount === 0) {
-          sendJson(response, 409, { error: "already_exists", workspaceId, created: false });
-          return;
-        }
-        sendJson(response, 200, { ok: true, workspaceId, tenantId: tenant, created: true });
-        return;
-      }
-
-      if (path === "/admin/memberships") {
-        const { principalId, workspaceId, permissions } = body as Record<string, unknown>;
-        if (!validName(principalId) || !validName(workspaceId)) {
-          fail(response, 400, "invalid_membership_id");
-          return;
-        }
-        // Fail closed on malformed shapes or unknown permissions before hitting SQL.
-        if (
-          permissions !== undefined &&
-          (!Array.isArray(permissions) ||
-            permissions.length > PERMISSIONS.length ||
-            !permissions.every((p) => typeof p === "string" && ALLOWED_PERMISSIONS.has(p)))
-        ) {
-          fail(response, 400, "invalid_permissions");
-          return;
-        }
-        const perms = permissions === undefined ? DEFAULT_PERMISSIONS : [...new Set(permissions as string[])];
-        // Pre-check existence so a missing workspace is a clean 404 instead of
-        // an FK violation surfacing as 500 internal_error.
-        const workspace = await pool.query("SELECT 1 FROM mcp_identity.workspaces WHERE workspace_id=$1", [
-          workspaceId,
-        ]);
-        if (workspace.rowCount !== 1) {
-          fail(response, 404, "workspace_not_found");
-          return;
-        }
-        const upsert = await pool.query(
-          `INSERT INTO mcp_identity.workspace_memberships(issuer,principal_id,workspace_id,permissions)
-           VALUES ($1,$2,$3,$4)
-           ON CONFLICT (issuer,principal_id,workspace_id) DO UPDATE
-             SET permissions = EXCLUDED.permissions, revoked_at = NULL
-             WHERE mcp_identity.workspace_memberships.revoked_at IS NOT NULL
-           RETURNING (xmax = 0) AS created`,
-          [options.issuer, principalId, workspaceId, perms],
-        );
-        if (upsert.rowCount === 0) {
-          sendJson(response, 409, { error: "membership_already_exists", principalId, workspaceId, created: false });
-          return;
-        }
-        const created = upsert.rows?.[0]?.created !== false;
-        sendJson(response, 200, {
-          ok: true,
-          principalId,
-          workspaceId,
-          permissions: perms,
-          created,
-          ...(created ? {} : { reactivated: true }),
-        });
-        return;
-      }
-
-      if (path === "/admin/memberships/revoke") {
-        const { principalId, workspaceId } = body as Record<string, unknown>;
-        if (!validName(principalId) || !validName(workspaceId)) {
-          fail(response, 400, "invalid_membership_id");
-          return;
-        }
-        const result = await pool.query(
-          "UPDATE mcp_identity.workspace_memberships SET revoked_at=now() WHERE issuer=$1 AND principal_id=$2 AND workspace_id=$3 AND revoked_at IS NULL",
-          [options.issuer, principalId, workspaceId],
-        );
-        sendJson(
-          response,
-          result.rowCount === 1 ? 200 : 404,
-          result.rowCount === 1 ? { ok: true, revoked: principalId } : { error: "membership_not_found" },
-        );
-        return;
-      }
-
-      if (path === "/admin/workspaces/disable") {
-        const { workspaceId } = body as Record<string, unknown>;
-        if (!validName(workspaceId)) {
-          fail(response, 400, "invalid_workspace_id");
-          return;
-        }
-        const result = await pool.query(
-          "UPDATE mcp_identity.workspaces SET disabled_at=now() WHERE workspace_id=$1 AND disabled_at IS NULL",
-          [workspaceId],
-        );
-        sendJson(
-          response,
-          result.rowCount === 1 ? 200 : 404,
-          result.rowCount === 1 ? { ok: true, disabled: workspaceId } : { error: "workspace_not_found" },
-        );
-        return;
-      }
-
-      if (path === "/admin/workspaces/purge") {
-        const { tenantId, workspaceId } = body as Record<string, unknown>;
-        if (!validName(tenantId) || (workspaceId !== undefined && !validName(workspaceId))) {
-          fail(response, 400, "invalid_purge_request");
-          return;
-        }
-        if (!options.purgeScopeData) {
-          fail(response, 501, "purge_unavailable");
-          return;
-        }
-        const purged = options.purgeScopeData({
-          tenantId,
-          ...(workspaceId !== undefined ? { workspaceId } : {}),
-        });
-        audit("admin_data_purge", { outcome: "success", tenantId, workspaceId: workspaceId ?? "*", purged, peer });
-        sendJson(response, 200, { ok: true, tenantId, ...(workspaceId ? { workspaceId } : {}), purged });
-        return;
-      }
-
-      if (path === "/admin/tokens") {
-        const { principalId, workspaceId, ttlDays } = body as Record<string, unknown>;
-        if (!validName(principalId) || !validName(workspaceId)) {
-          audit("admin_token_mint", {
-            outcome: "denied",
-            reason: "invalid_token_request",
-            principalId,
-            workspaceId,
-            peer,
-          });
-          fail(response, 400, "invalid_token_request");
-          return;
-        }
-        const days = ttlDays === undefined ? 7 : Number(ttlDays);
-        if (!Number.isSafeInteger(days) || days < 1 || days > TOKEN_TTL_DAYS_MAX) {
-          audit("admin_token_mint", {
-            outcome: "denied",
-            reason: "invalid_ttl",
-            principalId,
-            workspaceId,
-            ttlDays,
-            peer,
-          });
-          fail(response, 400, "invalid_ttl");
-          return;
-        }
-        // Only currently-active members get tokens, and permissions come from
-        // the membership row (never from the request).
-        const membership = await pool.query(
-          "SELECT m.permissions FROM mcp_identity.workspace_memberships m JOIN mcp_identity.workspaces w ON w.workspace_id = m.workspace_id WHERE m.issuer=$1 AND m.principal_id=$2 AND m.workspace_id=$3 AND m.revoked_at IS NULL AND w.disabled_at IS NULL",
-          [options.issuer, principalId, workspaceId],
-        );
-        if (membership.rowCount !== 1) {
-          audit("admin_token_mint", {
-            outcome: "denied",
-            reason: "membership_not_found",
-            principalId,
-            workspaceId,
-            peer,
-          });
-          fail(response, 404, "membership_not_found");
-          return;
-        }
-        const permissions = membership.rows[0].permissions as string[];
-        const nowSec = Math.floor(Date.now() / 1000);
-        const jti = randomUUID();
-        const kid = options.tokenKid ?? "pilot";
-        const token = await new SignJWT({
-          sub: principalId,
-          iss: options.issuer,
-          aud: options.audience,
-          iat: nowSec,
-          exp: nowSec + days * 86_400,
-          jti,
-          workspace: workspaceId,
-          scope: permissions.join(" "),
-        })
-          .setProtectedHeader({ alg: options.tokenAlgorithm, typ: "at+jwt", kid })
-          .sign(options.tokenPrivateKey);
-        audit("admin_token_mint", { outcome: "success", principalId, workspaceId, ttlDays: days, jti, kid, peer });
-        sendJson(response, 200, {
-          token,
-          mcpEndpoint: options.audience,
-          issuer: options.issuer,
-          principalId,
-          workspaceId,
-          jti,
-          kid,
-          expiresInDays: days,
-        });
-        return;
-      }
-
-      fail(response, 404, "not_found");
+      await handleAdminPostRoute(path, body, response, { pool, options, peer, audit });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (message === "payload_too_large") {

@@ -106,7 +106,7 @@ type ContentFetcherOptions = {
    * (for example https://markdown.new/). It sends the page URL to that third party, so it is
    * off unless configured.
    */
-  readerFallbackUrl?: string;
+  readerFallbackUrl?: string | undefined;
   /** Optional caller-owned per-scope in-memory page cache; close() will not clear it. */
   pageCache?: LRUCache<string, FetchArticle>;
   /** Optional prefix when sharing a single byte-bounded pageCache across scopes. */
@@ -152,6 +152,14 @@ function isDocumentResponse(contentType: string, url: string): boolean {
 }
 
 /** Reads at most maxBytes of a body; null when the declared or actual size is larger. */
+async function cancelBodyQuietly(response: Response): Promise<void> {
+  try {
+    await response.body?.cancel();
+  } catch {
+    /* ignore stream cancel errors on discarded HTTP responses */
+  }
+}
+
 async function readLimitedBody(response: Response, maxBytes: number, signal?: AbortSignal): Promise<Uint8Array | null> {
   throwIfAborted(signal);
   const declared = Number(response.headers.get("content-length"));
@@ -159,14 +167,16 @@ async function readLimitedBody(response: Response, maxBytes: number, signal?: Ab
   // Content-Length. Only trust the declared length for unencoded bodies; the
   // stream check below always enforces the decoded-byte limit.
   if (!response.headers.has("content-encoding") && Number.isFinite(declared) && declared > maxBytes) {
-    await response.body?.cancel().catch(() => {});
+    await cancelBodyQuietly(response);
     return null;
   }
   if (!response.body) return new Uint8Array(await response.arrayBuffer());
 
   const reader = response.body.getReader();
   const onAbort = () => {
-    void reader.cancel().catch(() => {});
+    void reader.cancel().catch(() => {
+      /* ignore reader cancel errors during abort */
+    });
   };
   signal?.addEventListener("abort", onAbort, { once: true });
   const chunks: Uint8Array[] = [];
@@ -178,7 +188,9 @@ async function readLimitedBody(response: Response, maxBytes: number, signal?: Ab
       if (done) break;
       total += value.byteLength;
       if (total > maxBytes) {
-        await reader.cancel().catch(() => {});
+        await reader.cancel().catch(() => {
+          /* ignore reader cancel errors on size cap overflow */
+        });
         return null;
       }
       chunks.push(value);
@@ -258,7 +270,9 @@ export class ContentFetcher {
       const legacyGet = options.getBrowserContext;
       this.acquireBrowserContext = async () => ({
         context: await legacyGet(),
-        release: async () => {},
+        release: async () => {
+          /* legacy persistent browser context is owned by caller */
+        },
       });
     } else {
       throw new Error("ContentFetcher requires acquireBrowserContext or getBrowserContext");
@@ -364,7 +378,7 @@ export class ContentFetcher {
       allowPageCache: boolean;
       persistContentCache: boolean;
       useConfiguredWaitUntil: boolean;
-      signal?: AbortSignal;
+      signal?: AbortSignal | undefined;
     },
   ): Promise<FetchArticleResult | FetchFailure> {
     const { signal } = options;
@@ -519,7 +533,7 @@ export class ContentFetcher {
       if (!response) return null;
       if (!response.ok) {
         // No need to retain an unsuccessful reader response's body.
-        await response.body?.cancel().catch(() => {});
+        await cancelBodyQuietly(response);
         return null;
       }
       // The reader is an optional third-party transport: bound its decoded
@@ -546,7 +560,7 @@ export class ContentFetcher {
       allowPageCache: boolean;
       persistContentCache: boolean;
       useConfiguredWaitUntil: boolean;
-      signal?: AbortSignal;
+      signal?: AbortSignal | undefined;
     },
   ): Promise<BrowserFetchResult> {
     const { signal } = options;
@@ -559,7 +573,9 @@ export class ContentFetcher {
     const onAbort = () => {
       pageClosedByAbort = true;
       if (page) {
-        void page.close().catch(() => {});
+        void page.close().catch(() => {
+          /* ignore close errors when tearing down aborted page */
+        });
       }
     };
     signal?.addEventListener("abort", onAbort, { once: true });
@@ -576,7 +592,9 @@ export class ContentFetcher {
 
       await page.route("**/*", async (route) => {
         if (signal?.aborted) {
-          await route.abort("aborted").catch(() => {});
+          await route.abort("aborted").catch(() => {
+            /* route may already be settled when abort fires */
+          });
           return;
         }
         const requestUrl = route.request().url();
@@ -606,8 +624,9 @@ export class ContentFetcher {
         await documentBudget.settle();
         // A failed/intercepted navigation often surfaces as a generic
         // net::ERR_FAILED. Preserve the terminal cause before retry/fallback.
-        if (documentBudget.terminal()) {
-          return { kind: "terminal_browser_failure", cause: documentBudget.terminal()! };
+        const terminalCause = documentBudget.terminal();
+        if (terminalCause) {
+          return { kind: "terminal_browser_failure", cause: terminalCause };
         }
         const shouldRetry =
           options.useConfiguredWaitUntil &&
@@ -626,8 +645,9 @@ export class ContentFetcher {
         } catch (retryError) {
           if (signal?.aborted) throw new InvocationError("cancelled");
           await documentBudget.settle();
-          if (documentBudget.terminal()) {
-            return { kind: "terminal_browser_failure", cause: documentBudget.terminal()! };
+          const retryTerminal = documentBudget.terminal();
+          if (retryTerminal) {
+            return { kind: "terminal_browser_failure", cause: retryTerminal };
           }
           throw retryError;
         }
@@ -635,14 +655,16 @@ export class ContentFetcher {
 
       throwIfAborted(signal);
       await documentBudget.settle();
-      if (documentBudget.terminal()) {
-        return { kind: "terminal_browser_failure", cause: documentBudget.terminal()! };
+      const settleTerminal = documentBudget.terminal();
+      if (settleTerminal) {
+        return { kind: "terminal_browser_failure", cause: settleTerminal };
       }
       // Complete CDP teardown before parsing/persisting. Teardown failure is
       // terminal and must never leave a successful cached article behind.
       await documentBudget.close();
-      if (documentBudget.terminal()) {
-        return { kind: "terminal_browser_failure", cause: documentBudget.terminal()! };
+      const closeTerminal = documentBudget.terminal();
+      if (closeTerminal) {
+        return { kind: "terminal_browser_failure", cause: closeTerminal };
       }
       const buffer = documentBudget.captured()?.body;
       if (!response || !buffer) {
@@ -667,8 +689,9 @@ export class ContentFetcher {
       }
       // Never hide an interception failure behind an ordinary reader-eligible
       // browser error, even when page.goto() or parsing subsequently rejects.
-      if (documentBudget?.terminal()) {
-        return { kind: "terminal_browser_failure", cause: documentBudget.terminal()! };
+      const catchTerminal = documentBudget?.terminal();
+      if (catchTerminal) {
+        return { kind: "terminal_browser_failure", cause: catchTerminal };
       }
       return { kind: "error", reason: "fetch_failed" };
     } finally {
@@ -867,7 +890,7 @@ export class ContentFetcher {
         if (response.status === 429 || (CHALLENGE_STATUSES.has(response.status) && retryAfterMs !== null)) {
           const host = safeHostname(currentUrl);
           if (host) this.hostCooldowns.setCooldown(host, retryAfterMs ?? 60_000);
-          await response.body?.cancel().catch(() => {});
+          await cancelBodyQuietly(response);
           return { kind: "rate_limited" };
         }
         if (CHALLENGE_STATUSES.has(response.status)) {
@@ -875,16 +898,16 @@ export class ContentFetcher {
           // the rest of a real browser's fingerprint; a plain client may be let through.
           const plain = await httpGet(currentUrl, PLAIN_HEADERS, signal);
           if (!CHALLENGE_STATUSES.has(plain.status)) {
-            await response.body?.cancel().catch(() => {});
+            await cancelBodyQuietly(response);
             response = plain;
           } else {
-            await plain.body?.cancel().catch(() => {});
+            await cancelBodyQuietly(plain);
           }
         }
 
         if (isRedirectStatus(response.status)) {
           const location = response.headers.get("location");
-          await response.body?.cancel().catch(() => {});
+          await cancelBodyQuietly(response);
           if (!location) return null;
 
           const nextUrl = new URL(location, currentUrl).toString();
@@ -914,7 +937,7 @@ export class ContentFetcher {
         }
 
         if (!response.ok || !contentType.includes("text/html")) {
-          await response.body?.cancel().catch(() => {});
+          await cancelBodyQuietly(response);
           return null;
         }
 
@@ -966,7 +989,7 @@ export class ContentFetcher {
           const location = response.headers.get("location");
           // The redirect body is not used; release its stream before opening
           // the next guarded connection or falling back to another candidate.
-          await response.body?.cancel().catch(() => {});
+          await cancelBodyQuietly(response);
           if (!location) return null;
 
           currentUrl = new URL(location, currentUrl).toString();
@@ -974,7 +997,7 @@ export class ContentFetcher {
         }
 
         if (!response.ok) {
-          await response.body?.cancel().catch(() => {});
+          await cancelBodyQuietly(response);
           return null;
         }
 

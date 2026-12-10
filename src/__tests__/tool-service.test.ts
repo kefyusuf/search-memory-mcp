@@ -14,14 +14,25 @@ function hosted() {
   });
 }
 describe("WebSearchServer tool service", () => {
+  const servers: WebSearchServer[] = [];
+  const createServer = () => {
+    const server = new WebSearchServer();
+    servers.push(server);
+    return server;
+  };
   beforeEach(() => {
     vi.stubEnv("CACHE_DB_PATH", ":memory:");
     vi.stubEnv("NODE_ENV", "test");
   });
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(async () => {
+    while (servers.length > 0) {
+      await servers.pop()?.close();
+    }
+    vi.unstubAllEnvs();
+  });
 
   it("preserves local memory tools through the transport-independent entry point", async () => {
-    const server = new WebSearchServer();
+    const server = createServer();
     const saved = await server.callTool(
       "remember",
       { text: "Local note", session: "local-session" },
@@ -33,7 +44,7 @@ describe("WebSearchServer tool service", () => {
   });
 
   it("rejects hosted calls for every built-in tool until its dependencies are tenant-safe", async () => {
-    const server = new WebSearchServer();
+    const server = createServer();
     for (const name of [
       "web_search",
       "fetch_content",
@@ -57,7 +68,7 @@ describe("WebSearchServer tool service", () => {
   });
 
   it("does not accept credentials or a local execution mode from arguments", async () => {
-    const server = new WebSearchServer();
+    const server = createServer();
     const result = await server.callTool(
       "remember",
       { text: "Leak", context: createLocalRequestContext(), mode: "local" },
@@ -68,7 +79,7 @@ describe("WebSearchServer tool service", () => {
   });
 
   it("throws JSON-RPC InvalidParams (-32602) for unknown tools and validation errors", async () => {
-    const server = new WebSearchServer();
+    const server = createServer();
     await expect(server.callTool("missing", {}, createLocalRequestContext())).rejects.toMatchObject({
       code: ErrorCode.InvalidParams,
       message: expect.stringContaining("Unknown tool: missing"),

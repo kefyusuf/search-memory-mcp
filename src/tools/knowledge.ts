@@ -39,7 +39,7 @@ export type KnowledgeToolDeps = {
   fetchLimiter: TokenBucket;
   validateUrl?: UrlValidator;
   /** Directories ingest_document may read files from; empty disables local files. */
-  allowedDirs?: () => string[];
+  allowedDirs?: (() => string[]) | undefined;
   /** Optional hosted request context for mid-flight authorization rechecks before persisting writes. */
   context?: RequestContext;
 };
@@ -103,7 +103,12 @@ export function createKnowledgeHandlers({
       try {
         const input =
           path === undefined
-            ? { content: content as string, title, source, category }
+            ? {
+                content: content as string,
+                ...(title !== undefined ? { title } : {}),
+                ...(source !== undefined ? { source } : {}),
+                ...(category !== undefined ? { category } : {}),
+              }
             : await (async () => {
                 const file = await readLocalDocument(path, { allowedDirs: allowedDirs() });
                 throwIfAborted(signal);

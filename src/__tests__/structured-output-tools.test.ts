@@ -8,10 +8,13 @@ import { UNTRUSTED_NOTICE } from "../security/untrusted.js";
 
 type Internals = { cache: SemanticCache; embeddingProvider: { getEmbedding(text: string): Promise<number[]> } };
 
+const activeServers: WebSearchServer[] = [];
+
 // The SDK client rejects a call when a tool with outputSchema returns no
 // structuredContent or content that does not match the schema.
 async function connect() {
   const server = new WebSearchServer();
+  activeServers.push(server);
   server.overrideSearchProvidersForTesting([
     {
       name: "mock",
@@ -42,7 +45,10 @@ describe("structured tool output", () => {
     vi.stubEnv("NODE_ENV", "test");
     vi.stubEnv("CACHE_DB_PATH", ":memory:");
   });
-  afterEach(() => {
+  afterEach(async () => {
+    while (activeServers.length > 0) {
+      await activeServers.pop()?.close();
+    }
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
   });

@@ -113,7 +113,9 @@ async function defaultFetchRobots(
       signal: combineTimeoutSignal(ROBOTS_TIMEOUT_MS, signal),
     });
     if (response.status >= 300 || !response.ok) {
-      await response.body?.cancel().catch(() => {});
+      await response.body?.cancel().catch(() => {
+        /* ignore body cancel errors on non-200 robots response */
+      });
       return { status: response.status, text: "" };
     }
     const text = (await response.text()).slice(0, MAX_ROBOTS_BYTES);

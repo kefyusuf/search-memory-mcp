@@ -38,8 +38,9 @@ export class ToolDispatcher<T = unknown> {
     if (!tool) throw new InvocationError("unknown_tool");
     if (!input.permissions.includes(tool.permission)) throw new InvocationError("forbidden");
     if (!tool.modes.includes(input.mode)) throw new InvocationError("execution_mode_unavailable");
-    if (input.mode === "hosted" && !this.options.admission) throw new InvocationError("admission_unavailable");
-    const release = input.mode === "hosted" ? await this.options.admission!.acquire(input) : undefined;
+    const admission = this.options.admission;
+    if (input.mode === "hosted" && !admission) throw new InvocationError("admission_unavailable");
+    const release = input.mode === "hosted" && admission ? await admission.acquire(input) : undefined;
     let result: T;
     try {
       await assertRequestAuthorization(input);

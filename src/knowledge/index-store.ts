@@ -70,7 +70,7 @@ export class KnowledgeIndex {
   private closed = false;
   private readonly queue: KnowledgeEmbeddingQueue;
   private embeddingProvider?: Promise<TransformersEmbeddingProvider>;
-  private readonly context?: RequestContext;
+  private readonly context: RequestContext | undefined;
   private readonly scope: readonly [string, string, string];
   private readonly scopeWhere = "execution_mode = ? AND tenant_id = ? AND workspace_id = ?";
   private readonly docScopeWhere = "d.execution_mode = ? AND d.tenant_id = ? AND d.workspace_id = ?";
@@ -335,9 +335,9 @@ export class KnowledgeIndex {
     query: string,
     limit: number = 5,
     options?: {
-      source?: string;
+      source?: string | undefined;
       embed?: (text: string, signal?: AbortSignal) => Promise<number[]>;
-      signal?: AbortSignal;
+      signal?: AbortSignal | undefined;
     },
   ): Promise<KnowledgeChunkHit[]> {
     throwIfAborted(options?.signal);
@@ -414,9 +414,9 @@ export class KnowledgeIndex {
     query: string,
     limit: number,
     options?: {
-      source?: string;
+      source?: string | undefined;
       embed?: (text: string, signal?: AbortSignal) => Promise<number[]>;
-      signal?: AbortSignal;
+      signal?: AbortSignal | undefined;
     },
   ): Promise<KnowledgeChunkHit[]> {
     if (!this.isVecEnabled) return [];

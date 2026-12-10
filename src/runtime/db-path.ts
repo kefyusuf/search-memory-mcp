@@ -10,7 +10,9 @@ const DB_FILE = "websearch_cache.db";
  * default is a per-user directory. A database already in the working directory, where
  * earlier versions created it, keeps being used.
  */
-export function resolveCacheDbPath(options: { envPath?: string; cwd?: string; home?: string } = {}): string {
+export function resolveCacheDbPath(
+  options: { envPath?: string | undefined; cwd?: string; home?: string } = {},
+): string {
   const envPath = options.envPath?.trim();
   if (envPath) {
     if (envPath !== ":memory:" && !envPath.startsWith("file:")) {

@@ -153,13 +153,15 @@ export function normalizePipelineScores(output: PipelineResult | PipelineResult[
   const entries = Array.isArray(output) ? output : [output];
 
   // Shape A: one entry carrying an explicit scores array.
-  if (entries.length === 1 && Array.isArray(entries[0].scores)) {
-    return padScores(entries[0].scores!, expected);
+  const firstScores = entries.length === 1 ? entries[0].scores : undefined;
+  if (Array.isArray(firstScores)) {
+    return padScores(firstScores, expected);
   }
 
   // Shape B: one entry carrying logits[pairIndex][logitIndex].
-  if (entries.length === 1 && Array.isArray(entries[0].logits) && entries[0].logits!.length >= expected) {
-    return entries[0].logits!.slice(0, expected).map((logits) => extractLogitScore(logits));
+  const firstLogits = entries.length === 1 ? entries[0].logits : undefined;
+  if (Array.isArray(firstLogits) && firstLogits.length >= expected) {
+    return firstLogits.slice(0, expected).map((logits) => extractLogitScore(logits));
   }
 
   // Shape C: one entry per pair, each with a score or single-pair logits.

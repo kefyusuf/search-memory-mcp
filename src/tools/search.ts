@@ -86,6 +86,100 @@ export type SearchToolDeps = {
   traces: SearchTraceHistory;
 };
 
+function formatSearchHitResponse(
+  query: string,
+  limitedResults: SearchResultItem[],
+  strategy: string,
+  outputFormat: OutputFormat,
+): ToolResult {
+  const payload = buildSearchJson(query, limitedResults, { strategy, cache: "hit" });
+  // Give looping clients a visible repeat signal: an identical query
+  // always returns these same cached results, so searching again cannot
+  // add information.
+  const cacheHitNote =
+    outputFormat === "json"
+      ? ""
+      : "\n\nNote: this exact query was answered before — these are the same cached results. Answer from them, or change the query meaningfully instead of repeating it.";
+  return textResult(
+    outputFormat === "json"
+      ? formatToolResult(payload, "json")
+      : wrapUntrusted(formatSearchResults(query, limitedResults)) + cacheHitNote,
+    payload,
+  );
+}
+
+function formatSearchMissResponse(
+  query: string,
+  limitedResults: SearchResultItem[],
+  strategy: string,
+  outputFormat: OutputFormat,
+  attempts: ProviderAttempt[],
+): ToolResult {
+  const payload = {
+    ...buildSearchJson(query, limitedResults, { strategy, cache: "miss", resultCount: limitedResults.length }),
+    providerAttempts: attempts,
+  };
+  return textResult(
+    outputFormat === "json"
+      ? formatToolResult(payload, "json")
+      : wrapUntrusted(formatSearchResults(query, limitedResults)) + providerNotes(attempts),
+    payload,
+  );
+}
+
+async function runQueriesAcrossProviders(params: {
+  queries: string[];
+  normalizedDomain: string | undefined;
+  providers: SearchProvider[];
+  queryLocale: ReturnType<typeof resolveSearchLocale>;
+  searchPlan: ReturnType<typeof planSearch> | null;
+  strategy: string;
+  healthTracker: ProviderHealthTracker;
+  domainResultFilter: ((candidates: SearchResultItem[]) => SearchResultItem[]) | undefined;
+  onAttempt: (attempt: ProviderAttempt) => void;
+  signal: AbortSignal | undefined;
+}): Promise<SearchResultItem[]> {
+  const {
+    queries,
+    normalizedDomain,
+    providers,
+    queryLocale,
+    searchPlan,
+    strategy,
+    healthTracker,
+    domainResultFilter,
+    onAttempt,
+    signal,
+  } = params;
+  const resultSets = await Promise.all(
+    queries.map((variant) => {
+      const providerQuery = normalizedDomain ? `${variant} site:${normalizedDomain}` : variant;
+      return searchPlan
+        ? executeSearchPlan({
+            providers,
+            query: providerQuery,
+            locale: queryLocale,
+            plan: searchPlan,
+            healthTracker,
+            resultFilter: domainResultFilter,
+            onAttempt,
+            signal,
+          })
+        : executeProviderSearch({
+            providers,
+            query: providerQuery,
+            locale: queryLocale,
+            strategy: strategy === "aggregate" ? "aggregate" : "fallback",
+            healthTracker,
+            resultFilter: domainResultFilter,
+            onAttempt,
+            signal,
+          });
+    }),
+  );
+  return resultSets.length > 1 ? fuseQueryResults(resultSets) : resultSets[0];
+}
+
 export function createSearchHandler(deps: SearchToolDeps) {
   const { searchLimiter, intentDetector, crossLingual, reranker, traces } = deps;
   const inflightSearches = new SingleFlight<SearchResultItem[]>();
@@ -217,14 +311,20 @@ export function createSearchHandler(deps: SearchToolDeps) {
       normalizedDomain || from_date || to_date
         ? `${executionNamespace}:filters:v1:${JSON.stringify([normalizedDomain ?? "", from_date ?? "", to_date ?? ""])}`
         : executionNamespace;
+    const dateRange =
+      from_date || to_date
+        ? {
+            ...(from_date !== undefined ? { from: from_date } : {}),
+            ...(to_date !== undefined ? { to: to_date } : {}),
+          }
+        : undefined;
     const applyFilters = (candidates: SearchResultItem[]) =>
-      filterResultsByDate(
-        filterSearchResultsByDomain(candidates, normalizedDomain),
-        from_date || to_date ? { from: from_date, to: to_date } : undefined,
-        { keepUndated: true },
-      );
+      filterResultsByDate(filterSearchResultsByDomain(candidates, normalizedDomain), dateRange, { keepUndated: true });
     const queries = expand_query
-      ? expandQuery(query, { maxVariants: 2, context: { intent: searchPlan?.intent } })
+      ? expandQuery(query, {
+          maxVariants: 2,
+          context: searchPlan ? { intent: searchPlan.intent } : {},
+        })
       : [query];
 
     const trace = new SearchTrace(query);
@@ -258,20 +358,7 @@ export function createSearchHandler(deps: SearchToolDeps) {
         0,
         max_results,
       );
-      const payload = buildSearchJson(query, limitedResults, { strategy, cache: "hit" });
-      // Give looping clients a visible repeat signal: an identical query
-      // always returns these same cached results, so searching again cannot
-      // add information.
-      const cacheHitNote =
-        outputFormat === "json"
-          ? ""
-          : "\n\nNote: this exact query was answered before — these are the same cached results. Answer from them, or change the query meaningfully instead of repeating it.";
-      return textResult(
-        outputFormat === "json"
-          ? formatToolResult(payload, "json")
-          : wrapUntrusted(formatSearchResults(query, limitedResults)) + cacheHitNote,
-        payload,
-      );
+      return formatSearchHitResponse(query, limitedResults, strategy, outputFormat);
     }
 
     trace.endStage("cache.lookup", { status: "empty", error: "miss" });
@@ -286,36 +373,20 @@ export function createSearchHandler(deps: SearchToolDeps) {
       : undefined;
     trace.startStage("providers");
     const flightKey = `${cacheNamespace}\0${cacheKey}`;
-    const executeProviders = async (): Promise<SearchResultItem[]> => {
-      const resultSets = await Promise.all(
-        queries.map((variant) => {
-          const providerQuery = normalizedDomain ? `${variant} site:${normalizedDomain}` : variant;
-          return searchPlan
-            ? executeSearchPlan({
-                providers,
-                query: providerQuery,
-                locale: queryLocale,
-                plan: searchPlan,
-                healthTracker: deps.healthTracker(),
-                resultFilter: domainResultFilter,
-                onAttempt,
-                signal,
-              })
-            : executeProviderSearch({
-                providers,
-                query: providerQuery,
-                locale: queryLocale,
-                strategy: strategy === "aggregate" ? "aggregate" : "fallback",
-                healthTracker: deps.healthTracker(),
-                resultFilter: domainResultFilter,
-                onAttempt,
-                signal,
-              });
-        }),
-      );
-      return resultSets.length > 1 ? fuseQueryResults(resultSets) : resultSets[0];
-    };
-    const rawResults = await inflightSearches.run(flightKey, executeProviders);
+    const rawResults = await inflightSearches.run(flightKey, () =>
+      runQueriesAcrossProviders({
+        queries,
+        normalizedDomain,
+        providers,
+        queryLocale,
+        searchPlan,
+        strategy,
+        healthTracker: deps.healthTracker(),
+        domainResultFilter,
+        onAttempt,
+        signal,
+      }),
+    );
     throwIfAborted(signal);
     trace.endStage("providers", {
       status: rawResults.length > 0 ? "ok" : "empty",
@@ -350,17 +421,7 @@ export function createSearchHandler(deps: SearchToolDeps) {
     if (!deep) {
       const ranked = await rankResults(query, results, max_results, await embedOnce(query), signal);
       finalizeTrace(trace, ranked.length);
-      const limitedResults = ranked.slice(0, max_results);
-      const payload = {
-        ...buildSearchJson(query, limitedResults, { strategy, cache: "miss", resultCount: limitedResults.length }),
-        providerAttempts: attempts,
-      };
-      return textResult(
-        outputFormat === "json"
-          ? formatToolResult(payload, "json")
-          : wrapUntrusted(formatSearchResults(query, limitedResults)) + providerNotes(attempts),
-        payload,
-      );
+      return formatSearchMissResponse(query, ranked.slice(0, max_results), strategy, outputFormat, attempts);
     }
 
     finalizeTrace(trace, results.length);

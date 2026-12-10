@@ -3,7 +3,7 @@ import { rrfRank } from "../search/rrf.js";
 
 type Item = { id: string; label?: string };
 
-const item = (id: string, label?: string): Item => ({ id, label });
+const item = (id: string, label?: string): Item => (label !== undefined ? { id, label } : { id });
 const byId = (entry: { item: Item }) => entry.item.id;
 
 describe("rrfRank", () => {
