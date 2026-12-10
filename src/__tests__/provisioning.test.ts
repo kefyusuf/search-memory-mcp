@@ -182,3 +182,79 @@ describe("admin audit trail", () => {
     expect(failure?.timestamp).toBeTruthy();
   });
 });
+
+describe("issue #173: panel access flow, security headers, and CSRF defenses", () => {
+  it("serves static /admin/panel without Bearer auth and emits strict nonce CSP + security headers", async () => {
+    const response = await fetch(`http://127.0.0.1:${server.port}/admin/panel`);
+    expect(response.status).toBe(200);
+    const csp = response.headers.get("content-security-policy") ?? "";
+    expect(csp).toContain("default-src 'none'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("base-uri 'none'");
+    expect(csp).toContain("form-action 'none'");
+    expect(csp).toContain("connect-src 'self'");
+    expect(csp).not.toContain("unsafe-inline");
+    const nonceMatch = /script-src 'nonce-([^']+)'/.exec(csp);
+    expect(nonceMatch).not.toBeNull();
+    const nonce = nonceMatch![1];
+    expect(csp).toContain(`style-src 'nonce-${nonce}'`);
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+
+    const html = await response.text();
+    expect(html).toContain(`<script nonce="${nonce}">`);
+    expect(html).toContain(`<style nonce="${nonce}">`);
+
+    // Data APIs remain strictly Bearer-authenticated and include security headers.
+    const apiRes = await fetch(`http://127.0.0.1:${server.port}/admin/workspaces`);
+    expect(apiRes.status).toBe(401);
+    expect(apiRes.headers.get("x-frame-options")).toBe("DENY");
+    expect(apiRes.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(apiRes.headers.get("referrer-policy")).toBe("no-referrer");
+  });
+
+  it("enforces Content-Type: application/json, safe Origin, and Sec-Fetch-Site on admin POST routes", async () => {
+    const badCt = await fetch(`http://127.0.0.1:${server.port}/admin/workspaces`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${ADMIN_TOKEN}`, "content-type": "text/plain" },
+      body: JSON.stringify({ workspaceId: "ws-csrf" }),
+    });
+    expect(badCt.status).toBe(415);
+
+    const crossOrigin = await fetch(`http://127.0.0.1:${server.port}/admin/workspaces`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${ADMIN_TOKEN}`,
+        "content-type": "application/json",
+        origin: "https://evil.example",
+      },
+      body: JSON.stringify({ workspaceId: "ws-csrf" }),
+    });
+    expect(crossOrigin.status).toBe(403);
+
+    const crossSite = await fetch(`http://127.0.0.1:${server.port}/admin/workspaces`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${ADMIN_TOKEN}`,
+        "content-type": "application/json",
+        "sec-fetch-site": "cross-site",
+      },
+      body: JSON.stringify({ workspaceId: "ws-csrf" }),
+    });
+    expect(crossSite.status).toBe(403);
+
+    // Same-origin JSON POST succeeds cleanly.
+    const ok = await fetch(`http://127.0.0.1:${server.port}/admin/workspaces`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${ADMIN_TOKEN}`,
+        "content-type": "application/json; charset=utf-8",
+        origin: `http://127.0.0.1:${server.port}`,
+        "sec-fetch-site": "same-origin",
+      },
+      body: JSON.stringify({ workspaceId: "ws-ok" }),
+    });
+    expect(ok.status).toBe(200);
+  });
+});

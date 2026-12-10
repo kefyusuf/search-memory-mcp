@@ -51,15 +51,21 @@ export function isValidAdminToken(token: string): boolean {
   return token.length >= ADMIN_TOKEN_MIN_LENGTH && new Set(token).size >= ADMIN_TOKEN_MIN_DISTINCT_CHARS;
 }
 
+/** Conservative default throttle for the admin surface when no explicit env limit is configured. */
+export const DEFAULT_ADMIN_RATE_LIMIT: AdminRateLimit = Object.freeze({
+  limit: 60,
+  windowMs: 60_000,
+});
+
 /**
- * Opt-in sliding-window throttle for the admin surface (ADR-0006). Both variables
- * must be set together; a partial or invalid pair is a startup error instead of a
- * silently degraded throttle, mirroring resolveRateLimits strictness.
+ * Sliding-window throttle for the admin surface (ADR-0006). Defaults to a
+ * conservative limit when unset; when overriding via env, both variables must
+ * be set together so a partial or invalid pair fails fast at startup.
  */
-export function resolveAdminRateLimit(env: NodeJS.ProcessEnv): AdminRateLimit | undefined {
+export function resolveAdminRateLimit(env: NodeJS.ProcessEnv): AdminRateLimit {
   const limitRaw = (env.HOSTED_ADMIN_RATE_LIMIT ?? "").trim();
   const windowRaw = (env.HOSTED_ADMIN_RATE_WINDOW_MS ?? "").trim();
-  if (!limitRaw && !windowRaw) return undefined;
+  if (!limitRaw && !windowRaw) return DEFAULT_ADMIN_RATE_LIMIT;
   return {
     limit: positiveInt(env, "HOSTED_ADMIN_RATE_LIMIT"),
     windowMs: positiveInt(env, "HOSTED_ADMIN_RATE_WINDOW_MS"),

@@ -323,18 +323,24 @@ try {
   assert.equal(recallUsage.calls, 1);
   checks++;
 
-  // 7. Faz D operator panel: token-protected HTML, no leaks without auth.
+  // 7. Faz D operator panel: static HTML shell with strict nonce CSP + security
+  // headers (reachable by browsers for #login), while API routes stay 401.
   const panelAnonymous = await rawSend(adminPort, "/admin/panel", {}, "GET");
-  assert.equal(panelAnonymous.status, 401);
+  assert.equal(panelAnonymous.status, 200);
+  assert.equal(panelAnonymous.headers["x-frame-options"], "DENY");
+  assert.equal(panelAnonymous.headers["x-content-type-options"], "nosniff");
+  assert.equal(panelAnonymous.headers["referrer-policy"], "no-referrer");
+  assert.match(panelAnonymous.headers["content-security-policy"] ?? "", /script-src 'nonce-/);
+  assert.match(panelAnonymous.headers["content-security-policy"] ?? "", /frame-ancestors 'none'/);
   checks++;
-  const panel = await rawSend(adminPort, "/admin/panel", { authorization: `Bearer ${adminToken}` }, "GET");
-  assert.equal(panel.status, 200);
+  assert.match(panelAnonymous.text, /Hosted Pilot Paneli/);
+  assert.match(panelAnonymous.text, /mcp\.example\.com/);
   checks++;
-  assert.match(panel.text, /Hosted Pilot Paneli/);
-  assert.match(panel.text, /mcp\.example\.com/);
+  const usageAnonymous = await rawSend(adminPort, "/admin/usage", {}, "GET");
+  assert.equal(usageAnonymous.status, 401);
   checks++;
-  const panelWrongToken = await rawSend(adminPort, "/admin/panel", { authorization: "Bearer wrong" }, "GET");
-  assert.equal(panelWrongToken.status, 401);
+  const usageWrongToken = await rawSend(adminPort, "/admin/usage", { authorization: "Bearer wrong" }, "GET");
+  assert.equal(usageWrongToken.status, 401);
   checks++;
 
   // 8. Opt-in admin rate limit: a second server instance configured with a tiny

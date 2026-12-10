@@ -1,4 +1,4 @@
-import { timingSafeEqual, createHash } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { SignJWT } from "jose";
 import { Pool } from "pg";
@@ -47,13 +47,45 @@ function secretEqual(a: string, b: string): boolean {
 function validName(value: unknown): value is string {
   return typeof value === "string" && NAME_PATTERN.test(value);
 }
+const BASE_SECURITY_HEADERS: Record<string, string> = {
+  "cache-control": "no-store",
+  "x-frame-options": "DENY",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+};
+
 function sendJson(response: ServerResponse, status: number, body: unknown): void {
   if (response.writableEnded || response.destroyed) return;
-  response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
+  response.writeHead(status, {
+    ...BASE_SECURITY_HEADERS,
+    "content-type": "application/json",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+  });
   response.end(JSON.stringify(body));
 }
 function fail(response: ServerResponse, status: number, error: string): void {
   sendJson(response, status, { error });
+}
+function isJsonContentType(header: string | undefined): boolean {
+  if (typeof header !== "string") return false;
+  const mediaType = header.split(";")[0]?.trim().toLowerCase();
+  return mediaType === "application/json";
+}
+function isSafeAdminPostOrigin(request: IncomingMessage): boolean {
+  const secFetchSite = request.headers["sec-fetch-site"];
+  if (typeof secFetchSite === "string" && secFetchSite !== "same-origin" && secFetchSite !== "none") {
+    return false;
+  }
+  const origin = request.headers.origin;
+  if (origin === undefined) return true;
+  if (typeof origin !== "string") return false;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+    return typeof request.headers.host === "string" && parsed.host === request.headers.host;
+  } catch {
+    return false;
+  }
 }
 /**
  * Append-only structured audit trail on stderr. Token minting is a read-only
@@ -85,6 +117,29 @@ export async function startProvisioningServer(options: ProvisioningOptions): Pro
 
     const path = (request.url ?? "").split("?")[0];
     const peer = request.socket.remoteAddress ?? "unknown";
+
+    // Serve the static operator panel HTML shell without requiring a top-level
+    // Authorization header so browsers can render the #login screen; all data
+    // and mutation APIs below remain strictly Bearer-authenticated.
+    if (request.method === "GET" && path === "/admin/panel") {
+      if (response.writableEnded || response.destroyed) return;
+      const nonce = randomBytes(16).toString("base64");
+      response.writeHead(200, {
+        ...BASE_SECURITY_HEADERS,
+        "content-type": "text/html; charset=utf-8",
+        "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
+      });
+      response.end(
+        panelHtml({
+          audience: options.audience,
+          issuer: options.issuer,
+          hostedEnabledTools: options.hostedEnabledTools ?? 0,
+          nonce,
+        }),
+      );
+      return;
+    }
+
     const header = request.headers.authorization ?? "";
     const authorized =
       typeof header === "string" &&
@@ -97,20 +152,6 @@ export async function startProvisioningServer(options: ProvisioningOptions): Pro
     }
 
     try {
-      // Operator panel (Faz D, minimal scope): token-protected, no external assets.
-      if (request.method === "GET" && path === "/admin/panel") {
-        if (response.writableEnded || response.destroyed) return;
-        response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-        response.end(
-          panelHtml({
-            audience: options.audience,
-            issuer: options.issuer,
-            hostedEnabledTools: options.hostedEnabledTools ?? 0,
-          }),
-        );
-        return;
-      }
-
       if (request.method === "GET" && path === "/admin/usage") {
         sendJson(response, 200, options.usageSnapshot());
         return;
@@ -133,6 +174,15 @@ export async function startProvisioningServer(options: ProvisioningOptions): Pro
 
       if (request.method !== "POST") {
         fail(response, 405, "method_not_allowed");
+        return;
+      }
+
+      if (!isJsonContentType(request.headers["content-type"])) {
+        fail(response, 415, "unsupported_media_type");
+        return;
+      }
+      if (!isSafeAdminPostOrigin(request)) {
+        fail(response, 403, "forbidden");
         return;
       }
 
