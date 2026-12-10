@@ -95,6 +95,8 @@ describe("#180 performance, tenant-scoped limits, and resource bounds", () => {
     });
 
     it("bounds SearchIntentClassifier concurrency and retries model load after backoff", async () => {
+      let now = 1_000;
+      vi.spyOn(performance, "now").mockImplementation(() => now);
       let loadAttempts = 0;
       let shouldFail = true;
       const classifier = new SearchIntentClassifier(
@@ -107,18 +109,19 @@ describe("#180 performance, tenant-scoped limits, and resource bounds", () => {
             scores: [0.99],
           });
         },
-        { retryBackoffMs: 10 },
+        { retryBackoffMs: 1_000 },
       );
 
       expect(await classifier.classify("first")).toBe("general");
       expect(loadAttempts).toBe(1);
       // Within backoff window, does not hammer loader.
+      now += 500;
       expect(await classifier.classify("second")).toBe("general");
       expect(loadAttempts).toBe(1);
 
       // After backoff expires, retries and recovers!
       shouldFail = false;
-      await new Promise((r) => setTimeout(r, 20));
+      now += 600;
       expect(await classifier.classify("third")).toBe("technical");
       expect(loadAttempts).toBe(2);
     });

@@ -135,6 +135,29 @@ export const FindRelatedSchema = z.object({
   limit: z.number().int().min(1).max(20).optional().describe("Maximum related items (default 10)"),
 });
 
+export const ForgetDocumentSchema = z
+  .object({
+    id: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("Full document id returned by ingest_document, index_url, or list_index."),
+    source: z.string().min(1).optional().describe("Exact document source URL or path to delete."),
+  })
+  .refine(
+    (input) => (input.id === undefined) !== (input.source === undefined),
+    "Provide either id or source, not both.",
+  );
+
+export const ClearCacheSchema = z.object({
+  target: z
+    .enum(["cache", "memory", "all"])
+    .optional()
+    .describe(
+      "What to clear: cache (web/search cache, default), memory (session notes), or all (cache + session notes).",
+    ),
+});
+
 export type ToolJsonInputSchema = {
   type: "object";
   properties: Record<string, object>;

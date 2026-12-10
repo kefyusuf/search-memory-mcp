@@ -55,8 +55,10 @@ describe("structured tool output", () => {
       .map((tool) => tool.name)
       .sort();
     expect(withSchema).toEqual([
+      "clear_cache",
       "find_related",
       "forget",
+      "forget_document",
       "index_url",
       "ingest_document",
       "list_index",

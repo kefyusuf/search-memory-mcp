@@ -16,6 +16,7 @@ import { buildIndexHitJson, formatToolResult } from "../format/structured-output
 import type { ContentLoader, UrlValidator } from "./fetch.js";
 import {
   FindRelatedSchema,
+  ForgetDocumentSchema,
   IndexUrlSchema,
   IngestDocumentSchema,
   ListIndexSchema,
@@ -115,7 +116,7 @@ export function createKnowledgeHandlers({
               })();
         const { doc, entityCount } = ingest(input);
         return textResult(
-          `Indexed document "${doc.title}" (${doc.id.slice(0, 12)}…)\nSource: ${doc.source}\nChunks: ${doc.chunkCount}\nEntities: ${entityCount}\nCategory: ${doc.category}`,
+          `Indexed document "${doc.title}" (id=${doc.id})\nSource: ${doc.source}\nChunks: ${doc.chunkCount}\nEntities: ${entityCount}\nCategory: ${doc.category}`,
           {
             id: doc.id,
             title: doc.title,
@@ -147,8 +148,8 @@ export function createKnowledgeHandlers({
         const existing = knowledgeIndex.findDocBySource(url);
         if (existing) {
           return textResult(
-            `Already indexed (${existing.chunkCount} chunks, id=${existing.id.slice(0, 12)}…; pass force_refresh=true to re-index)\n\n${wrapUntrusted(
-              `Already indexed ${url}\nTitle: ${existing.title}\nChunks: ${existing.chunkCount}\nDoc ID: ${existing.id.slice(0, 12)}…`,
+            `Already indexed (${existing.chunkCount} chunks, id=${existing.id}; pass force_refresh=true to re-index)\n\n${wrapUntrusted(
+              `Already indexed ${url}\nTitle: ${existing.title}\nChunks: ${existing.chunkCount}\nDoc ID: ${existing.id}`,
               url,
             )}`,
             {
@@ -181,8 +182,8 @@ export function createKnowledgeHandlers({
           category: "web",
         });
         return textResult(
-          `Indexed ${doc.chunkCount} chunks (${entityCount} entities, id=${doc.id.slice(0, 12)}…)\n\n${wrapUntrusted(
-            `Indexed ${url}\nTitle: ${doc.title}\nChunks: ${doc.chunkCount}\nEntities: ${entityCount}\nDoc ID: ${doc.id.slice(0, 12)}…`,
+          `Indexed ${doc.chunkCount} chunks (${entityCount} entities, id=${doc.id})\n\n${wrapUntrusted(
+            `Indexed ${url}\nTitle: ${doc.title}\nChunks: ${doc.chunkCount}\nEntities: ${entityCount}\nDoc ID: ${doc.id}`,
             url,
           )}`,
           {
@@ -258,7 +259,7 @@ export function createKnowledgeHandlers({
 
       const lines = docs.map(
         (doc, index) =>
-          `${index + 1}. ${doc.title} (${doc.source}) — ${doc.chunkCount} chunks, ${doc.category}, id=${doc.id.slice(0, 12)}…`,
+          `${index + 1}. ${doc.title} (${doc.source}) — ${doc.chunkCount} chunks, ${doc.category}, id=${doc.id}`,
       );
       return textResult(
         `Knowledge index: ${stats.docCount} docs, ${stats.chunkCount} chunks, ${stats.vectorCount} vectors\n\n${wrapUntrusted(lines.join("\n"))}`,
@@ -307,6 +308,28 @@ export function createKnowledgeHandlers({
         });
       }
       return textResult(`Entity graph for "${entity}":\n\n${wrapUntrusted(bodyLines.join("\n"))}`, payload);
+    },
+
+    async forget_document(args: unknown): Promise<ToolResult> {
+      const { id, source } = ForgetDocumentSchema.parse(args);
+      const targetDoc = id !== undefined ? knowledgeIndex.getDoc(id) : knowledgeIndex.findDocBySource(source as string);
+      if (!targetDoc) {
+        const ref = id ?? source ?? "";
+        return {
+          content: [
+            { type: "text", text: `No indexed document found for ${id !== undefined ? `id ${ref}` : `source ${ref}`}` },
+          ],
+          structuredContent: { ...(id !== undefined ? { id } : { source }), deleted: false },
+          isError: true,
+        };
+      }
+      const deleted = knowledgeIndex.deleteDoc(targetDoc.id);
+      entityGraph.deleteDocument(targetDoc.id);
+      return textResult(`Deleted document "${targetDoc.title}" (id=${targetDoc.id})`, {
+        id: targetDoc.id,
+        source: targetDoc.source,
+        deleted,
+      });
     },
   };
 }

@@ -27,8 +27,8 @@ describe("tool annotations", () => {
     });
   });
 
-  it("marks forget as destructive and idempotent", () => {
-    expect(byName.get("forget")?.annotations).toMatchObject({
+  it.each(["forget", "forget_document", "clear_cache"])("marks %s as destructive and idempotent", (name) => {
+    expect(byName.get(name)?.annotations).toMatchObject({
       readOnlyHint: false,
       destructiveHint: true,
       idempotentHint: true,

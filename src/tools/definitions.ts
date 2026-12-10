@@ -1,5 +1,7 @@
 import {
+  CLEAR_CACHE_OUTPUT_SCHEMA,
   FIND_RELATED_OUTPUT_SCHEMA,
+  FORGET_DOCUMENT_OUTPUT_SCHEMA,
   FORGET_OUTPUT_SCHEMA,
   INDEX_URL_OUTPUT_SCHEMA,
   INGEST_DOCUMENT_OUTPUT_SCHEMA,
@@ -12,8 +14,10 @@ import {
   WEB_SEARCH_OUTPUT_SCHEMA,
 } from "./output-schemas.js";
 import {
+  ClearCacheSchema,
   FetchSchema,
   FindRelatedSchema,
+  ForgetDocumentSchema,
   ForgetSchema,
   IndexUrlSchema,
   IngestDocumentSchema,
@@ -173,5 +177,40 @@ export const TOOL_DEFINITIONS = [
       "Explore the entity graph built from indexed documents. Returns documents and co-occurring entities for a given entity name.",
     inputSchema: zodToToolInputSchema(FindRelatedSchema),
     outputSchema: FIND_RELATED_OUTPUT_SCHEMA,
+  },
+  {
+    name: "forget_document",
+    title: "Forget knowledge document",
+    annotations: {
+      title: "Forget knowledge document",
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    description:
+      "Delete an indexed document and its chunks, embeddings, and entity-graph links from the knowledge base by id or source.",
+    inputSchema: zodToToolInputSchema(ForgetDocumentSchema, {
+      oneOf: [
+        { required: ["id"], not: { required: ["source"] } },
+        { required: ["source"], not: { required: ["id"] } },
+      ],
+    }),
+    outputSchema: FORGET_DOCUMENT_OUTPUT_SCHEMA,
+  },
+  {
+    name: "clear_cache",
+    title: "Clear cache and memory",
+    annotations: {
+      title: "Clear cache and memory",
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    description:
+      "Clear cached web/search content (target=cache, default), session memory notes (target=memory), or both (target=all).",
+    inputSchema: zodToToolInputSchema(ClearCacheSchema),
+    outputSchema: CLEAR_CACHE_OUTPUT_SCHEMA,
   },
 ];

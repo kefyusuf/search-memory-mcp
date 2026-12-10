@@ -110,9 +110,9 @@ function expect(condition, message) {
 try {
   await client.connect(transport);
 
-  await step("tools/list: 12 tools with annotations", async () => {
+  await step("tools/list: 14 tools with annotations", async () => {
     const { tools } = await client.listTools();
-    expect(tools.length === 12, `expected 12 tools, got ${tools.length}`);
+    expect(tools.length === 14, `expected 14 tools, got ${tools.length}`);
     expect(
       tools.every((tool) => tool.annotations?.title),
       "a tool has no annotations",
