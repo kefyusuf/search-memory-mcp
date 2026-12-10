@@ -1161,13 +1161,28 @@ function toRssCandidates(url: string): string[] {
 }
 
 function stripHtmlComments(text: string): string {
-  let previous: string;
-  let current = text;
-  do {
-    previous = current;
-    current = current.replace(/<!--[\s\S]*?-->/g, "");
-  } while (current !== previous);
-  return current.replace(/<!--|-->/g, "");
+  let out = text;
+  for (;;) {
+    const start = out.indexOf("<!--");
+    if (start === -1) break;
+    const endStandard = out.indexOf("-->", start + 4);
+    const endBang = out.indexOf("--!>", start + 4);
+    let end = -1;
+    let endLen = 0;
+    if (endStandard !== -1 && (endBang === -1 || endStandard < endBang)) {
+      end = endStandard;
+      endLen = 3;
+    } else if (endBang !== -1) {
+      end = endBang;
+      endLen = 4;
+    }
+    if (end === -1) {
+      out = out.slice(0, start);
+      break;
+    }
+    out = out.slice(0, start) + out.slice(end + endLen);
+  }
+  return out;
 }
 
 function stripMarkdown(text: string): string {

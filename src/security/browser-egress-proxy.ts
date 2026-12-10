@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { lookup as systemLookup } from "node:dns";
 import {
   createServer,
@@ -136,14 +136,12 @@ function closeSocket(socket: Duplex, code: 403 | 407 | 502 | 503): void {
   socket.end(`HTTP/1.1 ${code} Denied\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
 }
 
-function constantTimeMac(value: string, key: Buffer): Buffer {
-  return createHmac("sha256", key).update(value).digest();
-}
-
-function isProxyAuthorized(header: string | undefined, expectedMac: Buffer | null, macKey: Buffer): boolean {
-  if (!expectedMac) return true;
+function isProxyAuthorized(header: string | undefined, expectedToken: Buffer | null): boolean {
+  if (!expectedToken) return true;
   if (!header?.startsWith("Basic ")) return false;
-  return timingSafeEqual(constantTimeMac(header.slice("Basic ".length).trim(), macKey), expectedMac);
+  const provided = Buffer.from(header.slice("Basic ".length).trim(), "utf8");
+  if (provided.length !== expectedToken.length) return false;
+  return timingSafeEqual(provided, expectedToken);
 }
 
 export async function startBrowserEgressProxy(
@@ -166,9 +164,8 @@ export async function startBrowserEgressProxy(
           },
         )
       : undefined;
-  const authMacKey = randomBytes(32);
-  const expectedAuthMac = credentials
-    ? constantTimeMac(Buffer.from(`${credentials.username}:${credentials.password}`).toString("base64"), authMacKey)
+  const expectedAuthToken = credentials
+    ? Buffer.from(Buffer.from(`${credentials.username}:${credentials.password}`).toString("base64"), "utf8")
     : null;
 
   const sockets = new Set<Socket>();
@@ -189,7 +186,7 @@ export async function startBrowserEgressProxy(
   }
 
   const server = createServer(async (request, response) => {
-    if (!isProxyAuthorized(request.headers["proxy-authorization"], expectedAuthMac, authMacKey)) {
+    if (!isProxyAuthorized(request.headers["proxy-authorization"], expectedAuthToken)) {
       respondError(response, 407);
       return;
     }
@@ -267,7 +264,7 @@ export async function startBrowserEgressProxy(
   });
 
   server.on("connect", async (request: IncomingMessage, client: Socket, head: Buffer) => {
-    if (!isProxyAuthorized(request.headers["proxy-authorization"], expectedAuthMac, authMacKey)) {
+    if (!isProxyAuthorized(request.headers["proxy-authorization"], expectedAuthToken)) {
       closeSocket(client, 407);
       return;
     }
