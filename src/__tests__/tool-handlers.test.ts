@@ -71,7 +71,7 @@ describe("knowledge tool handlers", () => {
       source: "notes.md",
     });
     expect(text(ingested)).toMatch(
-      /^Indexed document "Pooling" \(.+…\)\nSource: notes\.md\nChunks: 1\nEntities: \d+\nCategory: /,
+      /^Indexed document "Pooling" \(id=.+\)\nSource: notes\.md\nChunks: 1\nEntities: \d+\nCategory: /,
     );
 
     const listOut = text(await tools.list_index({}));
@@ -320,6 +320,6 @@ describe("tool definitions", () => {
         expect(error instanceof Error ? error.message : String(error)).not.toContain("Unknown tool:");
       }
     }
-    expect(names).toHaveLength(12);
+    expect(names).toHaveLength(14);
   });
 });

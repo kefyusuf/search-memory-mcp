@@ -6,6 +6,7 @@ import { validConnection } from "../identity/postgres-membership.js";
 import { logEvent } from "../observability/logger.js";
 import { drainHttpServer } from "../runtime/graceful-close.js";
 import { InvocationError, PERMISSIONS } from "../runtime/request-context.js";
+import type { TenantPurgeCounts } from "../storage/sqlite-handle.js";
 import { AdminRateLimiter, type AdminRateLimit } from "./admin-rate-limit.js";
 import { panelHtml } from "./panel.js";
 import type { UsageSnapshot } from "./usage.js";
@@ -36,6 +37,8 @@ export type ProvisioningOptions = {
   usageSnapshot: () => UsageSnapshot;
   /** Opt-in sliding-window throttle for the whole admin surface (ADR-0006). */
   rateLimit?: AdminRateLimit;
+  /** Optional operator hook to purge persisted app data for a tenant/workspace. */
+  purgeScopeData?: (target: { tenantId: string; workspaceId?: string }) => TenantPurgeCounts;
 };
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -374,6 +377,25 @@ export async function startProvisioningServer(options: ProvisioningOptions): Pro
           result.rowCount === 1 ? 200 : 404,
           result.rowCount === 1 ? { ok: true, disabled: workspaceId } : { error: "workspace_not_found" },
         );
+        return;
+      }
+
+      if (path === "/admin/workspaces/purge") {
+        const { tenantId, workspaceId } = body as Record<string, unknown>;
+        if (!validName(tenantId) || (workspaceId !== undefined && !validName(workspaceId))) {
+          fail(response, 400, "invalid_purge_request");
+          return;
+        }
+        if (!options.purgeScopeData) {
+          fail(response, 501, "purge_unavailable");
+          return;
+        }
+        const purged = options.purgeScopeData({
+          tenantId,
+          ...(workspaceId !== undefined ? { workspaceId } : {}),
+        });
+        audit("admin_data_purge", { outcome: "success", tenantId, workspaceId: workspaceId ?? "*", purged, peer });
+        sendJson(response, 200, { ok: true, tenantId, ...(workspaceId ? { workspaceId } : {}), purged });
         return;
       }
 

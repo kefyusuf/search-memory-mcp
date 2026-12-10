@@ -38,6 +38,7 @@ import {
   closeSharedSqlite,
   openSharedSqlite,
   purgeExpiredCacheRows,
+  purgeTenantWorkspaceData,
   serializeScopeKey,
 } from "../storage/sqlite-handle.js";
 import { createFetchRateLimiter, createSearchRateLimiter, type TokenBucket } from "../rate-limiter.js";
@@ -50,6 +51,7 @@ import { createFetchHandler } from "../tools/fetch.js";
 import { createKnowledgeHandlers } from "../tools/knowledge.js";
 import { createResearchHandler } from "../tools/research.js";
 import { TOOL_DEFINITIONS } from "../tools/definitions.js";
+import { createClearCacheHandler } from "../tools/cache.js";
 import { createMemoryHandlers } from "../tools/memory.js";
 import { textResult, type ToolResult } from "../tools/types.js";
 import { BrowserManager } from "../runtime/browser-manager.js";
@@ -416,6 +418,21 @@ const hostedHandlers = {
     modes: ["hosted"] as const,
     handler: async (_args: unknown, context: Parameters<TenantStoreCache["memoryFor"]>[0]) => hostedStatus(context),
   },
+  forget_document: {
+    permission: "knowledge:write" as const,
+    modes: ["hosted"] as const,
+    handler: async (args: unknown, context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
+      knowledgeFor(context).handlers.forget_document(args),
+  },
+  clear_cache: {
+    permission: "cache:manage" as const,
+    modes: ["hosted"] as const,
+    handler: async (args: unknown, context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
+      createClearCacheHandler({
+        cache: () => searchCacheFor(context),
+        sessionMemory: () => storeCache.memoryFor(context),
+      })(args),
+  },
 };
 
 const dispatcher = new ToolDispatcher(hostedHandlers, { admission });
@@ -468,6 +485,7 @@ const server = createServer(
       "knowledge:read",
       "knowledge:write",
       "status:read",
+      "cache:manage",
     ],
     requestTimeoutMs,
     probes: {
@@ -654,6 +672,10 @@ if (adminPort !== null) {
     hostedEnabledTools: Object.keys(hostedHandlers).length,
     usageSnapshot: () => usage.snapshot(),
     rateLimit: adminRateLimit,
+    purgeScopeData: (target) => {
+      sharedPageCache.clear();
+      return purgeTenantWorkspaceData(sharedDb, target);
+    },
   });
   shuttingDownHooks.push(async () => {
     try {

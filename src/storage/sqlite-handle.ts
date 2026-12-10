@@ -97,6 +97,7 @@ export function openSharedSqlite(dbPath: string): Database.Database {
     db.pragma("temp_store = MEMORY");
     db.pragma(`busy_timeout = ${DEFAULT_BUSY_TIMEOUT_MS}`);
     db.pragma("foreign_keys = ON");
+    db.pragma("secure_delete = ON");
     db.pragma(`journal_size_limit = ${DEFAULT_JOURNAL_SIZE_LIMIT_BYTES}`);
     return db;
   } catch (error) {
@@ -215,5 +216,95 @@ export function purgeExpiredCacheRows(
     }
 
     return { content, semantic };
+  })();
+}
+
+export type TenantPurgeCounts = {
+  sessionNotes: number;
+  knowledgeDocs: number;
+  graphDocs: number;
+  contentCache: number;
+  semanticCache: number;
+};
+
+/**
+ * Atomically purges all persisted hosted data for a tenant (or a single
+ * workspace within that tenant) across session memory, knowledge index,
+ * entity graph, and content/semantic caches. Never touches local-mode rows.
+ */
+export function purgeTenantWorkspaceData(
+  db: Database.Database,
+  target: { tenantId: string; workspaceId?: string },
+): TenantPurgeCounts {
+  const scopeClause = target.workspaceId
+    ? "execution_mode = 'hosted' AND tenant_id = ? AND workspace_id = ?"
+    : "execution_mode = 'hosted' AND tenant_id = ?";
+  const params = target.workspaceId ? [target.tenantId, target.workspaceId] : [target.tenantId];
+
+  return db.transaction(() => {
+    let sessionNotes = 0;
+    let knowledgeDocs = 0;
+    let graphDocs = 0;
+    let contentCache = 0;
+    let semanticCache = 0;
+
+    if (tableExists(db, "session_notes")) {
+      sessionNotes = db.prepare(`DELETE FROM session_notes WHERE ${scopeClause}`).run(...params).changes;
+    }
+
+    if (tableExists(db, "knowledge_docs")) {
+      const docIds = (
+        db.prepare(`SELECT id FROM knowledge_docs WHERE ${scopeClause}`).all(...params) as Array<{ id: string }>
+      ).map((row) => row.id);
+      if (docIds.length > 0) {
+        if (
+          tableExists(db, "knowledge_chunks_vec") &&
+          ensureSqliteVecLoaded(db) &&
+          tableExists(db, "knowledge_chunks")
+        ) {
+          const delVec = db.prepare(
+            "DELETE FROM knowledge_chunks_vec WHERE id IN (SELECT id FROM knowledge_chunks WHERE doc_id = ?)",
+          );
+          for (const docId of docIds) delVec.run(docId);
+        }
+        if (tableExists(db, "knowledge_chunks_fts")) {
+          const delFts = db.prepare("DELETE FROM knowledge_chunks_fts WHERE doc_id = ?");
+          for (const docId of docIds) delFts.run(docId);
+        }
+        if (tableExists(db, "knowledge_chunks")) {
+          const delChunks = db.prepare("DELETE FROM knowledge_chunks WHERE doc_id = ?");
+          for (const docId of docIds) delChunks.run(docId);
+        }
+      }
+      knowledgeDocs = db.prepare(`DELETE FROM knowledge_docs WHERE ${scopeClause}`).run(...params).changes;
+    }
+
+    if (tableExists(db, "graph_doc_entities")) {
+      db.prepare(`DELETE FROM graph_doc_entities WHERE ${scopeClause}`).run(...params);
+    }
+    if (tableExists(db, "graph_entities")) {
+      db.prepare(`DELETE FROM graph_entities WHERE ${scopeClause}`).run(...params);
+    }
+    if (tableExists(db, "graph_docs")) {
+      graphDocs = db.prepare(`DELETE FROM graph_docs WHERE ${scopeClause}`).run(...params).changes;
+    }
+
+    if (tableExists(db, "content_cache")) {
+      contentCache = db.prepare(`DELETE FROM content_cache WHERE ${scopeClause}`).run(...params).changes;
+    }
+
+    if (tableExists(db, "semantic_cache_metadata")) {
+      if (tableExists(db, "semantic_cache_vec") && ensureSqliteVecLoaded(db)) {
+        db.prepare(
+          `DELETE FROM semantic_cache_vec WHERE id IN (SELECT id FROM semantic_cache_metadata WHERE ${scopeClause})`,
+        ).run(...params);
+      }
+      semanticCache += db.prepare(`DELETE FROM semantic_cache_metadata WHERE ${scopeClause}`).run(...params).changes;
+    }
+    if (tableExists(db, "vector_cache_fallback")) {
+      semanticCache += db.prepare(`DELETE FROM vector_cache_fallback WHERE ${scopeClause}`).run(...params).changes;
+    }
+
+    return { sessionNotes, knowledgeDocs, graphDocs, contentCache, semanticCache };
   })();
 }

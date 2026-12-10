@@ -247,9 +247,9 @@ try {
   assert.ok(metaJson.scopes_supported?.includes("status:read"), "RFC 9728 metadata advertises status:read");
   checks++;
 
-  // 2. Catalog: the MCP client sees all 12 advertised tools.
+  // 2. Catalog: the MCP client sees all 14 advertised tools.
   const catalog = await listTools(port, bobFull, "workspace-b1");
-  assert.equal(catalog.tools.length, 12);
+  assert.equal(catalog.tools.length, 14);
   checks++;
 
   // 3. Full memory chain: bob writes and reads back only his scope.

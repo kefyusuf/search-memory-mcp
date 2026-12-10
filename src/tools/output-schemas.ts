@@ -244,3 +244,23 @@ export const FIND_RELATED_OUTPUT_SCHEMA = {
   },
   required: ["entity", "documents", "relatedEntities"],
 };
+
+export const FORGET_DOCUMENT_OUTPUT_SCHEMA = {
+  type: "object",
+  properties: {
+    id: { type: "string" },
+    source: { type: "string" },
+    deleted: { type: "boolean" },
+  },
+  required: ["deleted"],
+};
+
+export const CLEAR_CACHE_OUTPUT_SCHEMA = {
+  type: "object",
+  properties: {
+    target: { type: "string", enum: ["cache", "memory", "all"] },
+    clearedCache: { type: "boolean" },
+    clearedMemoryNotes: { type: "number" },
+  },
+  required: ["target", "clearedCache", "clearedMemoryNotes"],
+};

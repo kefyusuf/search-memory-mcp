@@ -37,6 +37,7 @@ import {
 import { logEvent } from "./observability/logger.js";
 import { closeGuardedHttpAgents } from "./security/guarded-fetch.js";
 import { TOOL_DEFINITIONS } from "./tools/definitions.js";
+import { createClearCacheHandler } from "./tools/cache.js";
 import { createFetchHandler } from "./tools/fetch.js";
 import { createKnowledgeHandlers } from "./tools/knowledge.js";
 import { createMemoryHandlers } from "./tools/memory.js";
@@ -209,6 +210,10 @@ export class WebSearchServer {
       fetchLimiter: this.fetchLimiter,
     });
     const memory = createMemoryHandlers({ sessionMemory: this.sessionMemory });
+    const clearCache = createClearCacheHandler({
+      cache: () => this.cache,
+      sessionMemory: () => this.sessionMemory,
+    });
     this.searchTool = createSearchHandler({
       searchLimiter: this.searchLimiter,
       cache: () => this.cache,
@@ -282,6 +287,12 @@ export class WebSearchServer {
       recall: { permission: "memory:read", modes: ["local"], handler: (args) => memory.recall(args) },
       forget: { permission: "memory:write", modes: ["local"], handler: (args) => memory.forget(args) },
       find_related: { permission: "knowledge:read", modes: ["local"], handler: (args) => knowledge.find_related(args) },
+      forget_document: {
+        permission: "knowledge:write",
+        modes: ["local"],
+        handler: (args) => knowledge.forget_document(args),
+      },
+      clear_cache: { permission: "cache:manage", modes: ["local"], handler: (args) => clearCache(args) },
     });
     this.setupTools();
     this.setupShutdownHandlers();
