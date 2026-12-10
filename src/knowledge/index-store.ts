@@ -373,8 +373,9 @@ export class KnowledgeIndex {
         text: row.text,
         title: row.title,
         source: row.source,
-        // bm25() is lower-is-better; convert to a positive rank score.
-        score: 1 / (1 + Math.max(row.rank, 0)),
+        // FTS5 bm25() returns negative scores where more negative means a better match;
+        // negate to produce a positive higher-is-better relevance score.
+        score: Math.max(-row.rank, 0),
         matchedBy: "fts" as const,
       }));
     } catch (error) {

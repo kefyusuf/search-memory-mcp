@@ -148,4 +148,32 @@ describe("KnowledgeIndex", () => {
     index = new KnowledgeIndex(":memory:");
     expect(() => index.ingest({ content: "   " })).toThrow(/non-empty/);
   });
+
+  it("converts negative FTS5 bm25 ranks into higher-is-better positive scores rather than clamping to 1", () => {
+    index = new KnowledgeIndex(":memory:", { enableEmbeddings: false });
+    index.ingest({
+      title: "Strong",
+      source: "strong.md",
+      content: "PgBouncer PgBouncer PgBouncer connection pooling guide for PostgreSQL servers.",
+    });
+    index.ingest({
+      title: "Weak",
+      source: "weak.md",
+      content:
+        "This long general networking article mentions many unrelated topics like routing, DNS, firewalls, load balancing, and briefly PgBouncer once.",
+    });
+
+    const ftsHits = (index as unknown as { searchFts(query: string, limit: number): KnowledgeChunkHit[] }).searchFts(
+      "PgBouncer",
+      5,
+    );
+
+    expect(ftsHits).toHaveLength(2);
+    expect(ftsHits[0].source).toBe("strong.md");
+    expect(ftsHits[0].score).toBeGreaterThan(0);
+    expect(ftsHits[1].score).toBeGreaterThan(0);
+    expect(ftsHits[0].score).toBeGreaterThan(ftsHits[1].score);
+    expect(ftsHits[0].score).not.toBe(1);
+    expect(ftsHits[1].score).not.toBe(1);
+  });
 });

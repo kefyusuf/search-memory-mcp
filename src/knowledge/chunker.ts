@@ -67,10 +67,15 @@ export function chunkText(
 
   const flushBuffer = () => {
     const text = buffer.trim();
-    if (text.length >= minChars) {
-      chunks.push({ index: chunks.length, text });
-    }
     buffer = "";
+    if (!text) return;
+
+    if (text.length >= minChars || chunks.length === 0) {
+      chunks.push({ index: chunks.length, text });
+    } else {
+      // Merge short trailing/intermediate fragments into the previous chunk rather than dropping them.
+      chunks[chunks.length - 1].text = `${chunks[chunks.length - 1].text}\n\n${text}`;
+    }
   };
 
   for (const block of blocks) {

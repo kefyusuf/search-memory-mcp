@@ -38,4 +38,17 @@ describe("chunkText", () => {
       expect(chunk.text.length).toBeLessThanOrEqual(480);
     }
   });
+
+  it("retains short intro and tail paragraphs adjacent to long blocks instead of dropping them", () => {
+    const longBlock = "a".repeat(590);
+    const content = `TLDR: Always enable pooling.\n\n${longBlock}\n\nSee appendix B.`;
+
+    const chunks = chunkText(content, { minChars: 80, maxChars: 600, overlapChars: 60 });
+    const joined = chunks.map((chunk) => chunk.text).join("\n");
+
+    expect(joined).toContain("TLDR: Always enable pooling.");
+    expect(joined).toContain("See appendix B.");
+    // Indices remain contiguous 0..n-1.
+    expect(chunks.map((chunk) => chunk.index)).toEqual(chunks.map((_, i) => i));
+  });
 });

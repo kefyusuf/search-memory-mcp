@@ -136,6 +136,97 @@ describe("knowledge tool handlers", () => {
       ),
     ).toBe("Could not fetch page for indexing: fetch_failed");
   });
+
+  it("dedupes repeated index_url calls and replaces stale content on force_refresh", async () => {
+    const knowledgeIndex = track(new KnowledgeIndex(":memory:", { enableEmbeddings: false }));
+    const entityGraph = track(new EntityGraph(":memory:"));
+    let version = 1;
+    const fetchContent = vi.fn(async () => ({
+      kind: "content" as const,
+      text: version === 1 ? "Legacy alpha content about OldEngine." : "Fresh beta content about NewEngine.",
+      source: "http" as const,
+      fetchedAt: "2026-10-09T00:00:00.000Z",
+    }));
+    const tools = createKnowledgeHandlers({
+      knowledgeIndex,
+      entityGraph,
+      embed: async () => [],
+      fetchContent,
+      fetchLimiter: new TokenBucket({ maxTokens: 10, refillRatePerSecond: 0 }),
+      validateUrl: async () => ({ ok: true }),
+    });
+
+    await tools.index_url({ url: "https://example.com/guide", title: "Guide" });
+    expect(knowledgeIndex.getStats().docCount).toBe(1);
+    expect(fetchContent).toHaveBeenCalledTimes(1);
+
+    // Second call without force_refresh skips refetching and does not duplicate.
+    const skipped = await tools.index_url({ url: "https://example.com/guide", title: "Guide" });
+    expect(skipped.isError).toBeUndefined();
+    expect(fetchContent).toHaveBeenCalledTimes(1);
+    expect(knowledgeIndex.getStats().docCount).toBe(1);
+
+    // force_refresh=true fetches fresh content and replaces the stale document.
+    version = 2;
+    const refreshed = await tools.index_url({
+      url: "https://example.com/guide",
+      title: "Guide v2",
+      force_refresh: true,
+    });
+    expect(refreshed.isError).toBeUndefined();
+    expect(fetchContent).toHaveBeenCalledTimes(2);
+    expect(knowledgeIndex.getStats().docCount).toBe(1);
+    expect(await knowledgeIndex.search("OldEngine")).toHaveLength(0);
+    expect(await knowledgeIndex.search("NewEngine")).toHaveLength(1);
+  });
+
+  it("replaces an existing document when ingest_document re-ingests the same source", async () => {
+    const knowledgeIndex = track(new KnowledgeIndex(":memory:", { enableEmbeddings: false }));
+    const entityGraph = track(new EntityGraph(":memory:"));
+    const tools = createKnowledgeHandlers({
+      knowledgeIndex,
+      entityGraph,
+      embed: async () => [],
+      fetchContent: async () => ({ kind: "error", reason: "fetch_failed" }),
+      fetchLimiter: new TokenBucket({ maxTokens: 10, refillRatePerSecond: 0 }),
+    });
+
+    await tools.ingest_document({ content: "Original OldTerm description.", source: "notes.md", title: "Notes" });
+    await tools.ingest_document({ content: "Updated NewTerm description.", source: "notes.md", title: "Notes v2" });
+
+    expect(knowledgeIndex.getStats().docCount).toBe(1);
+    expect(await knowledgeIndex.search("OldTerm")).toHaveLength(0);
+    expect(await knowledgeIndex.search("NewTerm")).toHaveLength(1);
+  });
+
+  it("compensates by deleting the ingested document when entityGraph.indexDocument throws", async () => {
+    const knowledgeIndex = track(new KnowledgeIndex(":memory:", { enableEmbeddings: false }));
+    const entityGraph = track(new EntityGraph(":memory:"));
+    vi.spyOn(entityGraph, "indexDocument").mockImplementation(() => {
+      throw new Error("SQLITE_BUSY: graph write failed");
+    });
+    const tools = createKnowledgeHandlers({
+      knowledgeIndex,
+      entityGraph,
+      embed: async () => [],
+      fetchContent: async () => ({
+        kind: "content",
+        text: "Kubernetes pools connections.",
+        source: "http",
+        fetchedAt: "2026-10-09T00:00:00.000Z",
+      }),
+      fetchLimiter: new TokenBucket({ maxTokens: 10, refillRatePerSecond: 0 }),
+      validateUrl: async () => ({ ok: true }),
+    });
+
+    const ingestRes = await tools.ingest_document({ content: "Orphan candidate text.", source: "orphan.md" });
+    expect(ingestRes.isError).toBe(true);
+    expect(knowledgeIndex.getStats().docCount).toBe(0);
+
+    const indexRes = await tools.index_url({ url: "https://example.com/orphan" });
+    expect(indexRes.isError).toBe(true);
+    expect(knowledgeIndex.getStats().docCount).toBe(0);
+  });
 });
 
 describe("fetch_content handler", () => {

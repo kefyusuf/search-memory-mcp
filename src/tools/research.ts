@@ -121,15 +121,33 @@ export function createResearchHandler(deps: ResearchToolDeps) {
       if (knowledgeIndex.findDocBySource(result.url)) {
         status = "already_indexed";
       } else if (index) {
-        const doc = knowledgeIndex.ingest({
-          content: page.text,
-          title: result.title,
-          source: result.url,
-          category: "research",
-        });
-        entityGraph.indexDocument({ docId: doc.id, source: doc.source, title: doc.title, content: doc.content });
-        status = "indexed";
-        indexedCount += 1;
+        let ingestedDocId: string | null = null;
+        try {
+          const doc = knowledgeIndex.ingest({
+            content: page.text,
+            title: result.title,
+            source: result.url,
+            category: "research",
+          });
+          ingestedDocId = doc.id;
+          entityGraph.indexDocument({ docId: doc.id, source: doc.source, title: doc.title, content: doc.content });
+          status = "indexed";
+          indexedCount += 1;
+        } catch (error) {
+          if (ingestedDocId) {
+            try {
+              knowledgeIndex.deleteDoc(ingestedDocId);
+            } catch (rollbackError) {
+              console.error("Failed to roll back research doc after indexing error:", rollbackError);
+            }
+            try {
+              entityGraph.deleteDocument(ingestedDocId);
+            } catch {
+              /* ignore cleanup errors on failing graph */
+            }
+          }
+          console.error(`Research indexing failed for ${result.url}, continuing without persisting:`, error);
+        }
       }
       sources.push({ origin: "web", url: result.url, title: result.title, status, ...dates });
     }
