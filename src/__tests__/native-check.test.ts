@@ -20,7 +20,7 @@ describe("checkSqliteBinding", () => {
     expect(checkSqliteBinding({ open: () => {}, nodeVersion: "v24.3.0" })).toBeNull();
   });
 
-  it("explains a missing binding (install scripts not run) with fixes and the Docker option", () => {
+  it("explains a missing better-sqlite3 v13 N-API binding with reinstall and Docker guidance", () => {
     const help = checkSqliteBinding({
       open: () => {
         throw new Error("Could not locate the bindings file. Tried: ...");
@@ -29,8 +29,9 @@ describe("checkSqliteBinding", () => {
     });
     expect(help).toContain("better-sqlite3");
     expect(help).toContain("Could not locate the bindings file");
-    expect(help).toContain("npm install-scripts approve better-sqlite3");
-    expect(help).toContain("npm rebuild better-sqlite3");
+    expect(help).toContain("N-API");
+    expect(help).toContain("npm ci");
+    expect(help).not.toContain("npm install-scripts approve better-sqlite3");
     expect(help).toContain("docker run -i --rm");
     expect(help).not.toContain("not supported");
   });

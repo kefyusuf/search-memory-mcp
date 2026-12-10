@@ -1,10 +1,8 @@
 # Minimal SearXNG settings for search-memory-mcp (docker compose --profile searxng).
-# Everything not set here uses SearXNG's defaults.
+# Everything not set here uses SearXNG's defaults; server.secret_key is supplied via SEARXNG_SECRET.
 use_default_settings: true
 
 server:
-  # Override with SEARXNG_SECRET in the environment.
-  secret_key: "change-me-in-SEARXNG_SECRET"
   # Only reachable inside the compose network; no public rate limiter needed.
   limiter: false
   image_proxy: false

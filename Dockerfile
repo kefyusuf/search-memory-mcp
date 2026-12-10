@@ -1,4 +1,4 @@
-FROM node:24-slim AS build
+FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS build
 
 WORKDIR /app
 
@@ -9,26 +9,33 @@ COPY tsconfig.json ./
 COPY src/ src/
 RUN npm run build
 
-FROM node:24-slim
+FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
 
 WORKDIR /app
 
 ENV NODE_ENV=production
 ENV CACHE_DB_PATH=/app/data/websearch_cache.db
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+ENV HF_HOME=/home/node/.cache/huggingface
 
 COPY package.json package-lock.json ./
 RUN --mount=type=secret,id=build_ca \
   if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi \
   && npm ci --omit=dev --ignore-scripts \
   && npx playwright install --with-deps chromium \
-  && npm cache clean --force
+  && npm cache clean --force \
+  && rm -rf /var/lib/apt/lists/* \
+  && mkdir -p /app/data /ms-playwright /home/node/.cache/huggingface \
+  && chown -R node:node /app /ms-playwright /home/node/.cache
 
-# better-sqlite3 v13+ bundles prebuilt N-API binaries; verify the binding loads cleanly.
-RUN node -e "import('better-sqlite3').then(({ default: Database }) => new Database(':memory:').close())"
+COPY --chown=node:node --from=build /app/build ./build
 
-COPY --from=build /app/build ./build
+USER node
 
-RUN mkdir -p /app/data
+# better-sqlite3 v13+ bundles prebuilt N-API binaries; verify SQLite and sqlite-vec load as non-root.
+RUN node -e "Promise.all([import('better-sqlite3'), import('sqlite-vec')]).then(([{ default: Database }, vec]) => { const db = new Database(':memory:'); vec.load(db); db.close(); })"
+
+# Stdio JSON-RPC MCP servers have no network health endpoint (CIS Docker Benchmark 4.6).
+HEALTHCHECK NONE
 
 CMD ["node", "build/index.js"]
