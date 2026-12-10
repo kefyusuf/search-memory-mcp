@@ -207,7 +207,10 @@ describe("issue #169: hosted RequestContext decoupling, shared SQLite handle, an
     try {
       await expect(
         resolver.resolveMembership("alice|injected", "ws-1", { ...baseInput, workspaceId: "ws-1" }),
-      ).rejects.toThrow("invalid_context");
+      ).resolves.toBeNull();
+      await expect(
+        resolver.resolveMembership("alice' OR TRUE --", "ws-1", { ...baseInput, workspaceId: "ws-1" }),
+      ).resolves.toBeNull();
       await expect(resolver.resolveMembership("alice", "ws|1", { ...baseInput, workspaceId: "ws|1" })).rejects.toThrow(
         "invalid_context",
       );

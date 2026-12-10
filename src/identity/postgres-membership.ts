@@ -60,7 +60,7 @@ export class PostgresMembershipResolver {
       signal: input?.signal,
     });
     if (
-      !identifier(subject) ||
+      !requestIdentifier(subject) ||
       !identifier(workspace) ||
       request.workspaceId !== workspace ||
       !requestIdentifier(request.requestId) ||
@@ -77,6 +77,8 @@ export class PostgresMembershipResolver {
       if (this.closed) throw new InvocationError("authorization_unavailable");
     };
     check();
+    // Subjects outside the DB identifier allowlist can never match a persisted membership row.
+    if (!identifier(subject)) return null;
     if (this.active >= this.capacity) throw new InvocationError("membership_capacity_exceeded");
     this.active++;
     let client: PoolClient | undefined;
