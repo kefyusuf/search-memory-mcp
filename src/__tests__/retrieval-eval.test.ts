@@ -17,10 +17,13 @@ describe("retrieval metrics", () => {
     expect(recallAtK(retrieved, ["a", "c"], 10)).toBeCloseTo(1.0);
   });
 
-  it("computes precision@k", () => {
+  it("computes precision@k using k as the denominator even when retrieved < k", () => {
     const retrieved = ["a", "b", "c", "d"];
     expect(precisionAtK(retrieved, ["a", "c"], 2)).toBeCloseTo(0.5); // 1 of top-2
     expect(precisionAtK(retrieved, ["a", "c"], 4)).toBeCloseTo(0.5); // 2 of top-4
+    // Standard IR P@k divides by k, not retrieved.length, so sparse results are not inflated.
+    expect(precisionAtK(["a"], ["a"], 5)).toBeCloseTo(0.2); // 1 / 5
+    expect(precisionAtK(["a", "b"], ["a", "b"], 5)).toBeCloseTo(0.4); // 2 / 5
   });
 
   it("computes MRR", () => {
