@@ -15,7 +15,7 @@ describe("SessionMemory", () => {
       tags: ["pooling", "sizing"],
     });
 
-    expect(note.id).toBeTruthy();
+    expect(note.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
     const recalled = memory.get(note.id);
     expect(recalled?.text).toContain("pool size");
     expect(recalled?.topic).toBe("postgres");

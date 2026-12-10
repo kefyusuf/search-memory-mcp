@@ -1,4 +1,5 @@
 import type { SearchResultItem } from "./cache/types.js";
+import { removeInvisibleCharacters } from "./security/untrusted.js";
 
 export type AnswerSource = {
   title: string;
@@ -391,8 +392,11 @@ export function formatSearchResults(query: string, results: SearchResultItem[]):
 
   const formatted = results
     .map((result, i) => {
-      const freshnessHint = formatFreshnessHint(`${result.title} ${result.snippet}`, result.publishedAt);
-      return `${i + 1}. "${result.title}" - ${result.url}\n   ${result.snippet || "(no description)"}${freshnessHint ? `\n   ${freshnessHint}` : ""}`;
+      const title = removeInvisibleCharacters(result.title);
+      const snippet = removeInvisibleCharacters(result.snippet);
+      const url = removeInvisibleCharacters(result.url);
+      const freshnessHint = formatFreshnessHint(`${title} ${snippet}`, result.publishedAt);
+      return `${i + 1}. "${title}" - ${url}\n   ${snippet || "(no description)"}${freshnessHint ? `\n   ${freshnessHint}` : ""}`;
     })
     .join("\n\n");
 

@@ -1,5 +1,6 @@
 import type Database from "better-sqlite3";
 import { createHash } from "node:crypto";
+import { removeInvisibleCharacters } from "../security/untrusted.js";
 import { closeSharedSqlite, openSharedSqlite } from "../storage/sqlite-handle.js";
 import {
   assertRequestContext,
@@ -146,8 +147,9 @@ const STOPWORDS = new Set([
 
 const TECH_TOKEN = /^[A-Za-z][A-Za-z0-9+#.\-_]{2,30}$/;
 
-export function extractEntities(text: string): ExtractedEntity[] {
-  if (!text?.trim()) return [];
+export function extractEntities(rawText: string): ExtractedEntity[] {
+  const text = removeInvisibleCharacters(rawText ?? "");
+  if (!text.trim()) return [];
 
   const counts = new Map<string, number>();
   const phraseMentions = new Map<number, string>();

@@ -51,7 +51,7 @@ import { TenantStoreCache, ScopeCache } from "./tenant-stores.js";
 import { UsageCounters } from "./usage.js";
 import { isValidAdminToken, resolveAdminBind, resolveAdminRateLimit, resolveRateLimits } from "./config.js";
 import { startProvisioningServer } from "./provisioning.js";
-import { ContentFetcher, type FetchArticle } from "../fetch-module.js";
+import { ContentFetcher, validateReaderFallbackUrl, type FetchArticle } from "../fetch-module.js";
 
 function requireEnv(name: string, validate?: (value: string) => boolean): string {
   const value = (process.env[name] ?? "").trim();
@@ -107,7 +107,13 @@ const maxScopeCaches = Number(process.env.HOSTED_MAX_SCOPE_CACHES ?? "64");
 const lookupConcurrency = Number(process.env.HOSTED_LOOKUP_CONCURRENCY ?? "8");
 const lookupTimeoutMs = Number(process.env.HOSTED_LOOKUP_TIMEOUT_MS ?? "2000");
 const fetchWaitUntil = process.env.HOSTED_FETCH_WAIT_UNTIL === "domcontentloaded" ? "domcontentloaded" : "networkidle";
-const readerFallbackUrl = process.env.HOSTED_READER_FALLBACK_URL;
+let readerFallbackUrl: string | undefined;
+try {
+  readerFallbackUrl = validateReaderFallbackUrl(process.env.HOSTED_READER_FALLBACK_URL, "HOSTED_READER_FALLBACK_URL");
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
+}
 const searchLimiter = createSearchRateLimiter();
 const fetchLimiter = createFetchRateLimiter();
 const healthTracker = new ProviderHealthTracker();

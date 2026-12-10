@@ -3,6 +3,7 @@ import { parseMarginaliaResults, type SearchLocale } from "../search-utils.js";
 import type { SearchResultItem } from "../cache/types.js";
 import { BROWSER_USER_AGENT, fetchProvider, readCapped } from "./shared.js";
 
+const MARGINALIA_ORIGIN = "https://marginalia-search.com";
 const MAX_WAIT_MS = 5_000;
 
 type WaitPage = { continueUrl: string; waitMs: number };
@@ -14,13 +15,22 @@ type WaitPage = { continueUrl: string; waitMs: number };
  */
 function readWaitPage(html: string): WaitPage | null {
   if (!html.includes("Wait A Moment")) return null;
-  const doc = new JSDOM(html, { url: "https://marginalia-search.com" }).window.document;
-  // jsdom parses <noscript> as markup because it runs without scripting.
-  const href = doc.querySelector("main noscript a[href]")?.getAttribute("href");
-  if (!href) return null;
-  const seconds = Number(doc.querySelector("#countdown")?.getAttribute("data-tr") ?? "1");
-  const waitMs = Math.min(MAX_WAIT_MS, (Number.isFinite(seconds) && seconds > 0 ? seconds : 1) * 1000);
-  return { continueUrl: new URL(href, "https://marginalia-search.com").toString(), waitMs };
+  const dom = new JSDOM(html, { url: MARGINALIA_ORIGIN });
+  try {
+    const doc = dom.window.document;
+    // jsdom parses <noscript> as markup because it runs without scripting.
+    const href = doc.querySelector("main noscript a[href]")?.getAttribute("href");
+    if (!href) return null;
+    const resolved = new URL(href, MARGINALIA_ORIGIN);
+    if (resolved.origin !== MARGINALIA_ORIGIN) {
+      throw new Error(`marginalia wait page pointed to unexpected origin: ${resolved.origin}`);
+    }
+    const seconds = Number(doc.querySelector("#countdown")?.getAttribute("data-tr") ?? "1");
+    const waitMs = Math.min(MAX_WAIT_MS, (Number.isFinite(seconds) && seconds > 0 ? seconds : 1) * 1000);
+    return { continueUrl: resolved.toString(), waitMs };
+  } finally {
+    dom.window.close();
+  }
 }
 
 async function fetchPage(url: string, locale: SearchLocale): Promise<string> {
