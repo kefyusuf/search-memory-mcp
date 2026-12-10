@@ -23,7 +23,12 @@ RUN --mount=type=secret,id=build_ca \
   if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi \
   && npm ci --omit=dev --ignore-scripts \
   && npx playwright install --with-deps chromium \
+  && apt-get update \
+  && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
   && npm cache clean --force \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+    /opt/yarn* /usr/local/bin/yarn /usr/local/bin/yarnpkg /root/.npm \
   && rm -rf /var/lib/apt/lists/* \
   && mkdir -p /app/data /ms-playwright /home/node/.cache/huggingface \
   && chown -R node:node /app /ms-playwright /home/node/.cache
