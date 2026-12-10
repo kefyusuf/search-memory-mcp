@@ -9,6 +9,7 @@ import { searchGoogle } from "./google.js";
 import { searchMarginalia } from "./marginalia.js";
 import { searchSearXng } from "./searxng.js";
 import { searchTavily } from "./tavily.js";
+import { searchWebz } from "./webz.js";
 import { searchYahoo } from "./yahoo.js";
 
 type ProviderExecutor = (query: string, locale: SearchLocale, signal?: AbortSignal) => Promise<SearchResultItem[]>;
@@ -16,6 +17,7 @@ type ProviderExecutor = (query: string, locale: SearchLocale, signal?: AbortSign
 const REQUIRED_PROVIDER_ENV: Record<string, string> = {
   tavily: "TAVILY_API_KEY",
   exa: "EXA_API_KEY",
+  webz: "WEBZ_API_TOKEN",
   searxng: "SEARXNG_BASE_URL",
 };
 
@@ -38,6 +40,7 @@ export function buildProviders(order: string[]): SearchProvider[] {
     marginalia: searchMarginalia,
     tavily: searchTavily,
     exa: searchExa,
+    webz: searchWebz,
   };
 
   const providers: SearchProvider[] = [];

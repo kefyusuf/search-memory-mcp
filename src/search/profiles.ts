@@ -23,7 +23,7 @@ const BREADTH_FIRST = ["searxng", "duckduckgo", "brave", "marginalia", "bing", "
 // capability spot checks): Tavily's news topic with provider-reported publish
 // dates leads news, and Exa's neural retrieval leads research. Marginalia sits
 // ahead of Bing/Google so keyless defaults do not demote it behind scrapers.
-const NEWS_FIRST = ["tavily", "duckduckgo", "searxng", "brave", "marginalia", "bing", "google"];
+const NEWS_FIRST = ["tavily", "webz", "duckduckgo", "searxng", "brave", "marginalia", "bing", "google"];
 const RESEARCH_FIRST = ["exa", "tavily", "searxng", "duckduckgo", "brave", "marginalia", "bing", "google"];
 
 export const ROUTING_PROFILES: Record<SearchIntent, RoutingProfile> = {
