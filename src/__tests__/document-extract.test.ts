@@ -68,4 +68,53 @@ describe("extractDocument", () => {
     const result = await extractDocument({ data: strToU8("y".repeat(500)), filename: "a.txt" }, { maxChars: 100 });
     expect(result.text).toHaveLength(100);
   });
+
+  it("rejects a ZIP archive whose forged originalSize header hides expansion past maxExpandedBytes", async () => {
+    const valid = docx(["a".repeat(200_000)]);
+    const forged = new Uint8Array(valid);
+    const view = new DataView(forged.buffer, forged.byteOffset, forged.byteLength);
+    // Zero out uncompressed-size fields in every Local File Header (PK\x03\x04, +22)
+    // and Central Directory Header (PK\x01\x02, +24) so header accounting sees 0 bytes.
+    for (let i = 0; i <= forged.byteLength - 30; i++) {
+      if (forged[i] === 0x50 && forged[i + 1] === 0x4b) {
+        if (forged[i + 2] === 0x03 && forged[i + 3] === 0x04) {
+          view.setUint32(i + 22, 1, true);
+        } else if (forged[i + 2] === 0x01 && forged[i + 3] === 0x02) {
+          view.setUint32(i + 24, 1, true);
+        }
+      }
+    }
+    await expect(extractDocument({ data: forged }, { maxExpandedBytes: 10_000 })).rejects.toMatchObject({
+      code: "too_large",
+    });
+  });
+
+  it("deduplicates repeated EPUB spine itemref entries to prevent amplification", async () => {
+    const repeatedSpine = Array.from({ length: 25 }, () => '<itemref idref="ch1"/>').join("");
+    const dupEpub = zipSync({
+      mimetype: strToU8("application/epub+zip"),
+      "META-INF/container.xml": strToU8(
+        '<?xml version="1.0"?><container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>',
+      ),
+      "OEBPS/content.opf": strToU8(
+        `<?xml version="1.0"?><package xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>Dup Book</dc:title></metadata><manifest><item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml"/></manifest><spine>${repeatedSpine}</spine></package>`,
+      ),
+      "OEBPS/ch1.xhtml": strToU8("<html><body><p>Unique chapter sentence.</p></body></html>"),
+    });
+
+    const result = await extractDocument({ data: dupEpub, filename: "dup.epub" });
+    const occurrences = result.text.match(/Unique chapter sentence\./g) ?? [];
+    expect(occurrences).toHaveLength(1);
+  });
+
+  it("caps EPUB spine chapters via maxEpubChapters", async () => {
+    const chapters = Array.from({ length: 10 }, (_, idx) => ({
+      id: `ch${idx + 1}`,
+      html: `<p>Chapter marker ${idx + 1}</p>`,
+    }));
+    const book = epub(chapters, "Many Chapters");
+    const result = await extractDocument({ data: book, filename: "many.epub" }, { maxEpubChapters: 3 });
+    const markers = result.text.match(/Chapter marker \d+/g) ?? [];
+    expect(markers).toHaveLength(3);
+  });
 });

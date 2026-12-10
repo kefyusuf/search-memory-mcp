@@ -70,23 +70,25 @@ describe("issue #169: hosted RequestContext decoupling, shared SQLite handle, an
     }
   });
 
-  it("serves subsequent workspace requests after the first request's deadline expires or aborts", async () => {
+  it("serves subsequent workspace requests after the first request's deadline expires or aborts", () => {
+    const now = 1_800_000_000_000;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
     const dbPath = tempDb();
     const cache = new TenantStoreCache({ appDbPath: dbPath });
     try {
       const firstAbort = new AbortController();
       const firstCtx = makeContext({
-        deadlineAt: Date.now() + 30,
+        deadlineAt: now + 30_000,
         signal: firstAbort.signal,
       });
       cache.memoryFor(firstCtx).remember("first note");
 
-      // First request disconnects and its deadline elapses.
+      // First request disconnects and its deadline elapses past HOSTED_REQUEST_TIMEOUT_MS.
       firstAbort.abort();
-      await new Promise((resolve) => setTimeout(resolve, 40));
+      clock.mockReturnValue(now + 31_000);
 
       // Fresh request to the exact same workspace must succeed.
-      const secondCtx = makeContext({ deadlineAt: Date.now() + 60_000 });
+      const secondCtx = makeContext({ deadlineAt: now + 91_000 });
       const notes = cache.memoryFor(secondCtx).list();
       expect(notes.map((n) => n.text)).toEqual(["first note"]);
       cache.memoryFor(secondCtx).remember("second note");
