@@ -9,6 +9,11 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    ignore:
+      # Node 26 is excluded project-wide (`engines` <26 in package.json, .nvmrc = 24);
+      # keep @types/node on 24.x so TypeScript does not allow Node 26-only APIs.
+      - dependency-name: "@types/node"
+        versions: [">=26"]
     groups:
       npm-dependencies:
         patterns:
