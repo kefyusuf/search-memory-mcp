@@ -38,3 +38,7 @@ This protection is **not a general-purpose sandbox** or a guarantee that every f
 ## Third-party reader fallback
 
 `READER_FALLBACK_URL` is unset by default. When it is set, URLs that cannot be fetched directly are sent to that service, which then sees which pages you read. Only the URL is sent, after the same public-address check as direct fetches; its response is treated as untrusted web content.
+
+## Scraping & Provider Terms of Service
+
+HTML-scraped search providers (`duckduckgo`, `bing`, `brave` web, `google`, `yahoo`, `marginalia`) are provided on an experimental basis for local personal use. Automated scraping may conflict with upstream Terms of Service (ToS). Operators running the hosted server should disable scraped providers and use API-backed providers (`BRAVE_SEARCH_API_KEY`, `TAVILY_API_KEY`, `EXA_API_KEY`) or self-hosted SearXNG, keep `RESPECT_ROBOTS_TXT=true` (the hosted default), and review upstream ToS before pilot onboarding.
