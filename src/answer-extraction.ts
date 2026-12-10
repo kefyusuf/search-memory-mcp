@@ -182,9 +182,61 @@ function collectPassages(sources: AnswerSource[], questionTerms: Set<string>): S
   return passages.sort((a, b) => b.score - a.score);
 }
 
+const VERSION_INTENT_PATTERN =
+  /\b(?:version|versions|release|releases|latest|newest|changelog|lts|semver|upgrade|v\d+(?:\.\d+)*)\b/i;
+
+const VERSION_INTENT_WORDS = new Set([
+  "version",
+  "versions",
+  "release",
+  "releases",
+  "latest",
+  "newest",
+  "current",
+  "changelog",
+  "notes",
+  "lts",
+  "semver",
+  "upgrade",
+  "update",
+]);
+
+function hasVersionIntent(query: string): boolean {
+  return VERSION_INTENT_PATTERN.test(query);
+}
+
+function versionSubjectTerms(query: string): Set<string> {
+  const terms = meaningfulTerms(query);
+  const subjects = new Set<string>();
+  for (const term of terms) {
+    if (!VERSION_INTENT_WORDS.has(term)) {
+      subjects.add(term);
+    }
+  }
+  return subjects;
+}
+
+function isRelevantVersionLabel(label: string, subjectTerms: Set<string>): boolean {
+  if (!label || subjectTerms.size === 0) return false;
+  const lower = label.toLowerCase();
+  if (VERSION_INTENT_WORDS.has(lower)) return false;
+
+  const tokens = lower.split(/[._+-]+/).filter((t) => t.length >= 2);
+  for (const term of subjectTerms) {
+    if (lower === term) return true;
+    if (tokens.includes(term)) return true;
+    if (term.length >= 4 && (lower.includes(term) || term.includes(lower))) return true;
+  }
+  return false;
+}
+
 function extractVersionAnswer(question: string, sources: AnswerSource[]): string | null {
-  const questionTerms = meaningfulTerms(question);
-  const versionRegex = /(\w+)\s+(\d+)\.(\d+)(?:\.(\d+))?/g;
+  if (!hasVersionIntent(question)) return null;
+
+  const subjectTerms = versionSubjectTerms(question);
+  if (subjectTerms.size === 0) return null;
+
+  const versionRegex = /\b([A-Za-z][A-Za-z0-9._+-]*)\s+v?(\d+)\.(\d+)(?:\.(\d+))?\b/g;
 
   type VersionHit = { name: string; major: number; minor: number; patch: number; context: string; sourceIndex: number };
   const versions: VersionHit[] = [];
@@ -206,17 +258,10 @@ function extractVersionAnswer(question: string, sources: AnswerSource[]): string
 
   if (versions.length === 0) return null;
 
-  const relevant = versions.filter((version) => {
-    const nameLower = version.name.toLowerCase();
-    if (questionTerms.has(nameLower)) return true;
-    for (const term of questionTerms) {
-      if (nameLower.includes(term) || term.includes(nameLower)) return true;
-    }
-    return false;
-  });
+  const relevant = versions.filter((version) => isRelevantVersionLabel(version.name, subjectTerms));
+  if (relevant.length === 0) return null;
 
-  const candidates = relevant.length > 0 ? relevant : versions;
-  const best = candidates.reduce((a, b) =>
+  const best = relevant.reduce((a, b) =>
     a.major !== b.major
       ? a.major > b.major
         ? a
@@ -299,44 +344,49 @@ export function extractAnswerFromContent(question: string, combinedContent: stri
 }
 
 export function formatSearchResults(query: string, results: SearchResultItem[]): string {
-  void query;
-
-  const foundVersions: { label: string; major: number; minor: number; patch: number }[] = [];
-
-  for (const result of results) {
-    const text = `${result.title} ${result.snippet}`;
-    let match: RegExpExecArray | null;
-    const versionPattern = /(?:^|\s)(\d+)\.(\d+)(?:\.(\d+))?/g;
-    while ((match = versionPattern.exec(text)) !== null) {
-      const before = text.slice(Math.max(0, match.index - 20), match.index);
-      const labelMatch = before.match(/(\w+)\s*$/);
-      const label = labelMatch ? labelMatch[1] : "";
-      foundVersions.push({
-        label,
-        major: parseInt(match[1], 10),
-        minor: parseInt(match[2], 10),
-        patch: match[3] ? parseInt(match[3], 10) : 0,
-      });
-    }
-  }
-
   let summary = "";
-  if (foundVersions.length > 0) {
-    const best = foundVersions.reduce((a, b) =>
-      a.major !== b.major
-        ? a.major > b.major
-          ? a
-          : b
-        : a.minor !== b.minor
-          ? a.minor > b.minor
-            ? a
-            : b
-          : a.patch > b.patch
-            ? a
-            : b,
-    );
-    const labelText = best.label ? `${best.label} ${best.major}.${best.minor}` : `v${best.major}.${best.minor}`;
-    summary = `Version hint from search snippets: ${labelText}.\n\n`;
+
+  if (hasVersionIntent(query)) {
+    const subjectTerms = versionSubjectTerms(query);
+    if (subjectTerms.size > 0) {
+      const foundVersions: { label: string; major: number; minor: number; patch: number }[] = [];
+
+      for (const result of results) {
+        const text = `${result.title} ${result.snippet}`;
+        let match: RegExpExecArray | null;
+        const versionPattern = /(?:^|\s)v?(\d+)\.(\d+)(?:\.(\d+))?/g;
+        while ((match = versionPattern.exec(text)) !== null) {
+          const before = text.slice(Math.max(0, match.index - 24), match.index);
+          const labelMatch = before.match(/([A-Za-z][A-Za-z0-9._+-]*)\s*$/);
+          const label = labelMatch ? labelMatch[1] : "";
+          if (!isRelevantVersionLabel(label, subjectTerms)) continue;
+          foundVersions.push({
+            label,
+            major: parseInt(match[1], 10),
+            minor: parseInt(match[2], 10),
+            patch: match[3] ? parseInt(match[3], 10) : 0,
+          });
+        }
+      }
+
+      if (foundVersions.length > 0) {
+        const best = foundVersions.reduce((a, b) =>
+          a.major !== b.major
+            ? a.major > b.major
+              ? a
+              : b
+            : a.minor !== b.minor
+              ? a.minor > b.minor
+                ? a
+                : b
+              : a.patch > b.patch
+                ? a
+                : b,
+        );
+        const labelText = best.label ? `${best.label} ${best.major}.${best.minor}` : `v${best.major}.${best.minor}`;
+        summary = `Version hint from search snippets: ${labelText}.\n\n`;
+      }
+    }
   }
 
   const formatted = results

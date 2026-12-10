@@ -138,6 +138,14 @@ export class CrossEncoderReranker {
   }
 }
 
+function extractLogitScore(logits: number[]): number {
+  if (logits.length === 0) return 0;
+  if (logits.length === 1) return logits[0];
+  // Binary cross-encoders emit [negativeLogit, positiveLogit]; use the positive class.
+  if (logits.length === 2) return logits[1];
+  return Math.max(...logits);
+}
+
 export function normalizePipelineScores(output: PipelineResult | PipelineResult[], expected: number): number[] {
   const entries = Array.isArray(output) ? output : [output];
 
@@ -148,14 +156,14 @@ export function normalizePipelineScores(output: PipelineResult | PipelineResult[
 
   // Shape B: one entry carrying logits[pairIndex][logitIndex].
   if (entries.length === 1 && Array.isArray(entries[0].logits) && entries[0].logits!.length >= expected) {
-    return entries[0].logits!.slice(0, expected).map((logits) => Math.max(...logits));
+    return entries[0].logits!.slice(0, expected).map((logits) => extractLogitScore(logits));
   }
 
   // Shape C: one entry per pair, each with a score or single-pair logits.
   return padScores(
     entries.map((entry) => {
       if (typeof entry.score === "number") return entry.score;
-      if (Array.isArray(entry.logits) && entry.logits[0]) return Math.max(...entry.logits[0]);
+      if (Array.isArray(entry.logits) && entry.logits[0]) return extractLogitScore(entry.logits[0]);
       return 0;
     }),
     expected,

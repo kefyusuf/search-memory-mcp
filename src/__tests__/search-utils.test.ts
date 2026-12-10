@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   decodeBingUrl,
   decodeDuckDuckGoUrl,
@@ -9,6 +9,8 @@ import {
   parseBraveResults,
   parseDuckDuckGoResults,
   parseGoogleResults,
+  parseMarginaliaResults,
+  parseYahooResults,
   resolveSearchLocale,
 } from "../search-utils.js";
 
@@ -126,6 +128,31 @@ describe("search-utils", () => {
     });
   });
 
+  it("pairs Brave links with their own card snippet even with extra or missing content divs", () => {
+    const html = `
+      <html><body>
+        <div class="banner"><div class="content">Unrelated banner content</div></div>
+        <div class="snippet">
+          <a class="l1" href="https://example.com/first">First Result</a>
+        </div>
+        <div class="snippet">
+          <a class="l1" href="https://example.com/second">Second Result</a>
+          <div class="generic-snippet"><div class="content">Second snippet text.</div></div>
+        </div>
+      </body></html>
+    `;
+    const results = parseBraveResults(html);
+    expect(results).toEqual([
+      { title: "First Result", url: "https://example.com/first", snippet: "", source: "brave" },
+      {
+        title: "Second Result",
+        url: "https://example.com/second",
+        snippet: "Second snippet text.",
+        source: "brave",
+      },
+    ]);
+  });
+
   it("should parse Google results with heading links", () => {
     const html = `
       <html><body>
@@ -150,5 +177,38 @@ describe("search-utils", () => {
       snippet: "A concise guide to MCP servers and tools.",
       source: "google",
     });
+  });
+
+  it("closes JSDOM windows across all HTML result parsers", async () => {
+    const { JSDOM } = await import("jsdom");
+    const origWindowGetter = Object.getOwnPropertyDescriptor(JSDOM.prototype, "window")!.get!;
+    let closeCalls = 0;
+    const seen = new WeakSet<object>();
+    const closeSpy = vi.spyOn(JSDOM.prototype, "window", "get").mockImplementation(function (
+      this: InstanceType<typeof JSDOM>,
+    ) {
+      const win = origWindowGetter.call(this);
+      if (!seen.has(win)) {
+        seen.add(win);
+        const origClose = win.close.bind(win);
+        win.close = () => {
+          closeCalls += 1;
+          return origClose();
+        };
+      }
+      return win;
+    });
+
+    try {
+      parseDuckDuckGoResults("<html><body></body></html>");
+      parseBingResults("<html><body></body></html>");
+      parseBraveResults("<html><body></body></html>");
+      parseGoogleResults("<html><body></body></html>");
+      parseYahooResults("<html><body></body></html>");
+      parseMarginaliaResults("<html><body></body></html>");
+      expect(closeCalls).toBe(6);
+    } finally {
+      closeSpy.mockRestore();
+    }
   });
 });

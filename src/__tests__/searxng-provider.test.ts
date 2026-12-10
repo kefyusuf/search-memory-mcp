@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { isProviderConfigurable } from "../providers/registry.js";
 import { searchSearXng } from "../providers/searxng.js";
 import { SERVER_VERSION } from "../version.js";
 
@@ -140,5 +141,13 @@ describe("searchSearXng", () => {
 
     await expect(searchSearXng("q", locale)).resolves.toEqual([]);
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("requires SEARXNG_BASE_URL in provider configurability check", () => {
+    delete process.env.SEARXNG_BASE_URL;
+    expect(isProviderConfigurable("searxng")).toBe(false);
+
+    process.env.SEARXNG_BASE_URL = "https://searxng.example.com";
+    expect(isProviderConfigurable("searxng")).toBe(true);
   });
 });

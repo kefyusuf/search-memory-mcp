@@ -21,6 +21,32 @@ describe("formatSearchResults", () => {
     expect(text).not.toContain("Answer: The latest version found");
   });
 
+  it("omits snippet version hints when the query has no version intent", () => {
+    const text = formatSearchResults("US inflation rate", [
+      {
+        title: "US economic update",
+        url: "https://example.com/econ",
+        snippet: "Annual inflation 3.2 percent and revenue 4.5 billion in section 2.1.",
+        source: "test",
+      },
+    ]);
+
+    expect(text).not.toContain("Version hint from search snippets:");
+  });
+
+  it("omits snippet version hints when no version label matches the queried product", () => {
+    const text = formatSearchResults("latest React version", [
+      {
+        title: "Frontend overview",
+        url: "https://example.com/overview",
+        snippet: "See section 2.1 for benchmark inflation 3.2 details.",
+        source: "test",
+      },
+    ]);
+
+    expect(text).not.toContain("Version hint from search snippets:");
+  });
+
   it("adds a freshness hint for old dated snippets", () => {
     const text = formatSearchResults("old docs", [
       {
@@ -113,6 +139,38 @@ describe("extractAnswerFromDocuments", () => {
     expect(answer).toContain("Node.js 22.4.1");
     expect(answer).toContain("[Source 1]");
     expect(answer).toContain("https://example.com/releases");
+  });
+
+  it("does not hijack non-version queries with ordinary decimals", () => {
+    const econSources: AnswerSource[] = [
+      {
+        title: "Macro report",
+        url: "https://example.com/macro",
+        content:
+          "Consumer inflation 3.2 percent slowed while quarterly revenue 4.5 billion exceeded analyst expectations in section 2.1 of the annual report.",
+      },
+    ];
+
+    const answer = extractAnswerFromDocuments("US consumer inflation trend", econSources);
+    expect(answer).not.toContain("The latest");
+    expect(answer).not.toContain("version found");
+    expect(answer).toContain("Consumer inflation 3.2 percent");
+  });
+
+  it("does not fall back to unrelated decimal numbers even on version-intent queries", () => {
+    const unrelatedSources: AnswerSource[] = [
+      {
+        title: "Migration checklist",
+        url: "https://example.com/checklist",
+        content:
+          "React hooks simplify component state management. See section 2.1 for migration notes and benchmark score 4.5 details.",
+      },
+    ];
+
+    const answer = extractAnswerFromDocuments("latest React version", unrelatedSources);
+    expect(answer).not.toContain("The latest section version");
+    expect(answer).not.toContain("The latest score version");
+    expect(answer).toContain("React hooks simplify component state management.");
   });
 
   it("returns a no-answer message when there are no sources", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CrossEncoderReranker, rerankResults } from "../search/rerank.js";
+import { CrossEncoderReranker, normalizePipelineScores, rerankResults } from "../search/rerank.js";
 import type { SearchResultItem } from "../cache/types.js";
 
 function result(title: string, snippet: string): SearchResultItem {
@@ -87,8 +87,8 @@ describe("CrossEncoderReranker", () => {
   it("uses a loaded pipeline to score pairs", async () => {
     const fakePipeline = vi.fn(async () => {
       return async (pairs: Array<{ text: string; text_pair: string }>) => ({
-        // Return higher scores for longer pairs so the test is deterministic.
-        logits: pairs.map((pair) => [pair.text_pair.length, 0]),
+        // Positive-class logit in index 1 for 2-class cross-encoders.
+        logits: pairs.map((pair) => [0, pair.text_pair.length]),
       });
     });
 
@@ -98,5 +98,26 @@ describe("CrossEncoderReranker", () => {
     expect(scores).toHaveLength(2);
     expect(scores[1]).toBeGreaterThan(scores[0]);
     expect(reranker.isAvailable()).toBe(true);
+  });
+
+  it("uses positive-class logit (index 1) for 2-class cross-encoder logits instead of max", () => {
+    // Irrelevant pair has high negative-class logit [5, -3]; relevant pair has [-1, 2].
+    const batchScores = normalizePipelineScores(
+      {
+        logits: [
+          [5, -3],
+          [-1, 2],
+        ],
+      },
+      2,
+    );
+    expect(batchScores).toEqual([-3, 2]);
+    expect(batchScores[1]).toBeGreaterThan(batchScores[0]);
+
+    const perEntryScores = normalizePipelineScores([{ logits: [[5, -3]] }, { logits: [[-1, 2]] }], 2);
+    expect(perEntryScores).toEqual([-3, 2]);
+
+    // Single-logit regression cross-encoders keep index 0.
+    expect(normalizePipelineScores({ logits: [[-1.5], [3.2]] }, 2)).toEqual([-1.5, 3.2]);
   });
 });

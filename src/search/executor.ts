@@ -102,7 +102,7 @@ async function runProvider(
     });
   };
 
-  if (!healthTracker.isAvailable(provider.name)) {
+  if (!healthTracker.tryAcquire(provider.name)) {
     console.error(`Skipping provider ${provider.name}: provider is in backoff window`);
     report("backoff", 0);
     return [];
@@ -113,7 +113,9 @@ async function runProvider(
     const deduped = dedupeProviderResults(results);
 
     if (deduped.length === 0) {
-      healthTracker.record(provider.name, false);
+      // A clean 0-result response is not a transport or HTTP failure; do not
+      // poison the circuit breaker on niche queries.
+      healthTracker.releaseProbe(provider.name);
       console.error(`Provider ${provider.name} returned 0 parsed results`);
       report("empty", 0);
       return [];

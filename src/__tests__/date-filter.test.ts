@@ -29,6 +29,21 @@ describe("extractPublishDate", () => {
   it("returns null when no date is present", () => {
     expect(extractPublishDate("Just a plain snippet without any date signal")).toBeNull();
   });
+
+  it("rejects impossible calendar dates", () => {
+    expect(extractPublishDate("Published 2024-02-31 in error")).toBeNull();
+    expect(extractPublishDate("Published 2023-02-29 non-leap year")).toBeNull();
+    expect(extractPublishDate("Updated Feb 31, 2024")).toBeNull();
+    expect(extractPublishDate("Posted 31 April 2024")).toBeNull();
+    // Leap day in a leap year remains valid.
+    expect(extractPublishDate("Published 2024-02-29 leap day")).toBe("2024-02-29");
+  });
+
+  it("scans past earlier non-month tokens when parsing month-name dates", () => {
+    expect(extractPublishDate("See page 12, 2023 — updated Mar 15, 2024")).toBe("2024-03-15");
+    expect(extractPublishDate("10 items 2023 released on 15 March 2024")).toBe("2024-03-15");
+    expect(extractPublishDate("Invalid 2024-02-31 replaced on 2024-03-15")).toBe("2024-03-15");
+  });
 });
 
 describe("isWithinDateRange", () => {

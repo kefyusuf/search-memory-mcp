@@ -12,7 +12,8 @@ export type DateFilterOptions = {
   keepUndated?: boolean;
 };
 
-const ISO_DATE = /\b(\d{4}-\d{2}-\d{2})\b/;
+const ISO_DATE = /\b(\d{4})-(\d{2})-(\d{2})\b/g;
+const STRICT_ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 const MONTH_NAMES: Record<string, number> = {
   jan: 1,
@@ -46,24 +47,44 @@ function pad(value: number): string {
 }
 
 function formatDate(year: number, month: number, day: number): string | null {
-  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return null;
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return null;
   if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-  return `${year}-${pad(month)}-${pad(day)}`;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+    return null;
+  }
+  return `${String(year).padStart(4, "0")}-${pad(month)}-${pad(day)}`;
+}
+
+function parseStrictIsoDate(value: string): string | null {
+  const match = value.match(STRICT_ISO_DATE);
+  if (!match) return null;
+  return formatDate(Number(match[1]), Number(match[2]), Number(match[3]));
+}
+
+function parseIsoDateInText(text: string): string | null {
+  for (const match of text.matchAll(ISO_DATE)) {
+    const formatted = formatDate(Number(match[1]), Number(match[2]), Number(match[3]));
+    if (formatted) return formatted;
+  }
+  return null;
 }
 
 function parseMonthNameDate(text: string): string | null {
   // "Mar 15, 2024" | "March 15 2024"
-  const monthFirst = text.match(/\b([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})\b/);
-  if (monthFirst) {
-    const month = MONTH_NAMES[monthFirst[1].toLowerCase()];
-    if (month) return formatDate(Number(monthFirst[3]), month, Number(monthFirst[2]));
+  for (const match of text.matchAll(/\b([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})\b/g)) {
+    const month = MONTH_NAMES[match[1].toLowerCase()];
+    if (!month) continue;
+    const formatted = formatDate(Number(match[3]), month, Number(match[2]));
+    if (formatted) return formatted;
   }
 
   // "15 March 2024" | "15 Mar 2024"
-  const dayFirst = text.match(/\b(\d{1,2})\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})\b/);
-  if (dayFirst) {
-    const month = MONTH_NAMES[dayFirst[2].toLowerCase()];
-    if (month) return formatDate(Number(dayFirst[3]), month, Number(dayFirst[1]));
+  for (const match of text.matchAll(/\b(\d{1,2})\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})\b/g)) {
+    const month = MONTH_NAMES[match[2].toLowerCase()];
+    if (!month) continue;
+    const formatted = formatDate(Number(match[3]), month, Number(match[1]));
+    if (formatted) return formatted;
   }
 
   return null;
@@ -89,8 +110,8 @@ function parseRelativeDate(text: string): string | null {
 export function extractPublishDate(text: string): string | null {
   if (!text) return null;
 
-  const iso = text.match(ISO_DATE);
-  if (iso) return iso[1];
+  const iso = parseIsoDateInText(text);
+  if (iso) return iso;
 
   const monthName = parseMonthNameDate(text);
   if (monthName) return monthName;
@@ -122,10 +143,8 @@ export function filterResultsByDate(
 
   return results.filter((item) => {
     // A provider-reported date is authoritative; snippet extraction is only a fallback.
-    const date =
-      item.publishedAt && ISO_DATE.test(item.publishedAt)
-        ? item.publishedAt
-        : extractPublishDate(`${item.title} ${item.snippet}`);
+    const providerDate = item.publishedAt ? parseStrictIsoDate(item.publishedAt) : null;
+    const date = providerDate ?? extractPublishDate(`${item.title} ${item.snippet}`);
     return isWithinDateRange(date, range, options);
   });
 }
