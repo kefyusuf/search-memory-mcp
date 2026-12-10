@@ -1,4 +1,7 @@
+import { combineTimeoutSignal, throwIfAborted } from "../runtime/request-context.js";
 import { guardedHttpFetch } from "../security/guarded-fetch.js";
+
+export { combineTimeoutSignal };
 
 export const BROWSER_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
@@ -38,8 +41,10 @@ export async function fetchProvider(
     : (target: string) => guardedHttpFetch(target, init);
 
   let current = url;
+  throwIfAborted(init.signal ?? undefined);
   let response = await doFetch(current);
   for (let hop = 0; hop < MAX_PROVIDER_REDIRECTS && isRedirectStatus(response.status); hop += 1) {
+    throwIfAborted(init.signal ?? undefined);
     const location = response.headers.get("location");
     await response.body?.cancel();
     if (!location) throw new Error("provider redirect without a location header");

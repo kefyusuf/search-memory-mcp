@@ -1,17 +1,13 @@
-import { z } from "zod";
 import type { FetchContentResult } from "../fetch-module.js";
 import type { TokenBucket } from "../rate-limiter.js";
+import { throwIfAborted } from "../runtime/request-context.js";
 import { validatePublicHttpUrl } from "../ssrf.js";
 import { wrapUntrusted } from "../security/untrusted.js";
+import { FetchSchema } from "./schemas.js";
 import { blockedUrlError, errorResult, rateLimitError, textResult, type ToolResult } from "./types.js";
 
-const FetchSchema = z.object({
-  url: z.string().url().describe("The URL of the webpage to fetch and convert to markdown"),
-  force_refresh: z.boolean().optional().describe("If true, bypass cache and fetch fresh content from the web"),
-});
-
 export type UrlValidator = (url: string) => Promise<{ ok: boolean; hostname?: string }>;
-export type ContentLoader = (url: string, forceRefresh: boolean) => Promise<FetchContentResult>;
+export type ContentLoader = (url: string, forceRefresh: boolean, signal?: AbortSignal) => Promise<FetchContentResult>;
 
 export function createFetchHandler({
   fetchLimiter,
@@ -22,7 +18,8 @@ export function createFetchHandler({
   fetchContent: ContentLoader;
   validateUrl?: UrlValidator;
 }) {
-  return async (args: unknown): Promise<ToolResult> => {
+  return async (args: unknown, signal?: AbortSignal): Promise<ToolResult> => {
+    throwIfAborted(signal);
     const limited = rateLimitError(fetchLimiter, "fetch_content", "RATE_LIMIT_FETCH_PER_MIN", "20");
     if (limited) return limited;
 
@@ -30,9 +27,11 @@ export function createFetchHandler({
 
     // SSRF Protection: Block local/private resources via DNS resolution
     const validation = await validateUrl(url);
+    throwIfAborted(signal);
     if (!validation.ok) return blockedUrlError(validation.hostname ?? url);
 
-    const result = await fetchContent(url, force_refresh ?? false);
+    const result = await fetchContent(url, force_refresh ?? false, signal);
+    throwIfAborted(signal);
     if (result.kind === "error") {
       return errorResult(
         result.reason === "parse_failed"

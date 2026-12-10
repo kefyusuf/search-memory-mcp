@@ -7,6 +7,7 @@ import { rrfRank } from "../search/rrf.js";
 import {
   assertRequestContext,
   InvocationError,
+  throwIfAborted,
   type Permission,
   type RequestContext,
 } from "../runtime/request-context.js";
@@ -314,14 +315,20 @@ export class KnowledgeIndex {
   async search(
     query: string,
     limit: number = 5,
-    options?: { source?: string; embed?: (text: string) => Promise<number[]> },
+    options?: {
+      source?: string;
+      embed?: (text: string, signal?: AbortSignal) => Promise<number[]>;
+      signal?: AbortSignal;
+    },
   ): Promise<KnowledgeChunkHit[]> {
+    throwIfAborted(options?.signal);
     this.authorize("knowledge:read");
     const trimmed = query.trim();
     if (!trimmed) return [];
 
     const ftsHits = this.searchFts(trimmed, limit * 3, options?.source);
     const vectorHits = await this.searchVector(trimmed, limit * 3, options);
+    throwIfAborted(options?.signal);
     this.authorize("knowledge:read");
 
     return fuseChunkHits(ftsHits, vectorHits, limit);
@@ -387,19 +394,25 @@ export class KnowledgeIndex {
   private async searchVector(
     query: string,
     limit: number,
-    options?: { source?: string; embed?: (text: string) => Promise<number[]> },
+    options?: {
+      source?: string;
+      embed?: (text: string, signal?: AbortSignal) => Promise<number[]>;
+      signal?: AbortSignal;
+    },
   ): Promise<KnowledgeChunkHit[]> {
     if (!this.isVecEnabled) return [];
 
     try {
+      throwIfAborted(options?.signal);
       const embed = options?.embed;
       let vector: number[] = [];
       if (embed) {
-        vector = await embed(query);
+        vector = await embed(query, options?.signal);
       } else {
         const provider = await this.getEmbeddingProvider();
-        vector = await provider.getEmbedding(query);
+        vector = await provider.getEmbedding(query, { signal: options?.signal });
       }
+      throwIfAborted(options?.signal);
       this.authorize("knowledge:read");
       if (vector.length !== EMBEDDING_DIM) return [];
 

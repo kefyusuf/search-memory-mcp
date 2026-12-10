@@ -54,7 +54,19 @@ describe("structured tool output", () => {
       .filter((tool) => tool.outputSchema)
       .map((tool) => tool.name)
       .sort();
-    expect(withSchema).toEqual(["research", "search_index", "server_status", "web_search"]);
+    expect(withSchema).toEqual([
+      "find_related",
+      "forget",
+      "index_url",
+      "ingest_document",
+      "list_index",
+      "recall",
+      "remember",
+      "research",
+      "search_index",
+      "server_status",
+      "web_search",
+    ]);
     for (const tool of tools.filter((entry) => entry.outputSchema)) {
       expect(tool.outputSchema?.type).toBe("object");
     }

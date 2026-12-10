@@ -14,6 +14,7 @@ import type { SemanticCache } from "./cache/semantic-cache.js";
 import { validatePublicHttpUrl } from "./ssrf.js";
 import { guardedHttpFetch, isGuardedFetchRejection } from "./security/guarded-fetch.js";
 import { parseEnvBool } from "./runtime/env.js";
+import { combineTimeoutSignal, InvocationError, throwIfAborted } from "./runtime/request-context.js";
 
 type WaitUntilMode = "domcontentloaded" | "networkidle";
 
@@ -126,8 +127,8 @@ const BROWSER_HEADERS = {
 const PLAIN_HEADERS = { Accept: "*/*" };
 const CHALLENGE_STATUSES = new Set([403, 503]);
 
-function httpGet(url: string, headers: Record<string, string>): Promise<Response> {
-  return guardedHttpFetch(url, { headers, signal: AbortSignal.timeout(10000) });
+function httpGet(url: string, headers: Record<string, string>, signal?: AbortSignal): Promise<Response> {
+  return guardedHttpFetch(url, { headers, signal: combineTimeoutSignal(10000, signal) });
 }
 
 function isDocumentResponse(contentType: string, url: string): boolean {
@@ -137,7 +138,8 @@ function isDocumentResponse(contentType: string, url: string): boolean {
 }
 
 /** Reads at most maxBytes of a body; null when the declared or actual size is larger. */
-async function readLimitedBody(response: Response, maxBytes: number): Promise<Uint8Array | null> {
+async function readLimitedBody(response: Response, maxBytes: number, signal?: AbortSignal): Promise<Uint8Array | null> {
+  throwIfAborted(signal);
   const declared = Number(response.headers.get("content-length"));
   // Node fetch may transparently decode gzip/br while retaining the compressed
   // Content-Length. Only trust the declared length for unencoded bodies; the
@@ -149,18 +151,28 @@ async function readLimitedBody(response: Response, maxBytes: number): Promise<Ui
   if (!response.body) return new Uint8Array(await response.arrayBuffer());
 
   const reader = response.body.getReader();
+  const onAbort = () => {
+    void reader.cancel().catch(() => {});
+  };
+  signal?.addEventListener("abort", onAbort, { once: true });
   const chunks: Uint8Array[] = [];
   let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel().catch(() => {});
-      return null;
+  try {
+    for (;;) {
+      throwIfAborted(signal);
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
     }
-    chunks.push(value);
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
   }
+  throwIfAborted(signal);
   const data = new Uint8Array(total);
   let offset = 0;
   for (const chunk of chunks) {
@@ -263,9 +275,11 @@ export class ContentFetcher {
     if (this.ownsPageCache) this.pageCache.clear();
   }
 
-  async fetchContent(url: string, forceRefresh: boolean = false): Promise<FetchContentResult> {
+  async fetchContent(url: string, forceRefresh: boolean = false, signal?: AbortSignal): Promise<FetchContentResult> {
+    throwIfAborted(signal);
     if (!forceRefresh) {
       const cached = await this.cache.getCachedContentEntry(url);
+      throwIfAborted(signal);
       if (cached) {
         return {
           kind: "content",
@@ -282,6 +296,7 @@ export class ContentFetcher {
       allowPageCache: false,
       persistContentCache: true,
       useConfiguredWaitUntil: true,
+      signal,
     });
 
     if (result.kind === "error") {
@@ -297,11 +312,13 @@ export class ContentFetcher {
     };
   }
 
-  async fetchPage(url: string): Promise<FetchArticle | null> {
+  async fetchPage(url: string, signal?: AbortSignal): Promise<FetchArticle | null> {
+    throwIfAborted(signal);
     const result = await this.acquireArticle(url, {
       allowPageCache: true,
       persistContentCache: false,
       useConfiguredWaitUntil: false,
+      signal,
     });
     return result.kind === "article" ? result.article : null;
   }
@@ -312,11 +329,15 @@ export class ContentFetcher {
       allowPageCache: boolean;
       persistContentCache: boolean;
       useConfiguredWaitUntil: boolean;
+      signal?: AbortSignal;
     },
   ): Promise<FetchArticleResult | FetchFailure> {
+    const { signal } = options;
+    throwIfAborted(signal);
     if (!(await this.isFetchUrlAllowed(url))) {
       return { kind: "error", reason: "blocked_url" };
     }
+    throwIfAborted(signal);
 
     if (options.allowPageCache) {
       const cachedPage = this.pageCache.get(url);
@@ -331,7 +352,8 @@ export class ContentFetcher {
     }
 
     if (!this.forcePlaywright()) {
-      const fastPathResult = await this.fetchViaFastPath(url);
+      const fastPathResult = await this.fetchViaFastPath(url, signal);
+      throwIfAborted(signal);
       if (fastPathResult?.kind === "blocked") {
         return { kind: "error", reason: "blocked_url" };
       }
@@ -344,7 +366,8 @@ export class ContentFetcher {
         return fastPathResult;
       }
 
-      const httpResult = await this.fetchViaHttp(url);
+      const httpResult = await this.fetchViaHttp(url, signal);
+      throwIfAborted(signal);
       if (httpResult?.kind === "blocked") {
         return { kind: "error", reason: "blocked_url" };
       }
@@ -356,6 +379,7 @@ export class ContentFetcher {
       if (httpResult?.kind === "document") {
         // A browser cannot render document text better than the extractor, so no Playwright fallback.
         const documentArticle = await this.parseDocumentToArticle(httpResult);
+        throwIfAborted(signal);
         if (!documentArticle) return { kind: "error", reason: "parse_failed" };
         await this.persistArticle(documentArticle, options);
         return { kind: "article", article: documentArticle, source: "http" };
@@ -374,6 +398,7 @@ export class ContentFetcher {
       }
     }
 
+    throwIfAborted(signal);
     if (!this.readerFallbackUrl) {
       // Preserve the existing exception behavior when no reader is configured.
       const browserResult = await this.fetchViaPlaywright(url, options);
@@ -386,9 +411,11 @@ export class ContentFetcher {
     try {
       browserResult = await this.fetchViaPlaywright(url, options);
     } catch (error) {
+      if (signal?.aborted || error instanceof InvocationError) throw error;
       console.error(`Browser fetch failed for ${url}:`, error instanceof Error ? error.message : String(error));
       browserResult = { kind: "error", reason: "fetch_failed" };
     }
+    throwIfAborted(signal);
     // Terminal CDP enforcement failures must never be re-fetched via an opt-in
     // third-party reader. Only ordinary browser failures are reader-eligible.
     if (browserResult.kind === "terminal_browser_failure") {
@@ -402,22 +429,25 @@ export class ContentFetcher {
       return browserResult;
     }
 
-    const readerArticle = await this.fetchViaReader(this.readerFallbackUrl, url);
+    const readerArticle = await this.fetchViaReader(this.readerFallbackUrl, url, signal);
+    throwIfAborted(signal);
     if (!readerArticle) return browserResult;
     await this.persistArticle(readerArticle, options);
     return { kind: "article", article: readerArticle, source: "reader" };
   }
 
   /** Reader services answer with "Title: …", "URL Source: …" and "Markdown Content:" sections. */
-  private async fetchViaReader(readerUrl: string, url: string): Promise<FetchArticle | null> {
+  private async fetchViaReader(readerUrl: string, url: string, signal?: AbortSignal): Promise<FetchArticle | null> {
     try {
+      throwIfAborted(signal);
       const readerOrigin = new URL(readerUrl).origin;
       let currentUrl = `${readerUrl}${url}`;
       let response: Response | null = null;
       for (let redirects = 0; redirects <= ContentFetcher.MAX_HTTP_REDIRECTS; redirects += 1) {
+        throwIfAborted(signal);
         response = await guardedHttpFetch(currentUrl, {
           headers: { Accept: "text/plain, text/markdown;q=0.9, */*;q=0.1" },
-          signal: AbortSignal.timeout(20_000),
+          signal: combineTimeoutSignal(20_000, signal),
         });
         if (!isRedirectStatus(response.status)) break;
         const location = response.headers.get("location");
@@ -439,7 +469,7 @@ export class ContentFetcher {
       }
       // The reader is an optional third-party transport: bound its decoded
       // response body before parsing or truncating the returned Markdown.
-      const data = await readLimitedBody(response, this.maxTextBytes);
+      const data = await readLimitedBody(response, this.maxTextBytes, signal);
       if (!data) return null;
       const body = new TextDecoder().decode(data).replace(/\r\n?/g, "\n");
       const marker = body.indexOf("Markdown Content:");
@@ -449,6 +479,7 @@ export class ContentFetcher {
       const content = this.truncateContent(markdown);
       return { url, title, content, fullText: `# ${title}\n\n${content}` };
     } catch (error) {
+      if (signal?.aborted) throw new InvocationError("cancelled");
       console.error(`Reader fallback failed for ${url}:`, error instanceof Error ? error.message : String(error));
       return null;
     }
@@ -460,19 +491,39 @@ export class ContentFetcher {
       allowPageCache: boolean;
       persistContentCache: boolean;
       useConfiguredWaitUntil: boolean;
+      signal?: AbortSignal;
     },
   ): Promise<BrowserFetchResult> {
+    const { signal } = options;
+    throwIfAborted(signal);
     const lease = await this.acquireBrowserContext();
     const { context } = lease;
     let page: Awaited<ReturnType<BrowserContext["newPage"]>> | null = null;
     let documentBudget: BoundedDocumentInterceptor | null = null;
+    let pageClosedByAbort = false;
+    const onAbort = () => {
+      pageClosedByAbort = true;
+      if (page) {
+        void page.close().catch(() => {});
+      }
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
 
     try {
+      throwIfAborted(signal);
       page = await context.newPage();
+      if (signal?.aborted) {
+        pageClosedByAbort = true;
+        throw new InvocationError("cancelled");
+      }
       let response: PlaywrightResponse | null;
       const waitUntil = options.useConfiguredWaitUntil ? this.fetchWaitUntil : "domcontentloaded";
 
       await page.route("**/*", async (route) => {
+        if (signal?.aborted) {
+          await route.abort("aborted").catch(() => {});
+          return;
+        }
         const requestUrl = route.request().url();
         if (await this.isFetchUrlAllowed(requestUrl)) {
           await route.continue();
@@ -488,12 +539,15 @@ export class ContentFetcher {
       try {
         documentBudget = await interceptBoundedMainDocument(context, page, this.maxHtmlBytes);
       } catch {
+        if (signal?.aborted) throw new InvocationError("cancelled");
         return { kind: "terminal_browser_failure", cause: "interception_failed" };
       }
 
+      throwIfAborted(signal);
       try {
         response = await page.goto(url, { waitUntil, timeout: 30000 });
       } catch (error) {
+        if (signal?.aborted) throw new InvocationError("cancelled");
         await documentBudget.settle();
         // A failed/intercepted navigation often surfaces as a generic
         // net::ERR_FAILED. Preserve the terminal cause before retry/fallback.
@@ -515,6 +569,7 @@ export class ContentFetcher {
         try {
           response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30000 });
         } catch (retryError) {
+          if (signal?.aborted) throw new InvocationError("cancelled");
           await documentBudget.settle();
           if (documentBudget.terminal()) {
             return { kind: "terminal_browser_failure", cause: documentBudget.terminal()! };
@@ -523,6 +578,7 @@ export class ContentFetcher {
         }
       }
 
+      throwIfAborted(signal);
       await documentBudget.settle();
       if (documentBudget.terminal()) {
         return { kind: "terminal_browser_failure", cause: documentBudget.terminal()! };
@@ -543,6 +599,7 @@ export class ContentFetcher {
         return { kind: "error", reason: "parse_failed" };
       }
 
+      throwIfAborted(signal);
       await this.persistArticle(article, options);
       return {
         kind: "article",
@@ -550,6 +607,9 @@ export class ContentFetcher {
         source: "playwright",
       };
     } catch {
+      if (signal?.aborted) {
+        throw new InvocationError("cancelled");
+      }
       // Never hide an interception failure behind an ordinary reader-eligible
       // browser error, even when page.goto() or parsing subsequently rejects.
       if (documentBudget?.terminal()) {
@@ -557,8 +617,9 @@ export class ContentFetcher {
       }
       return { kind: "error", reason: "fetch_failed" };
     } finally {
+      signal?.removeEventListener("abort", onAbort);
       await documentBudget?.close();
-      if (page) {
+      if (page && !pageClosedByAbort) {
         try {
           await page.close();
         } catch (error) {
@@ -591,8 +652,9 @@ export class ContentFetcher {
 
   private async fetchViaFastPath(
     url: string,
+    signal?: AbortSignal,
   ): Promise<FetchArticleResult | { kind: "blocked" } | { kind: "response_too_large" } | null> {
-    const githubArticle = await this.fetchGitHubRawArticle(url);
+    const githubArticle = await this.fetchGitHubRawArticle(url, signal);
     if (githubArticle === "blocked") return { kind: "blocked" };
     if (githubArticle === "response_too_large") return { kind: "response_too_large" };
     if (githubArticle) {
@@ -603,7 +665,7 @@ export class ContentFetcher {
       };
     }
 
-    const rssArticle = await this.fetchRssArticle(url);
+    const rssArticle = await this.fetchRssArticle(url, signal);
     if (rssArticle === "blocked") return { kind: "blocked" };
     if (rssArticle === "response_too_large") return { kind: "response_too_large" };
     if (rssArticle) {
@@ -617,12 +679,16 @@ export class ContentFetcher {
     return null;
   }
 
-  private async fetchGitHubRawArticle(url: string): Promise<FetchArticle | "blocked" | "response_too_large" | null> {
+  private async fetchGitHubRawArticle(
+    url: string,
+    signal?: AbortSignal,
+  ): Promise<FetchArticle | "blocked" | "response_too_large" | null> {
     const candidates = toGitHubRawCandidates(url);
     if (candidates.length === 0) return null;
 
     for (const candidate of candidates) {
-      const result = await this.fetchText(candidate, "text/markdown,text/plain,*/*");
+      throwIfAborted(signal);
+      const result = await this.fetchText(candidate, "text/markdown,text/plain,*/*", signal);
       if (result?.kind === "blocked") return "blocked";
       if (result?.kind === "response_too_large") return "response_too_large";
       if (!result || result.text.trim().length < 20) continue;
@@ -633,14 +699,19 @@ export class ContentFetcher {
     return null;
   }
 
-  private async fetchRssArticle(url: string): Promise<FetchArticle | "blocked" | "response_too_large" | null> {
+  private async fetchRssArticle(
+    url: string,
+    signal?: AbortSignal,
+  ): Promise<FetchArticle | "blocked" | "response_too_large" | null> {
     const candidates = toRssCandidates(url);
     if (candidates.length === 0) return null;
 
     for (const candidate of candidates) {
+      throwIfAborted(signal);
       const result = await this.fetchText(
         candidate,
         "application/rss+xml,application/atom+xml,text/xml,application/xml,*/*",
+        signal,
       );
       if (result?.kind === "blocked") return "blocked";
       if (result?.kind === "response_too_large") return "response_too_large";
@@ -724,20 +795,22 @@ export class ContentFetcher {
     }
   }
 
-  private async fetchViaHttp(url: string): Promise<HttpFetchResult> {
+  private async fetchViaHttp(url: string, signal?: AbortSignal): Promise<HttpFetchResult> {
     let currentUrl = url;
 
     try {
       for (let redirectCount = 0; redirectCount <= ContentFetcher.MAX_HTTP_REDIRECTS; redirectCount += 1) {
+        throwIfAborted(signal);
         if (!(await this.isFetchUrlAllowed(currentUrl))) {
           return { kind: "blocked" };
         }
+        throwIfAborted(signal);
 
-        let response = await httpGet(currentUrl, BROWSER_HEADERS);
+        let response = await httpGet(currentUrl, BROWSER_HEADERS, signal);
         if (CHALLENGE_STATUSES.has(response.status)) {
           // Bot challenges (e.g. Cloudflare) often target a browser User-Agent that lacks
           // the rest of a real browser's fingerprint; a plain client may be let through.
-          const plain = await httpGet(currentUrl, PLAIN_HEADERS);
+          const plain = await httpGet(currentUrl, PLAIN_HEADERS, signal);
           if (!CHALLENGE_STATUSES.has(plain.status)) response = plain;
         }
 
@@ -757,7 +830,7 @@ export class ContentFetcher {
 
         const contentType = response.headers.get("content-type") ?? "";
         if (response.ok && isDocumentResponse(contentType, currentUrl)) {
-          const data = await readLimitedBody(response, this.maxDocumentBytes);
+          const data = await readLimitedBody(response, this.maxDocumentBytes, signal);
           return data ? { kind: "document", data, contentType, url: currentUrl } : { kind: "response_too_large" };
         }
 
@@ -767,7 +840,7 @@ export class ContentFetcher {
 
         // Cap the decoded HTTP body before allocation/parsing. Over-limit
         // HTML must not be re-downloaded through the Chromium/reader fallback.
-        const data = await readLimitedBody(response, this.maxHtmlBytes);
+        const data = await readLimitedBody(response, this.maxHtmlBytes, signal);
         if (!data) return { kind: "response_too_large" };
         const buffer = Buffer.from(data);
         if (buffer.length < 500) {
@@ -783,19 +856,22 @@ export class ContentFetcher {
 
       return null;
     } catch (error) {
+      if (signal?.aborted) throw new InvocationError("cancelled");
       if (isGuardedFetchRejection(error)) return { kind: "blocked" };
       return null;
     }
   }
 
-  private async fetchText(url: string, accept: string): Promise<TextFetchResult> {
+  private async fetchText(url: string, accept: string, signal?: AbortSignal): Promise<TextFetchResult> {
     let currentUrl = url;
 
     try {
       for (let redirectCount = 0; redirectCount <= ContentFetcher.MAX_HTTP_REDIRECTS; redirectCount += 1) {
+        throwIfAborted(signal);
         if (!(await this.isFetchUrlAllowed(currentUrl))) {
           return { kind: "blocked" };
         }
+        throwIfAborted(signal);
 
         const response = await guardedHttpFetch(currentUrl, {
           headers: {
@@ -803,7 +879,7 @@ export class ContentFetcher {
               "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
             Accept: accept,
           },
-          signal: AbortSignal.timeout(10000),
+          signal: combineTimeoutSignal(10000, signal),
         });
 
         if (isRedirectStatus(response.status)) {
@@ -821,7 +897,7 @@ export class ContentFetcher {
 
         // Reject oversized fast-path text without retrying the same resource
         // through HTTP, Chromium or a reader service.
-        const data = await readLimitedBody(response, this.maxTextBytes);
+        const data = await readLimitedBody(response, this.maxTextBytes, signal);
         if (!data) return { kind: "response_too_large" };
         return {
           kind: "text",
@@ -831,6 +907,7 @@ export class ContentFetcher {
         };
       }
     } catch (error) {
+      if (signal?.aborted) throw new InvocationError("cancelled");
       if (isGuardedFetchRejection(error)) return { kind: "blocked" };
       return null;
     }

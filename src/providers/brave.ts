@@ -1,13 +1,18 @@
 import { parseBraveResults, type SearchLocale } from "../search-utils.js";
 import type { SearchResultItem } from "../cache/types.js";
-import { BROWSER_USER_AGENT, fetchProvider, readCapped, stripTags } from "./shared.js";
+import { BROWSER_USER_AGENT, combineTimeoutSignal, fetchProvider, readCapped, stripTags } from "./shared.js";
 
 type BraveApiResponse = {
   web?: { results?: Array<{ title?: string; url?: string; description?: string }> };
 };
 
 /** Brave Search API (https://api.search.brave.com), used when BRAVE_SEARCH_API_KEY is set. */
-async function searchBraveApi(query: string, locale: SearchLocale, apiKey: string): Promise<SearchResultItem[]> {
+async function searchBraveApi(
+  query: string,
+  locale: SearchLocale,
+  apiKey: string,
+  signal?: AbortSignal,
+): Promise<SearchResultItem[]> {
   const url = new URL("https://api.search.brave.com/res/v1/web/search");
   url.searchParams.set("q", query);
   url.searchParams.set("count", "20");
@@ -17,7 +22,7 @@ async function searchBraveApi(query: string, locale: SearchLocale, apiKey: strin
       "Accept-Language": locale.acceptLanguage,
       "X-Subscription-Token": apiKey,
     },
-    signal: AbortSignal.timeout(10_000),
+    signal: combineTimeoutSignal(10_000, signal),
   });
 
   if (!response.ok) {
@@ -36,9 +41,13 @@ async function searchBraveApi(query: string, locale: SearchLocale, apiKey: strin
   return items;
 }
 
-export async function searchBrave(query: string, locale: SearchLocale): Promise<SearchResultItem[]> {
+export async function searchBrave(
+  query: string,
+  locale: SearchLocale,
+  signal?: AbortSignal,
+): Promise<SearchResultItem[]> {
   const apiKey = (process.env.BRAVE_SEARCH_API_KEY ?? "").trim();
-  if (apiKey) return searchBraveApi(query, locale, apiKey);
+  if (apiKey) return searchBraveApi(query, locale, apiKey, signal);
 
   const url = `https://search.brave.com/search?q=${encodeURIComponent(query)}`;
   const response = await fetchProvider(url, {
@@ -47,7 +56,7 @@ export async function searchBrave(query: string, locale: SearchLocale): Promise<
       Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       "Accept-Language": locale.acceptLanguage,
     },
-    signal: AbortSignal.timeout(10_000),
+    signal: combineTimeoutSignal(10_000, signal),
   });
 
   if (!response.ok) {

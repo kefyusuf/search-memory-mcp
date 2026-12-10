@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHandlers } from "../tools/memory.js";
 import { createKnowledgeHandlers } from "../tools/knowledge.js";
@@ -55,13 +56,11 @@ describe("tool error masking", () => {
     expect(log).toHaveBeenCalled();
   });
 
-  it("remember keeps Zod validation messages verbose", async () => {
+  it("remember lets Zod validation errors propagate instead of masking them", async () => {
     const sessionMemory = { remember: vi.fn() } as unknown as SessionMemory;
     const handlers = createMemoryHandlers({ sessionMemory });
 
-    const result = await handlers.remember({ text: "" });
-    expect(result.isError).toBe(true);
-    expect(result.content[0].text).not.toContain("remember_failed");
+    await expect(handlers.remember({ text: "" })).rejects.toBeInstanceOf(z.ZodError);
   });
 
   it("ingest_document maps store failures to ingest_failed without internals", async () => {

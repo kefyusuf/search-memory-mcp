@@ -1,8 +1,12 @@
 import { parseDuckDuckGoResults, type SearchLocale } from "../search-utils.js";
 import type { SearchResultItem } from "../cache/types.js";
-import { BROWSER_USER_AGENT, fetchProvider, readCapped } from "./shared.js";
+import { BROWSER_USER_AGENT, combineTimeoutSignal, fetchProvider, readCapped } from "./shared.js";
 
-export async function searchDDG(query: string, locale: SearchLocale): Promise<SearchResultItem[]> {
+export async function searchDDG(
+  query: string,
+  locale: SearchLocale,
+  signal?: AbortSignal,
+): Promise<SearchResultItem[]> {
   const url = `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}`;
   const response = await fetchProvider(url, {
     headers: {
@@ -10,7 +14,7 @@ export async function searchDDG(query: string, locale: SearchLocale): Promise<Se
       Accept: "text/html",
       "Accept-Language": locale.acceptLanguage,
     },
-    signal: AbortSignal.timeout(10_000),
+    signal: combineTimeoutSignal(10_000, signal),
   });
 
   if (!response.ok) {

@@ -1,6 +1,6 @@
 import type { SearchResultItem } from "../cache/types.js";
 import type { SearchLocale } from "../search-utils.js";
-import { fetchProvider, readCapped } from "./shared.js";
+import { combineTimeoutSignal, fetchProvider, readCapped } from "./shared.js";
 import { SERVER_VERSION } from "../version.js";
 
 type SearXngJsonResult = {
@@ -46,7 +46,11 @@ function parseSearXngResults(payload: SearXngJsonResponse): SearchResultItem[] {
  * SearXNG instance with the JSON format enabled (self-hosted or a trusted
  * public instance). No API key is needed.
  */
-export async function searchSearXng(query: string, locale: SearchLocale): Promise<SearchResultItem[]> {
+export async function searchSearXng(
+  query: string,
+  locale: SearchLocale,
+  signal?: AbortSignal,
+): Promise<SearchResultItem[]> {
   const baseUrl = resolveBaseUrl();
   if (!baseUrl) {
     console.error("SearXNG provider skipped: SEARXNG_BASE_URL is not set");
@@ -69,7 +73,7 @@ export async function searchSearXng(query: string, locale: SearchLocale): Promis
         Accept: "application/json",
         "Accept-Language": locale.acceptLanguage,
       },
-      signal: AbortSignal.timeout(10_000),
+      signal: combineTimeoutSignal(10_000, signal),
     },
     { allowPrivate },
   );

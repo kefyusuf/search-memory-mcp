@@ -1,24 +1,6 @@
-import { z } from "zod";
 import type { SessionMemory } from "../memory/session-memory.js";
-import { errorResult, maskedErrorResult, textResult, type ToolResult } from "./types.js";
-
-const RememberSchema = z.object({
-  text: z.string().min(1).describe("Short fact or note to remember for later turns."),
-  topic: z.string().optional().describe("Optional topic label for grouping."),
-  tags: z.array(z.string()).optional().describe("Optional tags for search."),
-  session: z.string().optional().describe("Optional session id to scope the note."),
-});
-
-const RecallSchema = z.object({
-  query: z.string().optional().describe("Optional search text. Omit to list recent notes."),
-  topic: z.string().optional().describe("Optional topic filter."),
-  session: z.string().optional().describe("Optional session filter."),
-  limit: z.number().int().min(1).max(50).optional().describe("Maximum notes to return (default 10)."),
-});
-
-const ForgetSchema = z.object({
-  id: z.string().min(1).describe("Note id to delete."),
-});
+import { ForgetSchema, RecallSchema, RememberSchema } from "./schemas.js";
+import { maskedErrorResult, textResult, type ToolResult } from "./types.js";
 
 /** Shared with the hosted bootstrap so both paths validate identically. */
 export const MemorySchemas = { RememberSchema, RecallSchema, ForgetSchema };
@@ -26,15 +8,18 @@ export const MemorySchemas = { RememberSchema, RecallSchema, ForgetSchema };
 export function createMemoryHandlers({ sessionMemory }: { sessionMemory: SessionMemory }) {
   return {
     async remember(args: unknown): Promise<ToolResult> {
+      const { text, topic, tags, session } = RememberSchema.parse(args);
       try {
-        const { text, topic, tags, session } = RememberSchema.parse(args);
         const note = sessionMemory.remember(text, { topic, tags, session });
-        return textResult(`Remembered (id=${note.id}, topic=${note.topic}, session=${note.session}): ${note.text}`);
+        return textResult(`Remembered (id=${note.id}, topic=${note.topic}, session=${note.session}): ${note.text}`, {
+          id: note.id,
+          text: note.text,
+          topic: note.topic,
+          tags: note.tags,
+          session: note.session,
+          timestamp: note.timestamp,
+        });
       } catch (error) {
-        // Zod validation messages are user-input errors and stay verbose.
-        if (error instanceof z.ZodError) {
-          return errorResult(`Invalid remember input: ${error.issues.map((issue) => issue.message).join("; ")}`);
-        }
         return maskedErrorResult("remember_failed", error, "remember");
       }
     },
@@ -45,15 +30,30 @@ export function createMemoryHandlers({ sessionMemory }: { sessionMemory: Session
       const notes = query?.trim() ? sessionMemory.search(query, filter) : sessionMemory.list(filter);
 
       const stats = sessionMemory.getStats();
+      const payload = {
+        totalCount: stats.count,
+        sessions: stats.sessions,
+        notes: notes.map((note) => ({
+          id: note.id,
+          text: note.text,
+          topic: note.topic,
+          tags: note.tags,
+          session: note.session,
+          timestamp: note.timestamp,
+        })),
+      };
       if (notes.length === 0) {
-        return textResult(`No memory notes matched. (${stats.count} notes stored across ${stats.sessions} sessions)`);
+        return textResult(
+          `No memory notes matched. (${stats.count} notes stored across ${stats.sessions} sessions)`,
+          payload,
+        );
       }
 
       const lines = notes.map(
         (note, index) =>
           `${index + 1}. [${note.id}] (${note.topic}${note.tags.length ? `, ${note.tags.join(",")}` : ""}) ${note.text}`,
       );
-      return textResult(`Session memory (${stats.count} notes total):\n\n${lines.join("\n")}`);
+      return textResult(`Session memory (${stats.count} notes total):\n\n${lines.join("\n")}`, payload);
     },
 
     async forget(args: unknown): Promise<ToolResult> {
@@ -61,6 +61,7 @@ export function createMemoryHandlers({ sessionMemory }: { sessionMemory: Session
       const deleted = sessionMemory.delete(id);
       return {
         content: [{ type: "text", text: deleted ? `Deleted note ${id}` : `No note found with id ${id}` }],
+        structuredContent: { id, deleted },
         isError: deleted ? undefined : true,
       };
     },

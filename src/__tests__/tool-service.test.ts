@@ -1,3 +1,4 @@
+import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSearchServer } from "../index.js";
 import { createHostedRequestContext, createLocalRequestContext, PERMISSIONS } from "../runtime/request-context.js";
@@ -66,12 +67,16 @@ describe("WebSearchServer tool service", () => {
     expect(result.content[0].text).toBe("Request rejected: invalid_context");
   });
 
-  it("keeps unknown-tool and validation errors compatible with local clients", async () => {
+  it("throws JSON-RPC InvalidParams (-32602) for unknown tools and validation errors", async () => {
     const server = new WebSearchServer();
-    const unknown = await server.callTool("missing", {}, createLocalRequestContext());
-    expect(unknown.content[0].text).toBe("Unknown tool: missing");
-    const invalid = await server.callTool("web_search", { query: "" }, createLocalRequestContext());
-    expect(invalid.isError).toBe(true);
-    expect(invalid.content[0].text).toContain("Invalid arguments:");
+    await expect(server.callTool("missing", {}, createLocalRequestContext())).rejects.toMatchObject({
+      code: ErrorCode.InvalidParams,
+      message: expect.stringContaining("Unknown tool: missing"),
+    });
+    await expect(server.callTool("missing", {}, createLocalRequestContext())).rejects.toBeInstanceOf(McpError);
+    await expect(server.callTool("web_search", { query: "" }, createLocalRequestContext())).rejects.toMatchObject({
+      code: ErrorCode.InvalidParams,
+      message: expect.stringContaining("Invalid arguments:"),
+    });
   });
 });

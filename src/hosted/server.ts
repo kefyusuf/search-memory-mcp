@@ -16,7 +16,8 @@ import { importSPKI, importPKCS8, jwtVerify, SignJWT } from "jose";
 import { LRUCache } from "lru-cache";
 import { Server as McpServer } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { CallToolRequestSchema, ErrorCode, ListToolsRequestSchema, McpError } from "@modelcontextprotocol/sdk/types.js";
+import { z } from "zod";
 import { PostgresMembershipResolver } from "../identity/postgres-membership.js";
 import { InvocationError } from "../runtime/request-context.js";
 import { createHostedHttpAuthHandler } from "../runtime/hosted-http-auth.js";
@@ -49,7 +50,7 @@ import { createFetchHandler } from "../tools/fetch.js";
 import { createKnowledgeHandlers } from "../tools/knowledge.js";
 import { createResearchHandler } from "../tools/research.js";
 import { TOOL_DEFINITIONS } from "../tools/definitions.js";
-import { MemorySchemas } from "../tools/memory.js";
+import { createMemoryHandlers } from "../tools/memory.js";
 import { textResult, type ToolResult } from "../tools/types.js";
 import { BrowserManager } from "../runtime/browser-manager.js";
 import { TenantStoreCache, ScopeCache } from "./tenant-stores.js";
@@ -255,31 +256,13 @@ const fetcherFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
 
 const memoryHandlers = {
   async remember(args: unknown, context: Parameters<TenantStoreCache["memoryFor"]>[0]): Promise<ToolResult> {
-    const { text, topic, tags, session } = MemorySchemas.RememberSchema.parse(args);
-    const note = storeCache.memoryFor(context).remember(text, { topic, tags, session });
-    return textResult(`Remembered (id=${note.id}, topic=${note.topic}, session=${note.session}): ${note.text}`);
+    return createMemoryHandlers({ sessionMemory: storeCache.memoryFor(context) }).remember(args);
   },
   async recall(args: unknown, context: Parameters<TenantStoreCache["memoryFor"]>[0]): Promise<ToolResult> {
-    const { query, topic, session, limit = 10 } = MemorySchemas.RecallSchema.parse(args ?? {});
-    const mem = storeCache.memoryFor(context);
-    const filter = { topic, session, limit };
-    const notes = query?.trim() ? mem.search(query, filter) : mem.list(filter);
-    const stats = mem.getStats();
-    if (notes.length === 0)
-      return textResult(`No memory notes matched. (${stats.count} notes stored across ${stats.sessions} sessions)`);
-    const lines = notes.map(
-      (note, index) =>
-        `${index + 1}. [${note.id}] (${note.topic}${note.tags.length ? `, ${note.tags.join(",")}` : ""}) ${note.text}`,
-    );
-    return textResult(`Session memory (${stats.count} notes total):\n\n${lines.join("\n")}`);
+    return createMemoryHandlers({ sessionMemory: storeCache.memoryFor(context) }).recall(args);
   },
   async forget(args: unknown, context: Parameters<TenantStoreCache["memoryFor"]>[0]): Promise<ToolResult> {
-    const { id } = MemorySchemas.ForgetSchema.parse(args);
-    const deleted = storeCache.memoryFor(context).delete(id);
-    return {
-      content: [{ type: "text", text: deleted ? `Deleted note ${id}` : `No note found with id ${id}` }],
-      isError: deleted ? undefined : true,
-    };
+    return createMemoryHandlers({ sessionMemory: storeCache.memoryFor(context) }).forget(args);
   },
 };
 
@@ -297,7 +280,7 @@ const searchToolFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
     intentDetector,
     crossLingual: null,
     reranker: null,
-    fetchPage: (url: string) => fetcher.fetchPage(url),
+    fetchPage: (url: string, signal?: AbortSignal) => fetcher.fetchPage(url, signal),
     traces,
   });
 };
@@ -305,7 +288,8 @@ const fetchToolFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) => 
   const fetcher = fetcherFor(context);
   return createFetchHandler({
     fetchLimiter,
-    fetchContent: (url: string, forceRefresh: boolean) => fetcher.fetchContent(url, forceRefresh),
+    fetchContent: (url: string, forceRefresh: boolean, signal?: AbortSignal) =>
+      fetcher.fetchContent(url, forceRefresh, signal),
   });
 };
 const knowledgeFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) => {
@@ -317,19 +301,21 @@ const knowledgeFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) => 
   });
   const entityGraph = new EntityGraph(appDb, { context, db: sharedDb });
   const fetcher = fetcherFor(context);
-  const embed = (text: string) => embeddingProvider.getEmbedding(text);
+  const embed = (text: string, signal?: AbortSignal) => embeddingProvider.getEmbedding(text, { signal });
   const handlers = createKnowledgeHandlers({
     knowledgeIndex,
     entityGraph,
     embed,
-    fetchContent: (url: string, forceRefresh: boolean) => fetcher.fetchContent(url, forceRefresh),
+    fetchContent: (url: string, forceRefresh: boolean, signal?: AbortSignal) =>
+      fetcher.fetchContent(url, forceRefresh, signal),
     fetchLimiter,
     allowedDirs: () => [],
     context,
   });
   const research = createResearchHandler({
-    search: async (innerArgs: unknown) => searchToolFor(context)(innerArgs),
-    fetchContent: (url: string, forceRefresh: boolean) => fetcher.fetchContent(url, forceRefresh),
+    search: async (innerArgs: unknown, signal?: AbortSignal) => searchToolFor(context)(innerArgs, signal),
+    fetchContent: (url: string, forceRefresh: boolean, signal?: AbortSignal) =>
+      fetcher.fetchContent(url, forceRefresh, signal),
     fetchLimiter,
     knowledgeIndex,
     entityGraph,
@@ -347,19 +333,19 @@ const hostedHandlers = {
     permission: "search:read" as const,
     modes: ["hosted"] as const,
     handler: async (args: unknown, context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
-      searchToolFor(context)(args),
+      searchToolFor(context)(args, context.signal),
   },
   fetch_content: {
     permission: "content:read" as const,
     modes: ["hosted"] as const,
     handler: async (args: unknown, context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
-      fetchToolFor(context)(args),
+      fetchToolFor(context)(args, context.signal),
   },
   search_index: {
     permission: "knowledge:read" as const,
     modes: ["hosted"] as const,
     handler: async (args: unknown, context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
-      knowledgeFor(context).handlers.search_index(args),
+      knowledgeFor(context).handlers.search_index(args, context.signal),
   },
   list_index: {
     permission: "knowledge:read" as const,
@@ -377,19 +363,19 @@ const hostedHandlers = {
     permission: "knowledge:write" as const,
     modes: ["hosted"] as const,
     handler: async (args: unknown, context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
-      knowledgeFor(context).handlers.ingest_document(args),
+      knowledgeFor(context).handlers.ingest_document(args, context.signal),
   },
   index_url: {
     permission: "knowledge:write" as const,
     modes: ["hosted"] as const,
     handler: async (args: unknown, context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
-      knowledgeFor(context).handlers.index_url(args),
+      knowledgeFor(context).handlers.index_url(args, context.signal),
   },
   research: {
     permission: "knowledge:write" as const,
     modes: ["hosted"] as const,
     handler: async (args: unknown, context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
-      knowledgeFor(context).research(args),
+      knowledgeFor(context).research(args, context.signal),
   },
   server_status: {
     permission: "status:read" as const,
@@ -457,8 +443,6 @@ const server = createServer(
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       mcp.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOL_DEFINITIONS }));
       mcp.setRequestHandler(CallToolRequestSchema, async (request) => {
-        // Mirror the local dispatcher UX: dispatcher rejections are tool errors
-        // with the rejection code visible, not transport-level internal errors.
         const tool = request.params.name;
         try {
           const result = await dispatcher.call(tool, request.params.arguments, context);
@@ -466,6 +450,16 @@ const server = createServer(
           return result;
         } catch (error) {
           usage.record(context.tenantId, context.workspaceId, tool, false);
+          if (error instanceof McpError) throw error;
+          if (error instanceof InvocationError && error.code === "unknown_tool") {
+            throw new McpError(ErrorCode.InvalidParams, `Unknown tool: ${tool}`);
+          }
+          if (error instanceof z.ZodError) {
+            throw new McpError(
+              ErrorCode.InvalidParams,
+              `Invalid arguments: ${error.issues.map((issue) => issue.message).join("; ")}`,
+            );
+          }
           const code = error instanceof InvocationError ? error.code : "internal_error";
           return { content: [{ type: "text", text: `Request rejected: ${code}` }], isError: true };
         }

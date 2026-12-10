@@ -1,15 +1,8 @@
 import { pipeline } from "@huggingface/transformers";
 import { detectHeuristicIntent } from "./heuristics.js";
+import type { SearchIntent } from "./types.js";
 
-export type SearchIntent =
-  | "technical"
-  | "research"
-  | "news"
-  | "commercial"
-  | "shopping"
-  | "local"
-  | "navigational"
-  | "general";
+export type { SearchIntent };
 
 export type IntentDetection = {
   intent: SearchIntent;

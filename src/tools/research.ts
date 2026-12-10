@@ -1,33 +1,17 @@
-import { z } from "zod";
 import { extractAnswerFromDocuments } from "../answer-extraction.js";
 import type { EntityGraph } from "../graph/entity-graph.js";
 import type { KnowledgeIndex } from "../knowledge/index-store.js";
 import type { TokenBucket } from "../rate-limiter.js";
-import { assertRequestAuthorization, InvocationError, type RequestContext } from "../runtime/request-context.js";
+import {
+  assertRequestAuthorization,
+  InvocationError,
+  throwIfAborted,
+  type RequestContext,
+} from "../runtime/request-context.js";
 import type { ContentLoader } from "./fetch.js";
 import { wrapUntrusted, UNTRUSTED_NOTICE } from "../security/untrusted.js";
+import { ResearchSchema } from "./schemas.js";
 import { errorResult, textResult, type ToolResult } from "./types.js";
-
-const ResearchSchema = z.object({
-  query: z
-    .string()
-    .min(1)
-    .refine((query) => query.trim().length > 0, "Query must not be blank")
-    .describe("Question or topic to research."),
-  max_sources: z.number().int().min(1).max(5).optional().describe("Web pages to read (1-5, default 3)."),
-  index: z.boolean().optional().describe("Add the pages read to the knowledge base (default true)."),
-  domain: z.string().min(1).optional().describe("Optional domain filter for the web search."),
-  from_date: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional()
-    .describe("Optional inclusive lower date bound (YYYY-MM-DD)."),
-  to_date: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional()
-    .describe("Optional inclusive upper date bound (YYYY-MM-DD)."),
-});
 
 const LOCAL_HIT_LIMIT = 3;
 
@@ -46,12 +30,12 @@ export type ResearchSource = {
 
 export type ResearchToolDeps = {
   /** The web_search handler; research asks it for JSON results. */
-  search: (args: unknown) => Promise<ToolResult>;
+  search: (args: unknown, signal?: AbortSignal) => Promise<ToolResult>;
   fetchContent: ContentLoader;
   fetchLimiter: TokenBucket;
   knowledgeIndex: KnowledgeIndex;
   entityGraph: EntityGraph;
-  embed: (text: string) => Promise<number[]>;
+  embed: (text: string, signal?: AbortSignal) => Promise<number[]>;
   /** Optional hosted request context for mid-flight authorization rechecks before persisting writes. */
   context?: RequestContext;
 };
@@ -82,18 +66,22 @@ function describeSource(source: ResearchSource): string {
 export function createResearchHandler(deps: ResearchToolDeps) {
   const { search, fetchContent, fetchLimiter, knowledgeIndex, entityGraph, embed, context } = deps;
 
-  return async (args: unknown): Promise<ToolResult> => {
+  return async (args: unknown, signal?: AbortSignal): Promise<ToolResult> => {
+    throwIfAborted(signal);
     const { query, max_sources = 3, index = true, domain, from_date, to_date } = ResearchSchema.parse(args);
 
-    const localHits = await knowledgeIndex.search(query, LOCAL_HIT_LIMIT, { embed });
-    const searchResult = await search({
+    const localHits = await knowledgeIndex.search(query, LOCAL_HIT_LIMIT, { embed, signal });
+    throwIfAborted(signal);
+    const searchArgs = {
       query,
       max_results: Math.min(10, max_sources + 2),
       domain,
       from_date,
       to_date,
       format: "json",
-    });
+    };
+    const searchResult = signal ? await search(searchArgs, signal) : await search(searchArgs);
+    throwIfAborted(signal);
     const webResults = searchResult.isError
       ? []
       : ((searchResult.structuredContent?.results as WebResult[] | undefined) ?? []).slice(0, max_sources);
@@ -108,11 +96,13 @@ export function createResearchHandler(deps: ResearchToolDeps) {
     let indexedCount = 0;
 
     for (const result of webResults) {
+      throwIfAborted(signal);
       if (!fetchLimiter.tryConsume().allowed) {
         sources.push({ origin: "web", url: result.url, title: result.title, status: "rate_limited" });
         continue;
       }
-      const page = await fetchContent(result.url, false);
+      const page = signal ? await fetchContent(result.url, false, signal) : await fetchContent(result.url, false);
+      throwIfAborted(signal);
       if (page.kind === "error") {
         sources.push({ origin: "web", url: result.url, title: result.title, status: "fetch_failed" });
         continue;
@@ -127,6 +117,7 @@ export function createResearchHandler(deps: ResearchToolDeps) {
         if (context) {
           await assertRequestAuthorization(context);
         }
+        throwIfAborted(signal);
         let ingestedDocId: string | null = null;
         try {
           const doc = knowledgeIndex.ingest({
