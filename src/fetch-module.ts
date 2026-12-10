@@ -1160,9 +1160,33 @@ function toRssCandidates(url: string): string[] {
   return isFeedUrl ? [parsed.toString()] : [];
 }
 
+function stripHtmlComments(text: string): string {
+  let out = text;
+  for (;;) {
+    const start = out.indexOf("<!--");
+    if (start === -1) break;
+    const endStandard = out.indexOf("-->", start + 4);
+    const endBang = out.indexOf("--!>", start + 4);
+    let end = -1;
+    let endLen = 0;
+    if (endStandard !== -1 && (endBang === -1 || endStandard < endBang)) {
+      end = endStandard;
+      endLen = 3;
+    } else if (endBang !== -1) {
+      end = endBang;
+      endLen = 4;
+    }
+    if (end === -1) {
+      out = out.slice(0, start);
+      break;
+    }
+    out = out.slice(0, start) + out.slice(end + endLen);
+  }
+  return out;
+}
+
 function stripMarkdown(text: string): string {
-  return text
-    .replace(/<!--[\s\S]*?-->/g, "")
+  return stripHtmlComments(text)
     .replace(/^---[\s\S]*?---\s*/m, "")
     .replace(/<details>[\s\S]*?<\/details>/gi, "")
     .replace(/<img\s+[^>]*alt=["']([^"']*)["'][^>]*\/?>/gi, "$1")
@@ -1199,15 +1223,23 @@ function looksLikeFeed(text: string): boolean {
   return text.includes("<rss") || text.includes("<feed") || text.includes("<channel");
 }
 
+const XML_ENTITIES: Record<string, string> = {
+  "&amp;": "&",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&#39;": "'",
+};
+
 function stripXmlTags(text: string): string {
-  return text
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
+  let stripped = text.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
+  let previous: string;
+  do {
+    previous = stripped;
+    stripped = stripped.replace(/<[^<>]+>/g, " ");
+  } while (stripped !== previous);
+  return stripped
+    .replace(/&(?:amp|lt|gt|quot|#39);/g, (entity) => XML_ENTITIES[entity] ?? entity)
     .replace(/\s+/g, " ")
     .trim();
 }

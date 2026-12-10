@@ -268,6 +268,15 @@ function decodeYahooUrl(href: string): string {
   }
 }
 
+function isHostOrSubdomain(rawUrl: string, domain: string): boolean {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    return host === domain || host.endsWith(`.${domain}`);
+  } catch {
+    return false;
+  }
+}
+
 export function parseYahooResults(html: string): SearchResultItem[] {
   return withDom(html, "https://search.yahoo.com", (doc) =>
     Array.from(doc.querySelectorAll(".algo"))
@@ -278,9 +287,7 @@ export function parseYahooResults(html: string): SearchResultItem[] {
         const snippet = cleanText(element.querySelector(".compText")?.textContent);
         return { title, url, snippet, source: "yahoo" };
       })
-      .filter(
-        (result) => result.title && isLikelyUrl(result.url) && !new URL(result.url).hostname.endsWith("yahoo.com"),
-      )
+      .filter((result) => result.title && isLikelyUrl(result.url) && !isHostOrSubdomain(result.url, "yahoo.com"))
       .slice(0, 10),
   );
 }
@@ -296,8 +303,7 @@ export function parseMarginaliaResults(html: string): SearchResultItem[] {
         return { title, url, snippet, source: "marginalia" };
       })
       .filter(
-        (result) =>
-          result.title && isLikelyUrl(result.url) && !new URL(result.url).hostname.endsWith("marginalia-search.com"),
+        (result) => result.title && isLikelyUrl(result.url) && !isHostOrSubdomain(result.url, "marginalia-search.com"),
       )
       .slice(0, 10),
   );
