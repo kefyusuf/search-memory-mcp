@@ -14,6 +14,7 @@ import type { SemanticCache } from "./cache/semantic-cache.js";
 import { validatePublicHttpUrl } from "./ssrf.js";
 import { guardedHttpFetch, isGuardedFetchRejection } from "./security/guarded-fetch.js";
 import { parseEnvBool } from "./runtime/env.js";
+import { logEvent, redactUrl } from "./observability/logger.js";
 import { combineTimeoutSignal, InvocationError, throwIfAborted } from "./runtime/request-context.js";
 
 type WaitUntilMode = "domcontentloaded" | "networkidle";
@@ -342,7 +343,7 @@ export class ContentFetcher {
     if (options.allowPageCache) {
       const cachedPage = this.pageCache.get(url);
       if (cachedPage) {
-        console.error(`Page cache hit: ${url}`);
+        logEvent("debug", "page_cache_hit", { url: redactUrl(url) });
         return {
           kind: "article",
           article: cachedPage,
@@ -412,7 +413,7 @@ export class ContentFetcher {
       browserResult = await this.fetchViaPlaywright(url, options);
     } catch (error) {
       if (signal?.aborted || error instanceof InvocationError) throw error;
-      console.error(`Browser fetch failed for ${url}:`, error instanceof Error ? error.message : String(error));
+      logEvent("warn", "browser_fetch_failed", { url: redactUrl(url), error });
       browserResult = { kind: "error", reason: "fetch_failed" };
     }
     throwIfAborted(signal);
@@ -480,7 +481,7 @@ export class ContentFetcher {
       return { url, title, content, fullText: `# ${title}\n\n${content}` };
     } catch (error) {
       if (signal?.aborted) throw new InvocationError("cancelled");
-      console.error(`Reader fallback failed for ${url}:`, error instanceof Error ? error.message : String(error));
+      logEvent("warn", "reader_fallback_failed", { url: redactUrl(url), error });
       return null;
     }
   }
@@ -530,7 +531,7 @@ export class ContentFetcher {
           return;
         }
 
-        console.error(`Blocked private or unsupported Playwright request: ${requestUrl}`);
+        logEvent("warn", "playwright_request_blocked", { url: redactUrl(requestUrl) });
         await route.abort("blockedbyclient");
       });
 
@@ -562,7 +563,7 @@ export class ContentFetcher {
 
         if (!shouldRetry) throw error;
 
-        console.error(`Fetch navigation timed out with networkidle for ${url}, retrying with domcontentloaded`);
+        logEvent("warn", "playwright_networkidle_timeout", { url: redactUrl(url) });
         // Never parse the previous navigation's successfully intercepted
         // bytes if a subsequent page.goto resolves without a captured body.
         documentBudget.resetForNavigation();
@@ -760,10 +761,7 @@ export class ContentFetcher {
         ...(extracted.publishedAt ? { publishedAt: extracted.publishedAt } : {}),
       };
     } catch (error) {
-      console.error(
-        `Document extraction failed for ${document.url}:`,
-        error instanceof Error ? error.message : String(error),
-      );
+      logEvent("warn", "document_extraction_failed", { url: redactUrl(document.url), error });
       return null;
     }
   }
@@ -820,7 +818,7 @@ export class ContentFetcher {
 
           const nextUrl = new URL(location, currentUrl).toString();
           if (!(await this.isFetchUrlAllowed(nextUrl))) {
-            console.error(`Blocked private or unsupported HTTP redirect: ${nextUrl}`);
+            logEvent("warn", "http_redirect_blocked", { url: redactUrl(nextUrl) });
             return { kind: "blocked" };
           }
 

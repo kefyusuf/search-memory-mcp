@@ -113,6 +113,28 @@ export function deriveKeyId(publicKeyPem: string): string {
 }
 
 /**
+ * Validates a TCP port number from an environment variable. Rejects NaN,
+ * floats, negative numbers, and out-of-range values before any socket binds.
+ */
+export function resolvePort(
+  raw: string | undefined,
+  name: string,
+  options: { defaultPort?: number; allowZero?: boolean } = {},
+): number {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) {
+    if (options.defaultPort !== undefined) return options.defaultPort;
+    throw new Error(`Hosted port ${name} is required.`);
+  }
+  const value = Number(trimmed);
+  const min = options.allowZero ? 0 : 1;
+  if (!Number.isSafeInteger(value) || value < min || value > 65_535) {
+    throw new Error(`Hosted port ${name} must be an integer between ${min} and 65535 (got ${JSON.stringify(raw)}).`);
+  }
+  return value;
+}
+
+/**
  * Parses optional comma-separated `kid=/path/to/public.spki` entries from
  * HOSTED_ADDITIONAL_PUBLIC_KEYS to support zero-downtime key rotation.
  */

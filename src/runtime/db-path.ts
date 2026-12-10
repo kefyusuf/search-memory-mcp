@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 const DB_FILE = "websearch_cache.db";
 
@@ -12,7 +12,12 @@ const DB_FILE = "websearch_cache.db";
  */
 export function resolveCacheDbPath(options: { envPath?: string; cwd?: string; home?: string } = {}): string {
   const envPath = options.envPath?.trim();
-  if (envPath) return envPath;
+  if (envPath) {
+    if (envPath !== ":memory:" && !envPath.startsWith("file:")) {
+      mkdirSync(dirname(envPath), { recursive: true });
+    }
+    return envPath;
+  }
 
   const legacy = join(options.cwd ?? process.cwd(), DB_FILE);
   if (existsSync(legacy)) return legacy;

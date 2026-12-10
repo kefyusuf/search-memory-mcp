@@ -3,6 +3,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { SignJWT } from "jose";
 import { Pool, type PoolConfig } from "pg";
 import { validConnection } from "../identity/postgres-membership.js";
+import { logEvent } from "../observability/logger.js";
+import { drainHttpServer } from "../runtime/graceful-close.js";
 import { InvocationError, PERMISSIONS } from "../runtime/request-context.js";
 import { AdminRateLimiter, type AdminRateLimit } from "./admin-rate-limit.js";
 import { panelHtml } from "./panel.js";
@@ -149,7 +151,9 @@ export async function startProvisioningServer(options: ProvisioningOptions): Pro
     keepAlive: true,
     application_name: "websearch-provisioning",
   });
-  pool.on("error", () => {});
+  pool.on("error", (error) => {
+    logEvent("error", "provisioning_pool_idle_error", { error });
+  });
   const limiter = options.rateLimit ? new AdminRateLimiter(options.rateLimit) : null;
 
   const handler = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
@@ -461,6 +465,7 @@ export async function startProvisioningServer(options: ProvisioningOptions): Pro
         fail(response, 409, "already_exists");
         return;
       }
+      logEvent("error", "provisioning_internal_error", { path, error });
       fail(response, 500, "internal_error");
     }
   };
@@ -468,16 +473,23 @@ export async function startProvisioningServer(options: ProvisioningOptions): Pro
   const server = createServer((request, response) => {
     void handler(request, response);
   });
-  await new Promise<void>((resolve) => server.listen(options.adminPort, options.bind ?? "127.0.0.1", resolve));
+  server.on("error", (error) => {
+    logEvent("error", "provisioning_server_error", { error });
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(options.adminPort, options.bind ?? "127.0.0.1", () => {
+      server.off("error", reject);
+      resolve();
+    });
+  });
   const bound = server.address();
   const boundPort = bound && typeof bound === "object" ? bound.port : options.adminPort;
   return {
     server,
     port: boundPort,
     async close() {
-      // Keep-alive sockets from operator clients must not hold the close open.
-      server.closeAllConnections();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await drainHttpServer(server, 5_000);
       await pool.end();
     },
   };

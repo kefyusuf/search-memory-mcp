@@ -37,10 +37,13 @@ export function isGuardedFetchRejection(error: unknown): boolean {
  * The caller must either consume or cancel the response body before reusing the
  * connection. Undici checks destinations on each new connection, not on reuse.
  */
+const createdAgents: Agent[] = [];
+
 export function createGuardedHttpFetcher(
   resolver: typeof systemLookup = systemLookup,
 ): (url: string, init?: RequestInit) => Promise<Response> {
   const httpAgent = new Agent({ connect: { lookup: createGuardedLookup(resolver) } });
+  createdAgents.push(httpAgent);
 
   return async (url: string, init: RequestInit = {}): Promise<Response> => {
     const validation = await validatePublicHttpUrl(url);
@@ -59,6 +62,12 @@ export function createGuardedHttpFetcher(
     const options = { ...init, redirect: "manual" as const, dispatcher: httpAgent };
     return undiciFetch(url, options as unknown as UndiciRequestInit) as unknown as Promise<Response>;
   };
+}
+
+/** Closes all Undici guarded HTTP agents during graceful process shutdown. */
+export async function closeGuardedHttpAgents(): Promise<void> {
+  const agents = createdAgents.splice(0);
+  await Promise.allSettled(agents.map((agent) => agent.close()));
 }
 
 export const guardedHttpFetch = createGuardedHttpFetcher();

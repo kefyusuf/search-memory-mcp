@@ -45,6 +45,13 @@ export class InMemoryInvocationAdmission implements InvocationAdmission {
     }
   }
 
+  getSnapshot(): { activeGlobal: number; limitGlobal: number } {
+    return {
+      activeGlobal: this.counts.get(JSON.stringify(["global"])) ?? 0,
+      limitGlobal: this.limits.global,
+    };
+  }
+
   acquire(context: RequestContext): () => void {
     assertRequestContext(context);
     const buckets: Array<[string, number]> = [

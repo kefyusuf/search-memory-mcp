@@ -4,6 +4,7 @@ import { searchCacheTtlMs } from "../cache/search-ttl.js";
 import type { SemanticCache } from "../cache/semantic-cache.js";
 import type { SearchResultItem } from "../cache/types.js";
 import { buildAnswerJson, buildSearchJson, formatToolResult, type OutputFormat } from "../format/structured-output.js";
+import { logEvent } from "../observability/logger.js";
 import { formatTraceSummary, SearchTrace } from "../observability/search-trace.js";
 import type { SearchProvider } from "../providers/base.js";
 import type { ProviderHealthTracker } from "../providers/health.js";
@@ -39,6 +40,7 @@ export class SearchTraceHistory {
   constructor(private readonly limit = 20) {}
 
   push(entry: SearchTraceEntry): void {
+    if (this.limit <= 0) return;
     this.entries.push(entry);
     if (this.entries.length > this.limit) this.entries.shift();
   }
@@ -246,7 +248,7 @@ export function createSearchHandler(deps: SearchToolDeps) {
       trace.endStage("cache.lookup", { status: "ok", resultCount: cached.length });
       trace.setMeta({ cache: "hit" });
       finalizeTrace(trace, cached.length);
-      console.error(`Semantic cache hit for query: ${query} [${cacheNamespace}]`);
+      logEvent("debug", "semantic_cache_hit", { cacheNamespace, resultCount: cached.length });
       if (deep) {
         return buildDeepResponse(query, cached, max_results, outputFormat, await embedOnce(query), signal);
       }

@@ -1,4 +1,5 @@
 import { Pool, type PoolClient, type PoolConfig } from "pg";
+import { logEvent } from "../observability/logger.js";
 import type { MembershipLookupInput } from "../runtime/jwt-authorization.js";
 import { InvocationError, PERMISSIONS, type WorkspaceMembership } from "../runtime/request-context.js";
 
@@ -45,7 +46,9 @@ export class PostgresMembershipResolver {
       application_name: "websearch-membership",
     });
     // The next lookup reports unavailability; idle errors must not crash the process or expose credentials.
-    this.pool.on("error", () => {});
+    this.pool.on("error", (error) => {
+      logEvent("error", "postgres_pool_idle_error", { error });
+    });
   }
 
   /** Read-only, uncached lookup; this bound callback can be passed directly to the JWT adapter. */
@@ -140,6 +143,7 @@ export class PostgresMembershipResolver {
     } catch (error) {
       check();
       if (error instanceof InvocationError) throw error;
+      logEvent("error", "postgres_membership_lookup_error", { requestId: request.requestId, error });
       throw new InvocationError("authorization_unavailable");
     } finally {
       clearTimeout(timer);
@@ -148,6 +152,25 @@ export class PostgresMembershipResolver {
       this.active--;
     }
   };
+
+  async checkHealth(): Promise<boolean> {
+    if (this.closed) return false;
+    try {
+      await this.pool.query("SELECT 1");
+      return true;
+    } catch (error) {
+      logEvent("warn", "postgres_health_check_failed", { error });
+      return false;
+    }
+  }
+
+  getPoolStats(): { total: number; idle: number; waiting: number } {
+    return {
+      total: this.pool.totalCount,
+      idle: this.pool.idleCount,
+      waiting: this.pool.waitingCount,
+    };
+  }
 
   close(): Promise<void> {
     this.closed = true;
