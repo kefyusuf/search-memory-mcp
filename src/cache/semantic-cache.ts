@@ -2,6 +2,7 @@ import type { IEmbeddingProvider, IVectorStore, SearchResultItem, CacheMetadata 
 import { SearchIntentDetector, type IntentDetector, type SearchIntent } from "../search/intent.js";
 import { cosineSimilarity } from "./utils.js";
 import { InvocationError, throwIfAborted } from "../runtime/request-context.js";
+import { DEFAULT_EMBEDDING_IDENTITY } from "./model-manifest.js";
 import { DEFAULT_SEARCH_CACHE_TTL_MS } from "./search-ttl.js";
 
 const TTL_MAP: Record<string, number> = {
@@ -39,6 +40,7 @@ export class SemanticCache {
   private vectorStore: IVectorStore;
   private intentDetector: IntentDetector;
   private threshold: number;
+  private readonly embeddingIdentity: string;
 
   constructor(
     embeddingProvider: IEmbeddingProvider,
@@ -50,6 +52,7 @@ export class SemanticCache {
     this.vectorStore = vectorStore;
     this.intentDetector = intentDetector;
     this.threshold = threshold;
+    this.embeddingIdentity = embeddingProvider.embeddingIdentity ?? DEFAULT_EMBEDDING_IDENTITY;
   }
 
   async detectIntent(query: string): Promise<SearchIntent> {
@@ -92,13 +95,19 @@ export class SemanticCache {
       const vector = await this.getQueryVector(query, queryVector, signal);
       if (!vector) return null;
 
-      const matches = await this.vectorStore.search(vector, 5, namespace);
+      const matches = await this.vectorStore.search(vector, 5, namespace, this.embeddingIdentity);
       this.vectorStore.assertAccess?.("search:read");
 
       for (const match of matches) {
         if (match.score < this.threshold) continue;
         const matchNamespace = match.metadata.namespace ?? "fallback";
         if (namespace && matchNamespace !== namespace) continue;
+        if (
+          match.metadata.embeddingIdentity !== undefined &&
+          match.metadata.embeddingIdentity !== this.embeddingIdentity
+        ) {
+          continue;
+        }
 
         const age = Date.now() - match.metadata.timestamp;
         if (age > (match.metadata.ttlMs ?? DEFAULT_SEARCH_CACHE_TTL_MS)) {
@@ -135,6 +144,7 @@ export class SemanticCache {
         results,
         timestamp: Date.now(),
         namespace: ns,
+        embeddingIdentity: this.embeddingIdentity,
         ...(options.ttlMs === undefined ? {} : { ttlMs: options.ttlMs }),
       };
       await this.vectorStore.add(id, vector, metadata);

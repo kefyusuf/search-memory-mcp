@@ -1,4 +1,5 @@
 import { pipeline } from "@huggingface/transformers";
+import { resolveModelRevision } from "./model-manifest.js";
 import { LRUCache } from "lru-cache";
 import type { TranslationResult, ClassificationResult } from "./types.js";
 
@@ -46,7 +47,14 @@ class TranslationProvider {
       let pending = this.loading.get(modelName);
       if (!pending) {
         pending = Promise.resolve()
-          .then(() => pipeline("translation", modelName) as unknown as Promise<TextPipeline>)
+          .then(() => {
+            const revision = resolveModelRevision(modelName);
+            return pipeline(
+              "translation",
+              modelName,
+              revision ? { revision } : undefined,
+            ) as unknown as Promise<TextPipeline>;
+          })
           .then((loaded) => {
             this.models.set(modelName, loaded);
             this.failedUntil.delete(modelName);
@@ -87,7 +95,14 @@ export class CrossLingualEngine {
 
     if (!this.langDetectorLoading) {
       this.langDetectorLoading = Promise.resolve()
-        .then(() => pipeline("text-classification", LANG_DETECT_MODEL) as unknown as Promise<TextPipeline>)
+        .then(() => {
+          const revision = resolveModelRevision(LANG_DETECT_MODEL);
+          return pipeline(
+            "text-classification",
+            LANG_DETECT_MODEL,
+            revision ? { revision } : undefined,
+          ) as unknown as Promise<TextPipeline>;
+        })
         .then((detector) => {
           this.langDetector = detector;
           this.langDetectFailedUntil = 0;

@@ -1,5 +1,6 @@
 import type Database from "better-sqlite3";
 import { createHash } from "node:crypto";
+import { LEGACY_EMBEDDING_IDENTITY } from "./model-manifest.js";
 import type { IVectorStore, VectorMatch, CacheMetadata, ContentEntry } from "./types.js";
 import { cosineSimilarity } from "./utils.js";
 import { logEvent } from "../observability/logger.js";
@@ -98,6 +99,14 @@ export class SQLiteVectorStore implements IVectorStore {
           this.db.exec(`ALTER TABLE ${table} ADD COLUMN namespace TEXT NOT NULL DEFAULT 'fallback'`);
           this.db.exec(`UPDATE ${table} SET namespace = COALESCE(json_extract(metadata, '$.namespace'), 'fallback')`);
         }
+        if (!names.has("embedding_identity")) {
+          this.db.exec(
+            `ALTER TABLE ${table} ADD COLUMN embedding_identity TEXT NOT NULL DEFAULT '${LEGACY_EMBEDDING_IDENTITY}'`,
+          );
+          this.db.exec(
+            `UPDATE ${table} SET embedding_identity = COALESCE(json_extract(metadata, '$.embeddingIdentity'), '${LEGACY_EMBEDDING_IDENTITY}')`,
+          );
+        }
         this.db.exec(
           `CREATE INDEX IF NOT EXISTS idx_${table}_scope ON ${table}(execution_mode, tenant_id, workspace_id)`,
         );
@@ -156,6 +165,7 @@ export class SQLiteVectorStore implements IVectorStore {
         throw new InvocationError("cache_key_conflict");
       }
       const ns = metadata.namespace ?? "fallback";
+      const embeddingIdentity = metadata.embeddingIdentity ?? LEGACY_EMBEDDING_IDENTITY;
       if (this.isVecEnabled) {
         // vec0 does not support replacement; keep refresh and metadata changes atomic.
         this.db.prepare("DELETE FROM semantic_cache_vec WHERE id = ?").run(physicalId);
@@ -164,15 +174,24 @@ export class SQLiteVectorStore implements IVectorStore {
           .run(physicalId, new Float32Array(vector));
         this.db
           .prepare(
-            "INSERT OR REPLACE INTO semantic_cache_metadata(id, metadata, timestamp, execution_mode, tenant_id, workspace_id, entry_id, namespace) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO semantic_cache_metadata(id, metadata, timestamp, execution_mode, tenant_id, workspace_id, entry_id, namespace, embedding_identity) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
           )
-          .run(physicalId, JSON.stringify(metadata), Date.now(), ...this.scope, id, ns);
+          .run(physicalId, JSON.stringify(metadata), Date.now(), ...this.scope, id, ns, embeddingIdentity);
       } else {
         this.db
           .prepare(
-            "INSERT OR REPLACE INTO vector_cache_fallback(id, vector, metadata, timestamp, execution_mode, tenant_id, workspace_id, entry_id, namespace) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO vector_cache_fallback(id, vector, metadata, timestamp, execution_mode, tenant_id, workspace_id, entry_id, namespace, embedding_identity) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
           )
-          .run(physicalId, JSON.stringify(vector), JSON.stringify(metadata), Date.now(), ...this.scope, id, ns);
+          .run(
+            physicalId,
+            JSON.stringify(vector),
+            JSON.stringify(metadata),
+            Date.now(),
+            ...this.scope,
+            id,
+            ns,
+            embeddingIdentity,
+          );
       }
     })();
   }
@@ -200,7 +219,12 @@ export class SQLiteVectorStore implements IVectorStore {
     }
   }
 
-  async search(vector: number[], limit: number, namespace?: string): Promise<VectorMatch[]> {
+  async search(
+    vector: number[],
+    limit: number,
+    namespace?: string,
+    embeddingIdentity?: string,
+  ): Promise<VectorMatch[]> {
     this.assertAccess("search:read");
     if (this.isVecEnabled) {
       const rows = this.db
@@ -209,9 +233,18 @@ export class SQLiteVectorStore implements IVectorStore {
         FROM semantic_cache_vec v JOIN semantic_cache_metadata m ON v.id = m.id
         WHERE m.execution_mode = ? AND m.tenant_id = ? AND m.workspace_id = ?
           AND (? IS NULL OR m.namespace = ?)
+          AND (? IS NULL OR m.embedding_identity = ?)
         ORDER BY distance ASC LIMIT ?
       `)
-        .all(new Float32Array(vector), ...this.scope, namespace ?? null, namespace ?? null, limit) as Array<{
+        .all(
+          new Float32Array(vector),
+          ...this.scope,
+          namespace ?? null,
+          namespace ?? null,
+          embeddingIdentity ?? null,
+          embeddingIdentity ?? null,
+          limit,
+        ) as Array<{
         physicalId: string;
         id: string;
         distance: number;
@@ -233,8 +266,15 @@ export class SQLiteVectorStore implements IVectorStore {
       .prepare(`
       SELECT id AS physicalId, COALESCE(entry_id, id) AS id, vector, metadata FROM vector_cache_fallback WHERE ${this.scopeWhere}
         AND (? IS NULL OR namespace = ?)
+        AND (? IS NULL OR embedding_identity = ?)
     `)
-      .all(...this.scope, namespace ?? null, namespace ?? null) as Array<{
+      .all(
+        ...this.scope,
+        namespace ?? null,
+        namespace ?? null,
+        embeddingIdentity ?? null,
+        embeddingIdentity ?? null,
+      ) as Array<{
       physicalId: string;
       id: string;
       vector: string;

@@ -28,11 +28,14 @@ export interface CacheMetadata {
   timestamp: number;
   /** Execution namespace (strategy + plan fingerprint) so different strategies do not share hits. */
   namespace?: string;
+  /** Canonical embedding model+revision+pooling identity so incompatible vector spaces never match. */
+  embeddingIdentity?: string;
   /** How long the entry stays valid; older entries without it use DEFAULT_SEARCH_CACHE_TTL_MS. */
   ttlMs?: number;
 }
 
 export interface IEmbeddingProvider {
+  readonly embeddingIdentity?: string;
   getEmbedding(text: string, options?: { waitForModel?: boolean; signal?: AbortSignal | undefined }): Promise<number[]>;
   isAvailable(): boolean;
 }
@@ -47,7 +50,7 @@ export interface IVectorStore {
   /** Required for hosted adapters; optional only for legacy local implementations. */
   assertAccess?(permission: Permission): void;
   add(id: string, vector: number[], metadata: CacheMetadata): Promise<void>;
-  search(vector: number[], limit: number, namespace?: string): Promise<VectorMatch[]>;
+  search(vector: number[], limit: number, namespace?: string, embeddingIdentity?: string): Promise<VectorMatch[]>;
   clear(): Promise<void>;
   getStats(): { contentCount: number; vectorCount: number };
   close(): void;
