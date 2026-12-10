@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import type Database from "better-sqlite3";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
@@ -28,6 +29,7 @@ import { launchWithAutoInstall } from "./browser-launcher.js";
 import { openGuardedBrowserContext, type BrowserEgressProxy } from "./security/browser-egress-proxy.js";
 import { checkSqliteBinding } from "./runtime/native-check.js";
 import { resolveCacheDbPath } from "./runtime/db-path.js";
+import { closeSharedSqlite, openSharedSqlite } from "./storage/sqlite-handle.js";
 import { TOOL_DEFINITIONS } from "./tools/definitions.js";
 import { createFetchHandler } from "./tools/fetch.js";
 import { createKnowledgeHandlers } from "./tools/knowledge.js";
@@ -81,6 +83,7 @@ export class WebSearchServer {
   private enableCrosslingual: boolean;
   private fetchWaitUntil: "domcontentloaded" | "networkidle";
   private cacheDbPath: string;
+  private db: Database.Database;
   private contentFetcher: ContentFetcher;
   private intentDetector: IntentDetector;
   private knowledgeIndex: KnowledgeIndex;
@@ -118,13 +121,15 @@ export class WebSearchServer {
     // knowledge-index embedding still waits so no document is left without vectors.
     const embeddingProvider = new TransformersEmbeddingProvider(undefined, { loadWaitMs: 0 });
     this.embeddingProvider = embeddingProvider;
-    const vectorStore = new SQLiteVectorStore(this.cacheDbPath);
+    this.db = openSharedSqlite(this.cacheDbPath);
+    const vectorStore = new SQLiteVectorStore(this.cacheDbPath, { db: this.db });
     this.cache = new SemanticCache(embeddingProvider, vectorStore, 0.75, this.intentDetector);
-    this.knowledgeIndex = new KnowledgeIndex(this.cacheDbPath, { embeddingProvider });
+    this.knowledgeIndex = new KnowledgeIndex(this.cacheDbPath, { embeddingProvider, db: this.db });
     this.sessionMemory = new SessionMemory(this.cacheDbPath, {
       maxNotes: parseMaxNotes(process.env.MEMORY_MAX_NOTES),
+      db: this.db,
     });
-    this.entityGraph = new EntityGraph(this.cacheDbPath);
+    this.entityGraph = new EntityGraph(this.cacheDbPath, { db: this.db });
 
     if (getEnvBool("ENABLE_RERANKER", false)) {
       this.reranker = new CrossEncoderReranker();
@@ -134,8 +139,12 @@ export class WebSearchServer {
     const cleanupIntervalMs =
       (Number.isNaN(cleanupIntervalHours) || cleanupIntervalHours <= 0 ? 24 : cleanupIntervalHours) * 60 * 60 * 1000;
     setInterval(() => {
-      const deleted = this.cache.deleteExpiredContent();
-      if (deleted > 0) console.error(`Cache cleanup: removed ${deleted} expired content entries`);
+      const purged = this.cache.deleteExpired();
+      if (purged.content > 0 || purged.semantic > 0) {
+        console.error(
+          `Cache cleanup: removed ${purged.content} expired content and ${purged.semantic} expired semantic entries`,
+        );
+      }
     }, cleanupIntervalMs).unref();
 
     if (this.enableCrosslingual) {
@@ -340,6 +349,7 @@ export class WebSearchServer {
     this.knowledgeIndex.close();
     this.sessionMemory.close();
     this.entityGraph.close();
+    closeSharedSqlite(this.db);
     try {
       await this.server.close();
     } catch {}

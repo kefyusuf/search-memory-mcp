@@ -63,7 +63,7 @@ export class PostgresMembershipResolver {
       !identifier(subject) ||
       !identifier(workspace) ||
       request.workspaceId !== workspace ||
-      !identifier(request.requestId) ||
+      !requestIdentifier(request.requestId) ||
       !Number.isFinite(request.deadlineAt) ||
       !(request.signal instanceof AbortSignal)
     )
@@ -150,7 +150,12 @@ export class PostgresMembershipResolver {
   }
 }
 
+const IDENTIFIER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/;
+
 function identifier(value: unknown): value is string {
+  return typeof value === "string" && IDENTIFIER_PATTERN.test(value);
+}
+function requestIdentifier(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0 && value.length <= 256;
 }
 function positiveInteger(value: number, max: number): boolean {

@@ -96,6 +96,8 @@ type ContentFetcherOptions = {
    * off unless configured.
    */
   readerFallbackUrl?: string;
+  /** Optional caller-owned per-scope in-memory page cache; close() will not clear it. */
+  pageCache?: LRUCache<string, FetchArticle>;
 };
 
 const DOCUMENT_CONTENT_TYPES =
@@ -179,6 +181,7 @@ export class ContentFetcher {
   private readonly readerFallbackUrl: string | null;
   private readonly turndown: TurndownService;
   private readonly pageCache: LRUCache<string, FetchArticle>;
+  private readonly ownsPageCache: boolean;
 
   constructor(options: ContentFetcherOptions) {
     this.cache = options.cache;
@@ -202,14 +205,17 @@ export class ContentFetcher {
       codeBlockStyle: "fenced",
       emDelimiter: "_",
     });
-    this.pageCache = new LRUCache({
-      max: 100,
-      ttl: 10 * 60 * 1000,
-    });
+    this.ownsPageCache = !options.pageCache;
+    this.pageCache =
+      options.pageCache ??
+      new LRUCache({
+        max: 100,
+        ttl: 10 * 60 * 1000,
+      });
   }
 
   close(): void {
-    this.pageCache.clear();
+    if (this.ownsPageCache) this.pageCache.clear();
   }
 
   async fetchContent(url: string, forceRefresh: boolean = false): Promise<FetchContentResult> {

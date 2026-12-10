@@ -1,8 +1,8 @@
-import Database from "better-sqlite3";
-import * as sqlite_vec from "sqlite-vec";
+import type Database from "better-sqlite3";
 import { randomUUID } from "node:crypto";
 import { chunkText } from "./chunker.js";
 import type { TransformersEmbeddingProvider } from "../cache/embedding.js";
+import { deleteGraphDocumentRows } from "../graph/entity-graph.js";
 import { rrfRank } from "../search/rrf.js";
 import {
   assertRequestContext,
@@ -10,6 +10,7 @@ import {
   type Permission,
   type RequestContext,
 } from "../runtime/request-context.js";
+import { closeSharedSqlite, ensureSqliteVecLoaded, openSharedSqlite } from "../storage/sqlite-handle.js";
 
 export type KnowledgeDocInput = {
   title?: string;
@@ -40,15 +41,33 @@ export type KnowledgeChunkHit = {
 };
 
 const EMBEDDING_DIM = 384;
+const initializedKnowledgeHandles = new WeakSet<Database.Database>();
+const initializedKnowledgeVecHandles = new WeakSet<Database.Database>();
+
+/** Shared bounded background embedding queue across per-request KnowledgeIndex facades. */
+export class KnowledgeEmbeddingQueue {
+  pending: Promise<void> = Promise.resolve();
+  pendingChunks = 0;
+  readonly maxPendingChunks: number;
+
+  constructor(maxPendingChunks: number = 256) {
+    if (!Number.isSafeInteger(maxPendingChunks) || maxPendingChunks <= 0) {
+      throw new InvocationError("invalid_embedding_queue_limit");
+    }
+    this.maxPendingChunks = maxPendingChunks;
+  }
+
+  async flush(): Promise<void> {
+    await this.pending;
+  }
+}
 
 export class KnowledgeIndex {
   private db: Database.Database;
+  private readonly ownsDb: boolean;
   private isVecEnabled = false;
-  private vecLoaded = false;
   private closed = false;
-  private pendingEmbeddings: Promise<void> = Promise.resolve();
-  private pendingEmbeddingChunks = 0;
-  private readonly maxPendingEmbeddingChunks: number;
+  private readonly queue: KnowledgeEmbeddingQueue;
   private embeddingProvider?: Promise<TransformersEmbeddingProvider>;
   private readonly context?: RequestContext;
   private readonly scope: readonly [string, string, string];
@@ -62,92 +81,95 @@ export class KnowledgeIndex {
       context?: RequestContext;
       maxPendingEmbeddingChunks?: number;
       embeddingProvider?: TransformersEmbeddingProvider;
+      db?: Database.Database;
+      embeddingQueue?: KnowledgeEmbeddingQueue;
     } = {},
   ) {
     // Omitted context is the legacy local adapter; an invalid supplied context cannot fall back.
     if ("context" in options) assertRequestContext(options.context);
-    this.maxPendingEmbeddingChunks = options.maxPendingEmbeddingChunks ?? 256;
-    if (!Number.isSafeInteger(this.maxPendingEmbeddingChunks) || this.maxPendingEmbeddingChunks <= 0) {
-      throw new InvocationError("invalid_embedding_queue_limit");
-    }
+    this.queue = options.embeddingQueue ?? new KnowledgeEmbeddingQueue(options.maxPendingEmbeddingChunks ?? 256);
     this.context = options.context;
     // Share the server's provider so the model is loaded once.
     if (options.embeddingProvider) this.embeddingProvider = Promise.resolve(options.embeddingProvider);
     this.scope = this.context
       ? [this.context.mode, this.context.tenantId, this.context.workspaceId]
       : ["local", "local", "local"];
-    this.db = new Database(dbPath);
-    this.db.pragma("journal_mode = WAL");
-    this.db.pragma("synchronous = FULL");
-    this.db.pragma("temp_store = MEMORY");
+    this.ownsDb = !options.db;
+    this.db = options.db ?? openSharedSqlite(dbPath);
     if (options.enableEmbeddings !== false) this.tryEnableVec();
-    try {
-      this.init();
-    } catch (error) {
-      this.db.close();
-      throw error;
+    const needsBaseInit = !initializedKnowledgeHandles.has(this.db);
+    const needsVecInit = this.isVecEnabled && !initializedKnowledgeVecHandles.has(this.db);
+    if (needsBaseInit || needsVecInit) {
+      try {
+        this.init(needsBaseInit, needsVecInit);
+        if (needsBaseInit) initializedKnowledgeHandles.add(this.db);
+        if (this.isVecEnabled) initializedKnowledgeVecHandles.add(this.db);
+      } catch (error) {
+        if (this.ownsDb) closeSharedSqlite(this.db);
+        throw error;
+      }
     }
   }
 
   private tryEnableVec() {
-    try {
-      sqlite_vec.load(this.db);
-      this.vecLoaded = true;
+    if (ensureSqliteVecLoaded(this.db)) {
       this.isVecEnabled = true;
-    } catch (error) {
-      console.error("KnowledgeIndex: sqlite-vec unavailable, hybrid search degrades to FTS:", error);
+    } else {
+      console.error("KnowledgeIndex: sqlite-vec unavailable, hybrid search degrades to FTS");
       this.isVecEnabled = false;
     }
   }
 
-  private init() {
-    this.db.transaction(() => this.initSchema())();
+  private init(initBase: boolean, initVec: boolean) {
+    this.db.transaction(() => this.initSchema(initBase, initVec))();
   }
 
-  private initSchema() {
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS knowledge_docs (
-        id TEXT PRIMARY KEY,
-        source TEXT NOT NULL,
-        title TEXT NOT NULL,
-        category TEXT NOT NULL,
-        content TEXT NOT NULL,
-        chunk_count INTEGER NOT NULL DEFAULT 0,
-        timestamp INTEGER NOT NULL
+  private initSchema(initBase: boolean, initVec: boolean) {
+    if (initBase) {
+      this.db.exec(`
+        CREATE TABLE IF NOT EXISTS knowledge_docs (
+          id TEXT PRIMARY KEY,
+          source TEXT NOT NULL,
+          title TEXT NOT NULL,
+          category TEXT NOT NULL,
+          content TEXT NOT NULL,
+          chunk_count INTEGER NOT NULL DEFAULT 0,
+          timestamp INTEGER NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS knowledge_chunks (
+          id TEXT PRIMARY KEY,
+          doc_id TEXT NOT NULL,
+          chunk_index INTEGER NOT NULL,
+          text TEXT NOT NULL,
+          timestamp INTEGER NOT NULL,
+          FOREIGN KEY (doc_id) REFERENCES knowledge_docs(id) ON DELETE CASCADE
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_knowledge_chunks_doc ON knowledge_chunks(doc_id);
+        CREATE INDEX IF NOT EXISTS idx_knowledge_docs_source ON knowledge_docs(source);
+
+        CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_chunks_fts USING fts5(
+          chunk_id UNINDEXED,
+          doc_id UNINDEXED,
+          text,
+          tokenize = 'unicode61 remove_diacritics 2'
+        );
+      `);
+
+      const columns = new Set(
+        (this.db.pragma("table_info(knowledge_docs)") as Array<{ name: string }>).map((column) => column.name),
       );
-
-      CREATE TABLE IF NOT EXISTS knowledge_chunks (
-        id TEXT PRIMARY KEY,
-        doc_id TEXT NOT NULL,
-        chunk_index INTEGER NOT NULL,
-        text TEXT NOT NULL,
-        timestamp INTEGER NOT NULL,
-        FOREIGN KEY (doc_id) REFERENCES knowledge_docs(id) ON DELETE CASCADE
+      for (const name of ["execution_mode", "tenant_id", "workspace_id"]) {
+        if (!columns.has(name))
+          this.db.exec(`ALTER TABLE knowledge_docs ADD COLUMN ${name} TEXT NOT NULL DEFAULT 'local'`);
+      }
+      this.db.exec(
+        "CREATE INDEX IF NOT EXISTS idx_knowledge_docs_scope ON knowledge_docs(execution_mode, tenant_id, workspace_id, timestamp)",
       );
-
-      CREATE INDEX IF NOT EXISTS idx_knowledge_chunks_doc ON knowledge_chunks(doc_id);
-      CREATE INDEX IF NOT EXISTS idx_knowledge_docs_source ON knowledge_docs(source);
-
-      CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_chunks_fts USING fts5(
-        chunk_id UNINDEXED,
-        doc_id UNINDEXED,
-        text,
-        tokenize = 'unicode61 remove_diacritics 2'
-      );
-    `);
-
-    const columns = new Set(
-      (this.db.pragma("table_info(knowledge_docs)") as Array<{ name: string }>).map((column) => column.name),
-    );
-    for (const name of ["execution_mode", "tenant_id", "workspace_id"]) {
-      if (!columns.has(name))
-        this.db.exec(`ALTER TABLE knowledge_docs ADD COLUMN ${name} TEXT NOT NULL DEFAULT 'local'`);
     }
-    this.db.exec(
-      "CREATE INDEX IF NOT EXISTS idx_knowledge_docs_scope ON knowledge_docs(execution_mode, tenant_id, workspace_id, timestamp)",
-    );
 
-    if (this.isVecEnabled) {
+    if (initVec && this.isVecEnabled) {
       try {
         this.db.exec(`
           CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_chunks_vec USING vec0(
@@ -172,11 +194,7 @@ export class KnowledgeIndex {
     if (!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'knowledge_chunks_vec'").get())
       return false;
     // Disabling inference must not disable deletion/statistics for persisted vectors.
-    if (!this.vecLoaded) {
-      sqlite_vec.load(this.db);
-      this.vecLoaded = true;
-    }
-    return true;
+    return ensureSqliteVecLoaded(this.db);
   }
 
   ingest(input: KnowledgeDocInput): KnowledgeDoc {
@@ -190,7 +208,7 @@ export class KnowledgeIndex {
     const title = (input.title || source || "Untitled").trim();
     const category = (input.category || "general").trim();
     const chunks = chunkText(content);
-    if (this.isVecEnabled && chunks.length > this.maxPendingEmbeddingChunks - this.pendingEmbeddingChunks) {
+    if (this.isVecEnabled && chunks.length > this.queue.maxPendingChunks - this.queue.pendingChunks) {
       throw new InvocationError("embedding_queue_full");
     }
     const timestamp = Date.now();
@@ -221,8 +239,8 @@ export class KnowledgeIndex {
 
     if (this.isVecEnabled && chunks.length > 0) {
       // Ingest/transaction/reservation are synchronous; failed writes consume no queue capacity.
-      this.pendingEmbeddingChunks += chunks.length;
-      this.pendingEmbeddings = this.pendingEmbeddings
+      this.queue.pendingChunks += chunks.length;
+      this.queue.pending = this.queue.pending
         .then(() =>
           this.embedChunks(
             docId,
@@ -231,7 +249,7 @@ export class KnowledgeIndex {
         )
         .catch(() => undefined)
         .finally(() => {
-          this.pendingEmbeddingChunks -= chunks.length;
+          this.queue.pendingChunks -= chunks.length;
         });
     }
 
@@ -253,16 +271,16 @@ export class KnowledgeIndex {
   }
 
   private async embedChunks(docId: string, chunks: { id: string; text: string }[]): Promise<void> {
-    if (!this.isVecEnabled || chunks.length === 0 || this.closed) return;
+    if (!this.isVecEnabled || chunks.length === 0 || this.closed || !this.db.open) return;
 
     try {
       this.authorize("knowledge:write");
       const provider = await this.getEmbeddingProvider();
 
       for (const chunk of chunks) {
-        if (this.closed) return;
+        if (this.closed || !this.db.open) return;
         const embedding = await provider.getEmbedding(chunk.text, { waitForModel: true });
-        if (this.closed) return;
+        if (this.closed || !this.db.open) return;
         this.authorize("knowledge:write");
         if (embedding.length === EMBEDDING_DIM) {
           this.db.transaction(() => {
@@ -272,8 +290,10 @@ export class KnowledgeIndex {
               )
               .get(...this.scope, chunk.id, docId);
             if (!owned) return; // Pending inference must not resurrect deleted vectors.
+            // vec0 does not support INSERT OR REPLACE; replace atomically via DELETE + INSERT.
+            this.db.prepare("DELETE FROM knowledge_chunks_vec WHERE id = ?").run(chunk.id);
             this.db
-              .prepare("INSERT OR REPLACE INTO knowledge_chunks_vec(id, embedding) VALUES (?, ?)")
+              .prepare("INSERT INTO knowledge_chunks_vec(id, embedding) VALUES (?, ?)")
               .run(chunk.id, new Float32Array(embedding));
           })();
         }
@@ -288,7 +308,7 @@ export class KnowledgeIndex {
 
   /** Wait for background embedding jobs to settle (used by tests/tools). */
   async flush(): Promise<void> {
-    await this.pendingEmbeddings;
+    await this.queue.flush();
   }
 
   async search(
@@ -478,6 +498,7 @@ export class KnowledgeIndex {
       this.db.prepare("DELETE FROM knowledge_chunks_fts WHERE doc_id = ?").run(docId);
       this.db.prepare("DELETE FROM knowledge_chunks WHERE doc_id = ?").run(docId);
       this.db.prepare(`DELETE FROM knowledge_docs WHERE ${this.scopeWhere} AND id = ?`).run(...this.scope, docId);
+      deleteGraphDocumentRows(this.db, this.scope, docId);
       return true;
     });
     return run();
@@ -512,7 +533,7 @@ export class KnowledgeIndex {
 
   close(): void {
     this.closed = true;
-    this.db.close();
+    if (this.ownsDb) closeSharedSqlite(this.db);
   }
 }
 

@@ -1,28 +1,23 @@
-import { InvocationError, type RequestContext } from "../runtime/request-context.js";
+import type Database from "better-sqlite3";
+import { assertRequestContext, InvocationError, type RequestContext } from "../runtime/request-context.js";
 import { SessionMemory } from "../memory/session-memory.js";
+import { closeSharedSqlite, openSharedSqlite, serializeScopeKey } from "../storage/sqlite-handle.js";
 
 export type TenantStoreCacheOptions = {
   appDbPath: string;
-  /** Maximum simultaneously open tenant stores; least-recently-used is closed. */
+  /** Maximum simultaneously tracked tenant scopes in the LRU map. */
   maxStores?: number;
+  /** Optional caller-owned shared SQLite handle; close() will not close it. */
+  db?: Database.Database;
 };
 
 const DEFAULT_MAX_STORES = 64;
 
 /**
- * Scope-keyed SessionMemory cache for the hosted server: one store instance
- * per (tenant, workspace), opened lazily against the shared application
- * database and closed on LRU eviction. Hosted mode only - local contexts are
- * rejected because the cache exists precisely to scope shared-file access.
- *
- * Safe by construction under Node's single thread: eviction runs inside
- * memoryFor, so a store cannot be closed while a handler is using it.
- */
-/**
- * Generic per-scope LRU cache used by the hosted server for context-bound
- * resources that are too expensive to open per request (search caches,
- * content fetchers). Same safety argument as TenantStoreCache: eviction runs
- * inside get(), so an entry cannot be closed while its getter's caller runs.
+ * Generic bounded LRU cache for context-free per-scope resources (such as
+ * in-memory page caches). Never store per-request RequestContext objects or
+ * long-lived SQLite handles here — eviction runs synchronously inside get()
+ * and must not invalidate active async work.
  */
 export class ScopeCache<T> {
   private readonly entries = new Map<string, T>();
@@ -76,58 +71,51 @@ export class ScopeCache<T> {
   }
 }
 
+/**
+ * Hosted SessionMemory factory backed by a single shared SQLite handle.
+ *
+ * Each call to `memoryFor(context)` returns a lightweight per-request facade
+ * bound to that caller's active RequestContext (so deadlines, AbortSignals,
+ * and per-principal permissions are never pinned across requests), while
+ * sharing one underlying SQLite connection so scope eviction never closes a
+ * handle out from under in-flight operations.
+ */
 export class TenantStoreCache {
-  private readonly entries = new Map<string, SessionMemory>();
+  private readonly db: Database.Database;
+  private readonly ownsDb: boolean;
+  private readonly scopes = new Map<string, true>();
   private readonly maxStores: number;
 
   constructor(private readonly options: TenantStoreCacheOptions) {
     const max = options.maxStores ?? DEFAULT_MAX_STORES;
     if (!Number.isSafeInteger(max) || max <= 0) throw new InvocationError("invalid_tenant_store_cache");
     this.maxStores = max;
+    this.ownsDb = !options.db;
+    this.db = options.db ?? openSharedSqlite(options.appDbPath);
   }
 
   get size(): number {
-    return this.entries.size;
+    return this.scopes.size;
   }
 
   memoryFor(context: RequestContext): SessionMemory {
-    if (context.mode !== "hosted") throw new InvocationError("invalid_context");
-    const key = `${context.tenantId}|${context.workspaceId}`;
-    const existing = this.entries.get(key);
-    if (existing) {
-      // Refresh LRU position.
-      this.entries.delete(key);
-      this.entries.set(key, existing);
-      return existing;
+    if (context?.mode !== "hosted") throw new InvocationError("invalid_context");
+    assertRequestContext(context);
+    const key = serializeScopeKey(context.tenantId, context.workspaceId);
+    if (this.scopes.has(key)) {
+      this.scopes.delete(key);
     }
-    const store = new SessionMemory(this.options.appDbPath, { context });
-    this.entries.set(key, store);
-    this.evictOverflow();
-    return store;
+    this.scopes.set(key, true);
+    while (this.scopes.size > this.maxStores) {
+      const oldestKey = this.scopes.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.scopes.delete(oldestKey);
+    }
+    return new SessionMemory(this.options.appDbPath, { context, db: this.db });
   }
 
   close(): void {
-    for (const store of this.entries.values()) {
-      try {
-        store.close();
-      } catch {
-        /* already closed */
-      }
-    }
-    this.entries.clear();
-  }
-
-  private evictOverflow(): void {
-    while (this.entries.size > this.maxStores) {
-      const oldestKey = this.entries.keys().next().value;
-      if (oldestKey === undefined) break;
-      const oldest = this.entries.get(oldestKey);
-      this.entries.delete(oldestKey);
-      try {
-        oldest?.close();
-      } catch {
-        /* already closed */
-      }
-    }
+    this.scopes.clear();
+    if (this.ownsDb) closeSharedSqlite(this.db);
   }
 }
