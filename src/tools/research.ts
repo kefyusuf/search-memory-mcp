@@ -154,13 +154,8 @@ export function createResearchHandler(deps: ResearchToolDeps) {
       (source, position) =>
         `${position + 1}. [${source.origin}] ${source.title} — ${source.url} (${describeSource(source)})`,
     );
-    const text = [
-      wrapUntrusted(answer),
-      "",
-      "Research sources:",
-      ...lines,
-      ...(searchNote ? ["", `Web search note: ${searchNote}`] : []),
-    ].join("\n");
+    const wrappedBody = wrapUntrusted([answer, "", "Research sources:", ...lines].join("\n"));
+    const text = [wrappedBody, ...(searchNote ? ["", `Web search note: ${searchNote}`] : [])].join("\n");
 
     return textResult(text, { untrustedContentNotice: UNTRUSTED_NOTICE, query, answer, sources, indexedCount });
   };

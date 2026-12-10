@@ -170,6 +170,37 @@ async function readLimitedBody(response: Response, maxBytes: number): Promise<Ui
   return data;
 }
 
+/**
+ * Validates and normalizes an optional reader fallback URL prefix.
+ * Requires `https:`, rejects embedded credentials, and returns `undefined` when unset.
+ */
+export function validateReaderFallbackUrl(
+  raw: string | undefined,
+  envName: string = "READER_FALLBACK_URL",
+): string | undefined {
+  const trimmed = raw?.trim();
+  if (!trimmed) return undefined;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error(`${envName} must be a valid https:// URL prefix`);
+  }
+
+  if (parsed.protocol !== "https:") {
+    throw new Error(`${envName} must use https:// (got ${parsed.protocol})`);
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error(`${envName} must not contain embedded credentials`);
+  }
+  if (parsed.hash) {
+    throw new Error(`${envName} must not contain a URL fragment`);
+  }
+
+  return parsed.toString();
+}
+
 export class ContentFetcher {
   private static readonly MAX_HTTP_REDIRECTS = 5;
 
@@ -213,7 +244,7 @@ export class ContentFetcher {
       throw new Error("maxTextBytes must be a positive safe integer");
     }
     this.forcePlaywright = options.forcePlaywright ?? (() => isEnabledEnvFlag(process.env.FORCE_PLAYWRIGHT));
-    this.readerFallbackUrl = options.readerFallbackUrl?.trim() || null;
+    this.readerFallbackUrl = validateReaderFallbackUrl(options.readerFallbackUrl, "readerFallbackUrl") ?? null;
     this.turndown = new TurndownService({
       headingStyle: "atx",
       codeBlockStyle: "fenced",
@@ -363,7 +394,13 @@ export class ContentFetcher {
     if (browserResult.kind === "terminal_browser_failure") {
       return { kind: "error", reason: "fetch_failed" };
     }
-    if (browserResult.kind !== "error" || browserResult.reason === "blocked_url") return browserResult;
+    if (
+      browserResult.kind !== "error" ||
+      browserResult.reason === "blocked_url" ||
+      browserResult.reason === "parse_failed"
+    ) {
+      return browserResult;
+    }
 
     const readerArticle = await this.fetchViaReader(this.readerFallbackUrl, url);
     if (!readerArticle) return browserResult;
@@ -374,6 +411,7 @@ export class ContentFetcher {
   /** Reader services answer with "Title: …", "URL Source: …" and "Markdown Content:" sections. */
   private async fetchViaReader(readerUrl: string, url: string): Promise<FetchArticle | null> {
     try {
+      const readerOrigin = new URL(readerUrl).origin;
       let currentUrl = `${readerUrl}${url}`;
       let response: Response | null = null;
       for (let redirects = 0; redirects <= ContentFetcher.MAX_HTTP_REDIRECTS; redirects += 1) {
@@ -385,7 +423,12 @@ export class ContentFetcher {
         const location = response.headers.get("location");
         await response.body?.cancel();
         if (!location || redirects === ContentFetcher.MAX_HTTP_REDIRECTS) return null;
-        currentUrl = new URL(location, currentUrl).toString();
+        const nextUrl = new URL(location, currentUrl);
+        if (nextUrl.protocol !== "https:" || nextUrl.origin !== readerOrigin) {
+          console.error(`Blocked reader redirect to unexpected origin or protocol: ${nextUrl.origin}`);
+          return null;
+        }
+        currentUrl = nextUrl.toString();
         response = null;
       }
       if (!response) return null;

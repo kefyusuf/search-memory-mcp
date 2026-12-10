@@ -16,7 +16,7 @@ import { ProviderHealthTracker } from "./providers/health.js";
 import { buildProviders, isProviderConfigurable } from "./providers/registry.js";
 import { SearchIntentDetector, type IntentDetector } from "./search/intent.js";
 import { CrossEncoderReranker } from "./search/rerank.js";
-import { ContentFetcher } from "./fetch-module.js";
+import { ContentFetcher, validateReaderFallbackUrl } from "./fetch-module.js";
 import { KnowledgeIndex } from "./knowledge/index-store.js";
 import { SessionMemory } from "./memory/session-memory.js";
 import { EntityGraph } from "./graph/entity-graph.js";
@@ -158,7 +158,7 @@ export class WebSearchServer {
       cache: this.cache,
       acquireBrowserContext: () => this.browserManager.acquireContext(),
       fetchWaitUntil: this.fetchWaitUntil,
-      readerFallbackUrl: process.env.READER_FALLBACK_URL,
+      readerFallbackUrl: validateReaderFallbackUrl(process.env.READER_FALLBACK_URL, "READER_FALLBACK_URL"),
       detectIntent: this.enableCrosslingual ? (text) => this.cache.detectIntent(text) : null,
     });
 

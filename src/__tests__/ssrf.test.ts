@@ -79,6 +79,12 @@ describe("isPrivateIP", () => {
     expect(isPrivateIP("1.1.1.1")).toBe(false);
     expect(isPrivateIP("142.250.80.46")).toBe(false);
   });
+
+  it("blocks non-public IPv6 ranges (unspecified, link-local, multicast, NAT64, 6to4, Teredo)", () => {
+    for (const ip of ["::", "fe81::1", "febf::1", "ff00::1", "ff02::1", "64:ff9b::1", "2002::1", "2001::1"]) {
+      expect(isPrivateIP(ip)).toBe(true);
+    }
+  });
 });
 
 describe("isPrivateHost", () => {
@@ -144,7 +150,11 @@ describe("isPrivateHost", () => {
 
   it("should block localhost string", async () => {
     expect(await isPrivateHost("localhost")).toBe(true);
+    expect(await isPrivateHost("localhost.")).toBe(true);
+    expect(await isPrivateHost("sub.localhost")).toBe(true);
+    expect(await isPrivateHost("a.b.localhost.")).toBe(true);
     expect(await isPrivateHost("localhost6")).toBe(true);
+    expect(await isPrivateHost("localhost6.")).toBe(true);
   });
 
   it("should block 0.0.0.0", async () => {

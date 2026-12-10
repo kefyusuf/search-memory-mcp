@@ -139,7 +139,10 @@ export function createKnowledgeHandlers({
           category: "web",
         });
         return textResult(
-          `Indexed ${url}\nTitle: ${doc.title}\nChunks: ${doc.chunkCount}\nEntities: ${entityCount}\nDoc ID: ${doc.id.slice(0, 12)}…`,
+          `Indexed ${doc.chunkCount} chunks (${entityCount} entities, id=${doc.id.slice(0, 12)}…)\n\n${wrapUntrusted(
+            `Indexed ${url}\nTitle: ${doc.title}\nChunks: ${doc.chunkCount}\nEntities: ${entityCount}\nDoc ID: ${doc.id.slice(0, 12)}…`,
+            url,
+          )}`,
         );
       } catch (error) {
         return maskedErrorResult("index_failed", error, "index_url");
@@ -170,9 +173,9 @@ export function createKnowledgeHandlers({
       const sources = hits
         .map((hit: KnowledgeChunkHit, index: number) => `Source ${index + 1}: ${hit.source} — ${hit.title}`)
         .join("\n");
-      // Indexed documents often come from the web, so hits are untrusted too.
+      // Indexed documents often come from the web, so hits and their titles/sources are untrusted too.
       return textResult(
-        `Knowledge index hits for "${query}":\n\n${wrapUntrusted(lines.join("\n\n"))}\n\nSources:\n${sources}`,
+        `Knowledge index hits for "${query}":\n\n${wrapUntrusted(`${lines.join("\n\n")}\n\nSources:\n${sources}`)}`,
         payload,
       );
     },
@@ -191,7 +194,7 @@ export function createKnowledgeHandlers({
           `${index + 1}. ${doc.title} (${doc.source}) — ${doc.chunkCount} chunks, ${doc.category}, id=${doc.id.slice(0, 12)}…`,
       );
       return textResult(
-        `Knowledge index: ${stats.docCount} docs, ${stats.chunkCount} chunks, ${stats.vectorCount} vectors\n\n${lines.join("\n")}`,
+        `Knowledge index: ${stats.docCount} docs, ${stats.chunkCount} chunks, ${stats.vectorCount} vectors\n\n${wrapUntrusted(lines.join("\n"))}`,
       );
     },
 
@@ -206,20 +209,21 @@ export function createKnowledgeHandlers({
         );
       }
 
-      const lines: string[] = [`Entity graph for "${entity}":`];
+      const bodyLines: string[] = [];
       if (docs.length > 0) {
-        lines.push("", "Documents:");
+        bodyLines.push("Documents:");
         docs.forEach((doc, index) => {
-          lines.push(`  ${index + 1}. ${doc.title} (${doc.source}) — mentions=${doc.count}`);
+          bodyLines.push(`  ${index + 1}. ${doc.title} (${doc.source}) — mentions=${doc.count}`);
         });
       }
       if (neighbors.length > 0) {
-        lines.push("", "Related entities:");
+        if (bodyLines.length > 0) bodyLines.push("");
+        bodyLines.push("Related entities:");
         neighbors.forEach((neighbor, index) => {
-          lines.push(`  ${index + 1}. ${neighbor.name} — cooccurrence=${neighbor.cooccurrence}`);
+          bodyLines.push(`  ${index + 1}. ${neighbor.name} — cooccurrence=${neighbor.cooccurrence}`);
         });
       }
-      return textResult(lines.join("\n"));
+      return textResult(`Entity graph for "${entity}":\n\n${wrapUntrusted(bodyLines.join("\n"))}`);
     },
   };
 }

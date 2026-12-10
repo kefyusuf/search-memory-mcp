@@ -1,5 +1,5 @@
 import type Database from "better-sqlite3";
-import { createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { closeSharedSqlite, openSharedSqlite } from "../storage/sqlite-handle.js";
 import {
   assertRequestContext,
@@ -125,9 +125,7 @@ export class SessionMemory {
       throw new Error("remember requires non-empty text");
     }
 
-    const id = createHash("sha1")
-      .update(`${input.session ?? "default"}|${text}|${Date.now()}|${Math.random()}`)
-      .digest("hex");
+    const id = randomUUID();
     const topic = (input.topic || "general").trim() || "general";
     const tags = input.tags ?? [];
     const session = (input.session || "default").trim() || "default";

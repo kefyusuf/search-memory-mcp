@@ -77,6 +77,15 @@ describe("readLocalDocument", () => {
       readLocalDocument(join(allowed, "notes.md"), { allowedDirs: [allowed], maxBytes: 10 }),
     ).rejects.toMatchObject({ code: "too_large" });
   });
+
+  it("rejects colon characters in non-drive path segments (Windows NTFS ADS)", async () => {
+    await expect(
+      readLocalDocument(`${join(allowed, "notes.md")}:stream`, { allowedDirs: [allowed] }),
+    ).rejects.toMatchObject({ code: "outside" });
+    await expect(
+      readLocalDocument(`${join(allowed, "notes.md")}::$DATA`, { allowedDirs: [allowed] }),
+    ).rejects.toMatchObject({ code: "outside" });
+  });
 });
 
 describe("ingest_document with a path", () => {

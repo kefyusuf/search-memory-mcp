@@ -168,7 +168,8 @@ describe("ContentFetcher documents", () => {
       createLocalRequestContext(),
     );
     expect(indexed.isError).toBeUndefined();
-    expect(indexed.content[0].text).toMatch(/^Indexed https:\/\/example\.com\/pooling\.pdf\n/);
+    expect(indexed.content[0].text).toContain("<untrusted_web_content");
+    expect(indexed.content[0].text).toContain("Indexed https://example.com/pooling.pdf\n");
 
     const found = await server.callTool(
       "search_index",

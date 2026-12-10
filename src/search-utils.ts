@@ -1,5 +1,6 @@
 import { JSDOM } from "jsdom";
 import type { SearchResultItem } from "./cache/types.js";
+import { removeInvisibleCharacters } from "./security/untrusted.js";
 
 export type SearchLocale = {
   acceptLanguage: string;
@@ -7,7 +8,9 @@ export type SearchLocale = {
 };
 
 function cleanText(value: string | null | undefined): string {
-  return (value || "").replace(/\s+/g, " ").trim();
+  return removeInvisibleCharacters(value || "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function withDom<T>(html: string, url: string, fn: (doc: Document) => T): T {

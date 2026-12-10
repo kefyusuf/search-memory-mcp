@@ -204,4 +204,59 @@ describe("reader fallback", () => {
     await expect(createFetcher().fetchContent("https://example.com/about")).rejects.toThrow("browser unavailable");
     expect(fetchMock.mock.calls.every(([input]) => !String(input).includes("markdown.new"))).toBe(true);
   });
+
+  it("validates readerFallbackUrl requires https without credentials", async () => {
+    const { validateReaderFallbackUrl } = await import("../fetch-module.js");
+    expect(validateReaderFallbackUrl(undefined, "READER_FALLBACK_URL")).toBeUndefined();
+    expect(validateReaderFallbackUrl("https://markdown.new", "READER_FALLBACK_URL")).toBe("https://markdown.new/");
+    expect(() => validateReaderFallbackUrl("http://markdown.new/", "READER_FALLBACK_URL")).toThrow(/https/i);
+    expect(() => validateReaderFallbackUrl("https://user:pass@markdown.new/", "READER_FALLBACK_URL")).toThrow();
+    expect(() => validateReaderFallbackUrl("not a url", "READER_FALLBACK_URL")).toThrow();
+    expect(() => createFetcher("http://insecure.example/")).toThrow(/https/i);
+  });
+
+  it("does not invoke reader fallback when browser fetch returns parse_failed", async () => {
+    const requested: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL) => {
+        requested.push(String(input));
+        return new Response("<html><body><p>tiny</p></body></html>", {
+          status: 200,
+          headers: { "content-type": "text/html" },
+        });
+      }),
+    );
+
+    const fetcher = createFetcher("https://markdown.new/");
+    vi.spyOn(
+      fetcher as unknown as { fetchViaPlaywright: () => Promise<unknown> },
+      "fetchViaPlaywright",
+    ).mockResolvedValue({ kind: "error", reason: "parse_failed" });
+
+    const result = await fetcher.fetchContent("https://example.com/private?token=secret123");
+    expect(result).toEqual({ kind: "error", reason: "parse_failed" });
+    expect(requested.some((url) => url.includes("markdown.new"))).toBe(false);
+  });
+
+  it("blocks cross-origin and protocol-downgrade redirects from the reader service", async () => {
+    for (const location of ["https://other-host.example/redirected", "http://markdown.new/downgraded"]) {
+      const requested: string[] = [];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: string | URL) => {
+          const url = String(input);
+          requested.push(url);
+          if (url.startsWith("https://markdown.new/")) {
+            return new Response(null, { status: 302, headers: { location } });
+          }
+          return new Response("blocked", { status: 403, headers: { "content-type": "text/html" } });
+        }),
+      );
+
+      const result = await createFetcher("https://markdown.new/").fetchContent("https://example.com/about", true);
+      expect(result).toEqual({ kind: "error", reason: "fetch_failed" });
+      expect(requested).not.toContain(location);
+    }
+  });
 });

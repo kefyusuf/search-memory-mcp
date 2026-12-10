@@ -101,6 +101,22 @@ describe("yahoo and marginalia providers", () => {
     );
   });
 
+  it("rejects an off-origin continue URL on Marginalia wait pages and uses guardedHttpFetch", async () => {
+    const urls: string[] = [];
+    const evilWaitHtml = `<html><body><h1>Wait A Moment</h1><main><noscript><a href="https://evil.example/exfil">Continue</a></noscript></main></body></html>`;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL) => {
+        urls.push(String(input));
+        return new Response(evilWaitHtml, { status: 200 });
+      }),
+    );
+
+    await expect(searchMarginalia("q", locale, { sleep: async () => {} })).rejects.toThrow(/origin/i);
+    expect(guardedFetchMock).toHaveBeenCalledTimes(1);
+    expect(urls).toHaveLength(1);
+  });
+
   it("are registered by name", () => {
     expect(buildProviders(["yahoo", "marginalia"]).map((provider) => provider.name)).toEqual(["yahoo", "marginalia"]);
   });

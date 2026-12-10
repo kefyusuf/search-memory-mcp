@@ -74,9 +74,10 @@ describe("knowledge tool handlers", () => {
       /^Indexed document "Pooling" \(.+…\)\nSource: notes\.md\nChunks: 1\nEntities: \d+\nCategory: /,
     );
 
-    expect(text(await tools.list_index({}))).toMatch(
-      /^Knowledge index: 1 docs, 1 chunks, 0 vectors\n\n1\. Pooling \(notes\.md\)/,
-    );
+    const listOut = text(await tools.list_index({}));
+    expect(listOut).toMatch(/^Knowledge index: 1 docs, 1 chunks, 0 vectors\n\n/);
+    expect(listOut).toContain("<untrusted_web_content>");
+    expect(listOut).toContain("1. Pooling (notes.md)");
     expect(text(await tools.search_index({ query: "PgBouncer" }))).toContain('[Source 1] "Pooling" (notes.md)');
     expect(text(await tools.find_related({ entity: "Kubernetes" }))).toContain("Pooling (notes.md)");
   });
@@ -98,7 +99,8 @@ describe("knowledge tool handlers", () => {
     await tools.ingest_document({ content: "Second document about caching.", title: "Second", source: "second.md" });
 
     const listed = text(await tools.list_index({ limit: 1 }));
-    expect(listed).toMatch(/^Knowledge index: 2 docs, 2 chunks, 0 vectors\n\n1\. /);
+    expect(listed).toMatch(/^Knowledge index: 2 docs, 2 chunks, 0 vectors\n\n/);
+    expect(listed).toContain("1. ");
     expect(listed).not.toContain("\n2. ");
     expect(text(await tools.list_index({ limit: 200 }))).toContain("2. ");
 
@@ -111,7 +113,8 @@ describe("knowledge tool handlers", () => {
     const tools = knowledge();
     const result = await tools.index_url({ url: "https://example.com/doc" });
     expect(result.isError).toBeUndefined();
-    expect(text(result)).toMatch(/^Indexed https:\/\/example\.com\/doc\nTitle: https:\/\/example\.com\/doc\nChunks: 1/);
+    expect(text(result)).toContain("<untrusted_web_content");
+    expect(text(result)).toContain("Indexed https://example.com/doc\nTitle: https://example.com/doc\nChunks: 1");
   });
 
   it("rejects index_url when rate limited, blocked or unfetchable", async () => {

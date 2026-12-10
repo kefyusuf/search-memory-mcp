@@ -2,6 +2,7 @@ import { strFromU8, Unzip, UnzipInflate, UnzipPassThrough } from "fflate";
 import { JSDOM } from "jsdom";
 import TurndownService from "turndown";
 import { extractText, getDocumentProxy, getMeta } from "unpdf";
+import { removeHiddenElements, removeInvisibleCharacters } from "../security/untrusted.js";
 import { normalizePublishedDate } from "./dates.js";
 
 export type DocumentFormat = "pdf" | "docx" | "epub" | "html" | "text";
@@ -66,10 +67,11 @@ export async function extractDocument(input: DocumentInput, limits: ExtractionLi
   }
 
   const result = await extractByFormat(input, { maxExpandedBytes, maxChars, maxEpubChapters });
-  const text = normalizeText(result.text).slice(0, maxChars);
+  const text = normalizeText(removeInvisibleCharacters(result.text)).slice(0, maxChars);
+  const title = result.title ? removeInvisibleCharacters(result.title).trim() || undefined : undefined;
   return {
     format: result.format,
-    ...(result.title ? { title: result.title } : {}),
+    ...(title ? { title } : {}),
     ...(result.publishedAt ? { publishedAt: result.publishedAt } : {}),
     text,
   };
@@ -344,12 +346,13 @@ function htmlToMarkdown(html: string): { title?: string; text: string } {
   const dom = new JSDOM(html);
   try {
     const { document } = dom.window;
+    removeHiddenElements(document);
     document.querySelectorAll("script, style, noscript").forEach((node) => {
       node.remove();
     });
-    const title = document.title.trim() || undefined;
+    const title = removeInvisibleCharacters(document.title).trim() || undefined;
     const turndown = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced" });
-    return { title, text: turndown.turndown(document.body?.innerHTML ?? "") };
+    return { title, text: removeInvisibleCharacters(turndown.turndown(document.body?.innerHTML ?? "")) };
   } finally {
     dom.window.close();
   }

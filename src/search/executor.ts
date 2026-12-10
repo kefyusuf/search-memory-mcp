@@ -2,6 +2,7 @@ import type { SearchResultItem } from "../cache/types.js";
 import type { SearchProvider } from "../providers/base.js";
 import type { ProviderHealthTracker } from "../providers/health.js";
 import { filterSearchResultsByDomain, type SearchLocale } from "../search-utils.js";
+import { removeInvisibleCharacters } from "../security/untrusted.js";
 import { fuseSearchResults } from "./fusion.js";
 import type { SearchPlan } from "./planner.js";
 
@@ -42,11 +43,19 @@ export type ExecuteSearchPlanOptions = {
 
 function dedupeProviderResults(results: SearchResultItem[]): SearchResultItem[] {
   const seen = new Set<string>();
-  return results.filter((result) => {
-    if (!result.url || seen.has(result.url)) return false;
-    seen.add(result.url);
-    return true;
-  });
+  const cleaned: SearchResultItem[] = [];
+  for (const result of results) {
+    const url = removeInvisibleCharacters(result.url);
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    cleaned.push({
+      ...result,
+      title: removeInvisibleCharacters(result.title),
+      snippet: removeInvisibleCharacters(result.snippet),
+      url,
+    });
+  }
+  return cleaned;
 }
 
 function uniqueProvidersByName(providers: SearchProvider[]): SearchProvider[] {
