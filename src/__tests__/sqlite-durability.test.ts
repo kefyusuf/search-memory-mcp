@@ -61,8 +61,7 @@ it("keeps committed data and rolls back a spilled write after process terminatio
     stores = undefined;
 
     child = fork(join(process.cwd(), "scripts/fixtures/sqlite-crash-writer.mjs"), [path], {
-      execArgv: ["--loader", "ts-node/esm"],
-      env: { ...process.env, TS_NODE_TRANSPILE_ONLY: "true" },
+      execArgv: ["--import", "tsx"],
       stdio: ["ignore", "ignore", "pipe", "ipc"],
     });
     let errors = "";

@@ -59,7 +59,7 @@
     "format": "biome format --write .",
     "format:check": "biome format .",
     "start": "node build/index.js",
-    "dev": "node --loader ts-node/esm src/index.ts",
+    "dev": "node --import tsx src/index.ts",
     "test": "vitest run --configLoader native --pool forks",
     "test:watch": "vitest --configLoader native --pool forks",
     "test:coverage": "vitest run --configLoader native --pool forks --coverage",
@@ -113,7 +113,7 @@
     "@types/pg": "8.23.1",
     "@types/turndown": "^5.0.4",
     "@vitest/coverage-v8": "^5.1.1",
-    "ts-node": "^10.9.2",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.1"
   }
