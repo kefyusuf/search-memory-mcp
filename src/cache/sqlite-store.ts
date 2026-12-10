@@ -2,6 +2,7 @@ import type Database from "better-sqlite3";
 import { createHash } from "node:crypto";
 import type { IVectorStore, VectorMatch, CacheMetadata, ContentEntry } from "./types.js";
 import { cosineSimilarity } from "./utils.js";
+import { logEvent } from "../observability/logger.js";
 import {
   assertRequestContext,
   InvocationError,
@@ -176,42 +177,95 @@ export class SQLiteVectorStore implements IVectorStore {
     })();
   }
 
+  private parseMetadataRow(raw: string): CacheMetadata | null {
+    try {
+      const parsed = JSON.parse(raw) as Partial<CacheMetadata> | null;
+      if (!parsed || typeof parsed !== "object" || typeof parsed.query !== "string" || !Array.isArray(parsed.results)) {
+        return null;
+      }
+      return parsed as CacheMetadata;
+    } catch {
+      return null;
+    }
+  }
+
+  private pruneCorruptRow(table: "semantic_cache_metadata" | "vector_cache_fallback", physicalId: string): void {
+    try {
+      this.db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(physicalId);
+      if (table === "semantic_cache_metadata" && this.hasNativeTable()) {
+        this.db.prepare("DELETE FROM semantic_cache_vec WHERE id = ?").run(physicalId);
+      }
+    } catch {
+      /* best-effort cleanup */
+    }
+  }
+
   async search(vector: number[], limit: number, namespace?: string): Promise<VectorMatch[]> {
     this.assertAccess("search:read");
     if (this.isVecEnabled) {
       const rows = this.db
         .prepare(`
-        SELECT COALESCE(m.entry_id, m.id) AS id, vec_distance_cosine(v.embedding, ?) AS distance, m.metadata
+        SELECT v.id AS physicalId, COALESCE(m.entry_id, m.id) AS id, vec_distance_cosine(v.embedding, ?) AS distance, m.metadata
         FROM semantic_cache_vec v JOIN semantic_cache_metadata m ON v.id = m.id
         WHERE m.execution_mode = ? AND m.tenant_id = ? AND m.workspace_id = ?
           AND (? IS NULL OR m.namespace = ?)
         ORDER BY distance ASC LIMIT ?
       `)
         .all(new Float32Array(vector), ...this.scope, namespace ?? null, namespace ?? null, limit) as Array<{
+        physicalId: string;
         id: string;
         distance: number;
         metadata: string;
       }>;
-      return rows.map((row) => ({ id: row.id, score: 1 - row.distance, metadata: JSON.parse(row.metadata) }));
+      const matches: VectorMatch[] = [];
+      for (const row of rows) {
+        const metadata = this.parseMetadataRow(row.metadata);
+        if (!metadata) {
+          logEvent("warn", "semantic_cache_corrupt_row_skipped", { table: "semantic_cache_metadata" });
+          this.pruneCorruptRow("semantic_cache_metadata", row.physicalId);
+          continue;
+        }
+        matches.push({ id: row.id, score: 1 - row.distance, metadata });
+      }
+      return matches;
     }
     const rows = this.db
       .prepare(`
-      SELECT COALESCE(entry_id, id) AS id, vector, metadata FROM vector_cache_fallback WHERE ${this.scopeWhere}
+      SELECT id AS physicalId, COALESCE(entry_id, id) AS id, vector, metadata FROM vector_cache_fallback WHERE ${this.scopeWhere}
         AND (? IS NULL OR namespace = ?)
     `)
       .all(...this.scope, namespace ?? null, namespace ?? null) as Array<{
+      physicalId: string;
       id: string;
       vector: string;
       metadata: string;
     }>;
-    return rows
-      .map((row) => ({
+    const matches: VectorMatch[] = [];
+    for (const row of rows) {
+      const metadata = this.parseMetadataRow(row.metadata);
+      let parsedVec: unknown;
+      try {
+        parsedVec = JSON.parse(row.vector);
+      } catch {
+        parsedVec = null;
+      }
+      if (
+        !metadata ||
+        !Array.isArray(parsedVec) ||
+        parsedVec.length !== vector.length ||
+        !parsedVec.every((n) => typeof n === "number" && Number.isFinite(n))
+      ) {
+        logEvent("warn", "semantic_cache_corrupt_row_skipped", { table: "vector_cache_fallback" });
+        this.pruneCorruptRow("vector_cache_fallback", row.physicalId);
+        continue;
+      }
+      matches.push({
         id: row.id,
-        score: cosineSimilarity(vector, JSON.parse(row.vector)),
-        metadata: JSON.parse(row.metadata),
-      }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, limit);
+        score: cosineSimilarity(vector, parsedVec as number[]),
+        metadata,
+      });
+    }
+    return matches.sort((a, b) => b.score - a.score).slice(0, limit);
   }
 
   async clear(): Promise<void> {

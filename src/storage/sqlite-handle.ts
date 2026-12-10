@@ -3,9 +3,86 @@ import * as sqlite_vec from "sqlite-vec";
 
 export const DEFAULT_BUSY_TIMEOUT_MS = 5_000;
 export const DEFAULT_JOURNAL_SIZE_LIMIT_BYTES = 64 * 1024 * 1024; // 64 MiB
+export const LOCAL_SCHEMA_VERSION = 2;
 
 const vecLoadedHandles = new WeakSet<Database.Database>();
 const vecFailedHandles = new WeakSet<Database.Database>();
+
+/**
+ * Runs ordered, idempotent local SQLite schema migrations tracked via PRAGMA user_version.
+ * Safe to invoke on brand-new or legacy unversioned (user_version = 0) databases.
+ */
+export function runLocalSqliteMigrations(db: Database.Database): { fromVersion: number; toVersion: number } {
+  const fromVersion = Number(db.pragma("user_version", { simple: true }) ?? 0);
+  if (fromVersion >= LOCAL_SCHEMA_VERSION) {
+    return { fromVersion, toVersion: fromVersion };
+  }
+
+  db.transaction(() => {
+    if (fromVersion < 1) {
+      for (const table of ["semantic_cache_metadata", "vector_cache_fallback"]) {
+        if (!tableExists(db, table)) continue;
+        const cols = new Set(
+          (db.pragma(`table_info(${table})`) as Array<{ name: string }>).map((column) => column.name),
+        );
+        for (const name of ["execution_mode", "tenant_id", "workspace_id"]) {
+          if (!cols.has(name)) {
+            db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} TEXT NOT NULL DEFAULT 'local'`);
+          }
+        }
+        if (!cols.has("entry_id")) {
+          db.exec(`ALTER TABLE ${table} ADD COLUMN entry_id TEXT`);
+        }
+        db.exec(`CREATE INDEX IF NOT EXISTS idx_${table}_scope ON ${table}(execution_mode, tenant_id, workspace_id)`);
+      }
+      db.pragma("user_version = 1");
+    }
+
+    if (fromVersion < 2) {
+      for (const table of ["semantic_cache_metadata", "vector_cache_fallback"]) {
+        if (!tableExists(db, table)) continue;
+        const cols = new Set(
+          (db.pragma(`table_info(${table})`) as Array<{ name: string }>).map((column) => column.name),
+        );
+        if (!cols.has("namespace")) {
+          db.exec(`ALTER TABLE ${table} ADD COLUMN namespace TEXT NOT NULL DEFAULT 'fallback'`);
+          db.exec(`UPDATE ${table} SET namespace = COALESCE(json_extract(metadata, '$.namespace'), 'fallback')`);
+        }
+        db.exec(
+          `CREATE INDEX IF NOT EXISTS idx_${table}_scope_namespace ON ${table}(execution_mode, tenant_id, workspace_id, namespace)`,
+        );
+      }
+      db.pragma(`user_version = ${LOCAL_SCHEMA_VERSION}`);
+    }
+  })();
+
+  return { fromVersion, toVersion: LOCAL_SCHEMA_VERSION };
+}
+
+/** Runs bounded PRAGMA integrity_check(10) against a SQLite database handle. */
+export function checkSqliteIntegrity(db: Database.Database): { ok: boolean; messages: string[] } {
+  try {
+    const rows = db.pragma("integrity_check(10)") as Array<{ integrity_check?: string }>;
+    const messages = rows.map((row) => String(row.integrity_check ?? "")).filter(Boolean);
+    const ok = messages.length === 1 && messages[0].toLowerCase() === "ok";
+    return { ok, messages };
+  } catch (error) {
+    return { ok: false, messages: [error instanceof Error ? error.message : String(error)] };
+  }
+}
+
+/**
+ * Drops only disposable web/search cache tables so cache corruption can be
+ * recovered automatically without ever touching user memory notes or indexed docs.
+ */
+export function rebuildDisposableCacheTables(db: Database.Database): void {
+  db.exec(`
+    DROP TABLE IF EXISTS content_cache;
+    DROP TABLE IF EXISTS semantic_cache_metadata;
+    DROP TABLE IF EXISTS semantic_cache_vec;
+    DROP TABLE IF EXISTS vector_cache_fallback;
+  `);
+}
 
 /**
  * Open a SQLite database handle with durable WAL settings, busy timeout,
