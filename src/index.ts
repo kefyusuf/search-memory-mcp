@@ -13,7 +13,7 @@ import { CrossLingualEngine } from "./cache/crosslingual.js";
 import { createSearchRateLimiter, createFetchRateLimiter, type TokenBucket } from "./rate-limiter.js";
 import type { SearchProvider } from "./providers/base.js";
 import { ProviderHealthTracker } from "./providers/health.js";
-import { buildProviders } from "./providers/registry.js";
+import { buildProviders, isProviderConfigurable } from "./providers/registry.js";
 import { SearchIntentDetector, type IntentDetector } from "./search/intent.js";
 import { CrossEncoderReranker } from "./search/rerank.js";
 import { ContentFetcher } from "./fetch-module.js";
@@ -240,13 +240,8 @@ export class WebSearchServer {
     this.providers = buildProviders(order.filter((name) => this.providerIsConfigurable(name)));
   }
 
-  /** API-only providers cannot run without their key; dropping them here keeps executor attempts honest. */
   private providerIsConfigurable(name: string): boolean {
-    const requiredKey: Record<string, string> = { tavily: "TAVILY_API_KEY", exa: "EXA_API_KEY" };
-    const envKey = requiredKey[name];
-    if (!envKey || process.env[envKey]?.trim()) return true;
-    console.error(`Search provider skipped: ${name} requires ${envKey}`);
-    return false;
+    return isProviderConfigurable(name);
   }
 
   /** Finish pending Chromium initialization before closing context, proxy and browser. */

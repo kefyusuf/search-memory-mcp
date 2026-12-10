@@ -21,7 +21,6 @@ const ABBREVIATIONS: Record<string, string> = {
   llm: "large language model",
   ui: "user interface",
   ux: "user experience",
-  api: "api",
   ci: "continuous integration",
   cd: "continuous deployment",
   oss: "open source",

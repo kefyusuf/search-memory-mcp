@@ -10,8 +10,13 @@ function cleanText(value: string | null | undefined): string {
   return (value || "").replace(/\s+/g, " ").trim();
 }
 
-function stripHtml(html: string): string {
-  return cleanText(new JSDOM(`<body>${html}</body>`).window.document.body.textContent);
+function withDom<T>(html: string, url: string, fn: (doc: Document) => T): T {
+  const dom = new JSDOM(html, { url });
+  try {
+    return fn(dom.window.document);
+  } finally {
+    dom.window.close();
+  }
 }
 
 function toAbsoluteUrl(rawUrl: string, baseUrl: string): string {
@@ -160,83 +165,93 @@ export function decodeBingUrl(rawUrl: string): string {
 }
 
 export function parseDuckDuckGoResults(html: string): SearchResultItem[] {
-  const doc = new JSDOM(html, { url: "https://lite.duckduckgo.com" }).window.document;
-  const anchors = Array.from(doc.querySelectorAll("a.result-link"));
+  return withDom(html, "https://lite.duckduckgo.com", (doc) => {
+    const anchors = Array.from(doc.querySelectorAll("a.result-link"));
 
-  return anchors
-    .map((anchor) => {
-      const url = decodeDuckDuckGoUrl(anchor.getAttribute("href") || "");
-      const title = cleanText(anchor.textContent);
-      const row = anchor.closest("tr");
-      const snippet = cleanText(
-        row?.nextElementSibling?.querySelector("td.result-snippet")?.textContent ||
-          row?.querySelector("td.result-snippet")?.textContent,
-      );
+    return anchors
+      .map((anchor) => {
+        const url = decodeDuckDuckGoUrl(anchor.getAttribute("href") || "");
+        const title = cleanText(anchor.textContent);
+        const row = anchor.closest("tr");
+        const snippet = cleanText(
+          row?.nextElementSibling?.querySelector("td.result-snippet")?.textContent ||
+            row?.querySelector("td.result-snippet")?.textContent,
+        );
 
-      return {
-        title,
-        url,
-        snippet,
-        source: "duckduckgo",
-      };
-    })
-    .filter((result) => result.title && isLikelyUrl(result.url))
-    .slice(0, 10);
+        return {
+          title,
+          url,
+          snippet,
+          source: "duckduckgo",
+        };
+      })
+      .filter((result) => result.title && isLikelyUrl(result.url))
+      .slice(0, 10);
+  });
 }
 
 export function parseBingResults(html: string): SearchResultItem[] {
-  const doc = new JSDOM(html, { url: "https://www.bing.com" }).window.document;
+  return withDom(html, "https://www.bing.com", (doc) =>
+    Array.from(doc.querySelectorAll(".b_algo"))
+      .slice(0, 10)
+      .map((element) => {
+        const link = element.querySelector("h2 a");
+        const rawUrl = link?.getAttribute("href") || "";
 
-  return Array.from(doc.querySelectorAll(".b_algo"))
-    .slice(0, 10)
-    .map((element) => {
-      const link = element.querySelector("h2 a");
-      const rawUrl = link?.getAttribute("href") || "";
-
-      return {
-        title: cleanText(link?.textContent),
-        url: decodeBingUrl(rawUrl),
-        snippet: cleanText(element.querySelector(".b_caption p")?.textContent),
-        source: "bing",
-      };
-    })
-    .filter((result) => result.title && isLikelyUrl(result.url));
+        return {
+          title: cleanText(link?.textContent),
+          url: decodeBingUrl(rawUrl),
+          snippet: cleanText(element.querySelector(".b_caption p")?.textContent),
+          source: "bing",
+        };
+      })
+      .filter((result) => result.title && isLikelyUrl(result.url)),
+  );
 }
 
 export function parseBraveResults(html: string): SearchResultItem[] {
-  const linkPattern = /<a[^>]*class="[^"]*\bl1\b[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
-  const snippetPattern = /<div[^>]*class="[^"]*(?:content|inline-qa-answer)[^"]*"[^>]*>([\s\S]*?)<\/div>/gi;
+  return withDom(html, "https://search.brave.com", (doc) => {
+    const anchors = Array.from(doc.querySelectorAll("a.l1[href]"));
 
-  const links = Array.from(html.matchAll(linkPattern));
-  const snippets = Array.from(html.matchAll(snippetPattern)).map((match) => stripHtml(match[1]));
+    return anchors
+      .slice(0, 10)
+      .map((anchor) => {
+        const card =
+          anchor.closest(".snippet, [data-type='web'], [data-pos], article, .result") ?? anchor.parentElement;
+        const snippetElement = card
+          ? Array.from(card.querySelectorAll(".snippet-description, .content, .inline-qa-answer")).find(
+              (element) => !element.contains(anchor) && !anchor.contains(element),
+            )
+          : undefined;
 
-  return links
-    .slice(0, 10)
-    .map((match, index) => ({
-      title: stripHtml(match[2]),
-      url: toAbsoluteUrl(match[1], "https://search.brave.com"),
-      snippet: snippets[index] || "",
-      source: "brave",
-    }))
-    .filter((result) => result.title && isLikelyUrl(result.url));
+        return {
+          title: cleanText(anchor.textContent),
+          url: toAbsoluteUrl(anchor.getAttribute("href") || "", "https://search.brave.com"),
+          snippet: cleanText(snippetElement?.textContent),
+          source: "brave",
+        };
+      })
+      .filter((result) => result.title && isLikelyUrl(result.url));
+  });
 }
 
 export function parseGoogleResults(html: string): SearchResultItem[] {
-  const doc = new JSDOM(html, { url: "https://www.google.com" }).window.document;
-  const anchors = Array.from(doc.querySelectorAll("a")).filter((anchor) => Boolean(anchor.querySelector("h3")));
+  return withDom(html, "https://www.google.com", (doc) => {
+    const anchors = Array.from(doc.querySelectorAll("a")).filter((anchor) => Boolean(anchor.querySelector("h3")));
 
-  return anchors
-    .slice(0, 10)
-    .map((anchor) => ({
-      title: cleanText(anchor.textContent),
-      url: anchor.href,
-      snippet: cleanText(
-        anchor.parentElement?.parentElement?.querySelector("div[style*='-webkit-line-clamp'], span.aCOpRe")
-          ?.textContent,
-      ),
-      source: "google",
-    }))
-    .filter((result) => result.title && isLikelyUrl(result.url));
+    return anchors
+      .slice(0, 10)
+      .map((anchor) => ({
+        title: cleanText(anchor.textContent),
+        url: anchor.href,
+        snippet: cleanText(
+          anchor.parentElement?.parentElement?.querySelector("div[style*='-webkit-line-clamp'], span.aCOpRe")
+            ?.textContent,
+        ),
+        source: "google",
+      }))
+      .filter((result) => result.title && isLikelyUrl(result.url));
+  });
 }
 
 function decodeYahooUrl(href: string): string {
@@ -251,34 +266,36 @@ function decodeYahooUrl(href: string): string {
 }
 
 export function parseYahooResults(html: string): SearchResultItem[] {
-  const doc = new JSDOM(html, { url: "https://search.yahoo.com" }).window.document;
-
-  return Array.from(doc.querySelectorAll(".algo"))
-    .map((element) => {
-      const anchor = element.querySelector(".compTitle a[href]");
-      const url = decodeYahooUrl(anchor?.getAttribute("href") || "");
-      const title = cleanText(element.querySelector(".compTitle h3")?.textContent);
-      const snippet = cleanText(element.querySelector(".compText")?.textContent);
-      return { title, url, snippet, source: "yahoo" };
-    })
-    .filter((result) => result.title && isLikelyUrl(result.url) && !new URL(result.url).hostname.endsWith("yahoo.com"))
-    .slice(0, 10);
+  return withDom(html, "https://search.yahoo.com", (doc) =>
+    Array.from(doc.querySelectorAll(".algo"))
+      .map((element) => {
+        const anchor = element.querySelector(".compTitle a[href]");
+        const url = decodeYahooUrl(anchor?.getAttribute("href") || "");
+        const title = cleanText(element.querySelector(".compTitle h3")?.textContent);
+        const snippet = cleanText(element.querySelector(".compText")?.textContent);
+        return { title, url, snippet, source: "yahoo" };
+      })
+      .filter(
+        (result) => result.title && isLikelyUrl(result.url) && !new URL(result.url).hostname.endsWith("yahoo.com"),
+      )
+      .slice(0, 10),
+  );
 }
 
 export function parseMarginaliaResults(html: string): SearchResultItem[] {
-  const doc = new JSDOM(html, { url: "https://marginalia-search.com" }).window.document;
-
-  return Array.from(doc.querySelectorAll("main h2 a[href]"))
-    .map((anchor) => {
-      const url = anchor.getAttribute("href") || "";
-      const title = cleanText(anchor.textContent);
-      const card = anchor.closest("div.border");
-      const snippet = cleanText(card?.querySelector("p.mt-2")?.textContent);
-      return { title, url, snippet, source: "marginalia" };
-    })
-    .filter(
-      (result) =>
-        result.title && isLikelyUrl(result.url) && !new URL(result.url).hostname.endsWith("marginalia-search.com"),
-    )
-    .slice(0, 10);
+  return withDom(html, "https://marginalia-search.com", (doc) =>
+    Array.from(doc.querySelectorAll("main h2 a[href]"))
+      .map((anchor) => {
+        const url = anchor.getAttribute("href") || "";
+        const title = cleanText(anchor.textContent);
+        const card = anchor.closest("div.border");
+        const snippet = cleanText(card?.querySelector("p.mt-2")?.textContent);
+        return { title, url, snippet, source: "marginalia" };
+      })
+      .filter(
+        (result) =>
+          result.title && isLikelyUrl(result.url) && !new URL(result.url).hostname.endsWith("marginalia-search.com"),
+      )
+      .slice(0, 10),
+  );
 }

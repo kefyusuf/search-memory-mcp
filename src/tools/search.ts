@@ -155,10 +155,12 @@ export function createSearchHandler(deps: SearchToolDeps) {
   const buildDeepResponse = async (
     query: string,
     results: SearchResultItem[],
+    maxResults: number,
     format: OutputFormat,
     queryVector?: number[] | null,
   ): Promise<ToolResult> => {
-    const urls = results
+    const rankedResults = (await rankResults(query, results, maxResults, queryVector)).slice(0, maxResults);
+    const urls = rankedResults
       .slice(0, 2)
       .map((result) => result.url)
       .filter(Boolean);
@@ -178,7 +180,6 @@ export function createSearchHandler(deps: SearchToolDeps) {
       return textResult(format === "json" ? formatToolResult(payload, "json") : wrapUntrusted(answer), payload);
     }
 
-    const rankedResults = await deps.cache().reRankResults(query, results, results.length, queryVector);
     const payload = buildSearchJson(query, rankedResults, { deep: true, pagesFetched: 0 });
     return textResult(
       format === "json" ? formatToolResult(payload, "json") : wrapUntrusted(formatSearchResults(query, rankedResults)),
@@ -282,7 +283,7 @@ export function createSearchHandler(deps: SearchToolDeps) {
       finalizeTrace(trace, cached.length);
       console.error(`Semantic cache hit for query: ${query} [${cacheNamespace}]`);
       if (deep) {
-        return buildDeepResponse(query, cached.slice(0, max_results), outputFormat, await embedOnce(query));
+        return buildDeepResponse(query, cached, max_results, outputFormat, await embedOnce(query));
       }
       const limitedResults = (await rankResults(query, cached, max_results, await embedOnce(query))).slice(
         0,
@@ -307,40 +308,45 @@ export function createSearchHandler(deps: SearchToolDeps) {
     trace.endStage("cache.lookup", { status: "empty", error: "miss" });
     trace.setMeta({ cache: "miss" });
 
-    const resultSets: SearchResultItem[][] = [];
     const attempts: ProviderAttempt[] = [];
     const onAttempt = (attempt: ProviderAttempt) => {
       attempts.push(attempt);
     };
+    const domainResultFilter = normalizedDomain
+      ? (candidates: SearchResultItem[]) => filterSearchResultsByDomain(candidates, normalizedDomain)
+      : undefined;
     trace.startStage("providers");
-    for (const variant of queries) {
-      const providerQuery = normalizedDomain ? `${variant} site:${normalizedDomain}` : variant;
-      resultSets.push(
-        searchPlan
-          ? await executeSearchPlan({
+    const resultSets = await Promise.all(
+      queries.map((variant) => {
+        const providerQuery = normalizedDomain ? `${variant} site:${normalizedDomain}` : variant;
+        return searchPlan
+          ? executeSearchPlan({
               providers,
               query: providerQuery,
               locale: queryLocale,
               plan: searchPlan,
               healthTracker: deps.healthTracker(),
+              resultFilter: domainResultFilter,
               onAttempt,
             })
-          : await executeProviderSearch({
+          : executeProviderSearch({
               providers,
               query: providerQuery,
               locale: queryLocale,
               strategy: strategy === "aggregate" ? "aggregate" : "fallback",
               healthTracker: deps.healthTracker(),
+              resultFilter: domainResultFilter,
               onAttempt,
-            }),
-      );
-    }
+            });
+      }),
+    );
     const rawResults = resultSets.length > 1 ? fuseQueryResults(resultSets) : resultSets[0];
     trace.endStage("providers", {
       status: rawResults.length > 0 ? "ok" : "empty",
       resultCount: rawResults.length,
     });
 
+    trace.startStage("filters");
     const results = applyFilters(rawResults);
 
     if (results.length === 0) {
@@ -375,6 +381,6 @@ export function createSearchHandler(deps: SearchToolDeps) {
     }
 
     finalizeTrace(trace, results.length);
-    return buildDeepResponse(query, results.slice(0, max_results), outputFormat, await embedOnce(query));
+    return buildDeepResponse(query, results, max_results, outputFormat, await embedOnce(query));
   };
 }

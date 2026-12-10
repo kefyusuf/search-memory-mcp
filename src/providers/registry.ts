@@ -13,6 +13,20 @@ import { searchYahoo } from "./yahoo.js";
 
 type ProviderExecutor = (query: string, locale: SearchLocale) => Promise<SearchResultItem[]>;
 
+const REQUIRED_PROVIDER_ENV: Record<string, string> = {
+  tavily: "TAVILY_API_KEY",
+  exa: "EXA_API_KEY",
+  searxng: "SEARXNG_BASE_URL",
+};
+
+/** Providers that require an API key or base URL cannot run without it; dropping them keeps executor attempts honest. */
+export function isProviderConfigurable(name: string): boolean {
+  const envKey = REQUIRED_PROVIDER_ENV[name];
+  if (!envKey || process.env[envKey]?.trim()) return true;
+  console.error(`Search provider skipped: ${name} requires ${envKey}`);
+  return false;
+}
+
 export function buildProviders(order: string[]): SearchProvider[] {
   const registry: Partial<Record<string, ProviderExecutor>> = {
     duckduckgo: searchDDG,

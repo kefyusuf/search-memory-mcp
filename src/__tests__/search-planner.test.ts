@@ -96,13 +96,25 @@ describe("search planner", () => {
     });
   });
 
-  it("resolves keyless defaults exactly as v2 did", () => {
-    expect(
-      planSearch({
-        intent: "news",
-        configuredProviderNames: ["duckduckgo", "marginalia", "bing"],
-      }).primaryProviderNames,
-    ).toEqual(["duckduckgo", "bing", "marginalia"]);
+  it("orders marginalia ahead of bing and google across v3 profiles", () => {
+    for (const intent of [
+      "technical",
+      "research",
+      "news",
+      "commercial",
+      "shopping",
+      "local",
+      "navigational",
+    ] as const) {
+      const plan = planSearch({
+        intent,
+        configuredProviderNames: ["duckduckgo", "marginalia", "bing", "google"],
+      });
+      const ordered = [...plan.primaryProviderNames, ...plan.fallbackProviderNames];
+      expect(ordered.indexOf("marginalia")).toBeGreaterThan(-1);
+      expect(ordered.indexOf("marginalia")).toBeLessThan(ordered.indexOf("bing"));
+      expect(ordered.indexOf("marginalia")).toBeLessThan(ordered.indexOf("google"));
+    }
   });
 
   it("deduplicates configured provider names deterministically", () => {

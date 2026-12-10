@@ -36,7 +36,7 @@ import {
 } from "../storage/sqlite-handle.js";
 import { createFetchRateLimiter, createSearchRateLimiter } from "../rate-limiter.js";
 import type { SearchProvider } from "../providers/base.js";
-import { buildProviders } from "../providers/registry.js";
+import { buildProviders, isProviderConfigurable } from "../providers/registry.js";
 import { ProviderHealthTracker } from "../providers/health.js";
 import { SearchIntentDetector } from "../search/intent.js";
 import { SearchTraceHistory, createSearchHandler } from "../tools/search.js";
@@ -121,7 +121,7 @@ const sharedProviders: SearchProvider[] = buildProviders(
   (process.env.SEARCH_PROVIDERS ?? defaultProviders)
     .split(",")
     .map((s) => s.trim().toLowerCase())
-    .filter(Boolean),
+    .filter((name) => Boolean(name) && isProviderConfigurable(name)),
 );
 
 // Shared Chromium process + authenticated loopback egress proxy; every hosted

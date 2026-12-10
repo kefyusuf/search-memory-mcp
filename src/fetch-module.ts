@@ -656,25 +656,29 @@ export class ContentFetcher {
 
   private parseHtmlToArticle(html: string, url: string): FetchArticle | null {
     const dom = new JSDOM(html, { url });
-    // Hidden text is a common carrier for injected instructions; readers never see it.
-    removeHiddenElements(dom.window.document);
-    const reader = new Readability(dom.window.document);
-    const article = reader.parse();
-    if (!article?.content || article.content.length <= 200) {
-      return null;
+    try {
+      // Hidden text is a common carrier for injected instructions; readers never see it.
+      removeHiddenElements(dom.window.document);
+      const reader = new Readability(dom.window.document);
+      const article = reader.parse();
+      if (!article?.content || article.content.length <= 200) {
+        return null;
+      }
+
+      const content = this.truncateContent(this.turndown.turndown(article.content));
+      const title = article.title || "Untitled Page";
+      const publishedAt = normalizePublishedDate(article.publishedTime);
+
+      return {
+        url,
+        title,
+        content,
+        fullText: `# ${title}\n\n${content}`,
+        ...(publishedAt ? { publishedAt } : {}),
+      };
+    } finally {
+      dom.window.close();
     }
-
-    const content = this.truncateContent(this.turndown.turndown(article.content));
-    const title = article.title || "Untitled Page";
-    const publishedAt = normalizePublishedDate(article.publishedTime);
-
-    return {
-      url,
-      title,
-      content,
-      fullText: `# ${title}\n\n${content}`,
-      ...(publishedAt ? { publishedAt } : {}),
-    };
   }
 
   private async fetchViaHttp(url: string): Promise<HttpFetchResult> {

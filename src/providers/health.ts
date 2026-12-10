@@ -1,4 +1,7 @@
+export type CircuitState = "closed" | "open" | "half-open";
+
 export type ProviderHealthSnapshot = {
+  state: CircuitState;
   available: boolean;
   recentAttempts: number;
   recentSuccesses: number;
@@ -7,15 +10,93 @@ export type ProviderHealthSnapshot = {
   backoffRemainingMs: number;
 };
 
+export type ProviderHealthTrackerOptions = {
+  /** Monotonic clock in milliseconds (defaults to performance.now()). */
+  now?: () => number;
+  /** Random source in [0, 1) for half-open probe backoff jitter (defaults to Math.random). */
+  random?: () => number;
+  baseBackoffMs?: number;
+  maxBackoffMs?: number;
+  jitterRatio?: number;
+};
+
 export class ProviderHealthTracker {
   history = new Map<string, boolean[]>();
   backoffUntil = new Map<string, number>();
 
+  private readonly states = new Map<string, CircuitState>();
+  private readonly probeInFlight = new Set<string>();
+  private readonly backoffLevels = new Map<string, number>();
+
+  private readonly now: () => number;
+  private readonly random: () => number;
+  private readonly baseBackoffMs: number;
+  private readonly maxBackoffMs: number;
+  private readonly jitterRatio: number;
+
   private static readonly WINDOW = 5;
   private static readonly THRESHOLD = 0.4;
   private static readonly BACKOFF_MS = 2 * 60 * 1000;
+  private static readonly MAX_BACKOFF_MS = 30 * 60 * 1000;
+  private static readonly JITTER_RATIO = 0.2;
+
+  constructor(options?: ProviderHealthTrackerOptions) {
+    this.now = options?.now ?? (() => performance.now());
+    this.random = options?.random ?? Math.random;
+    this.baseBackoffMs = options?.baseBackoffMs ?? ProviderHealthTracker.BACKOFF_MS;
+    this.maxBackoffMs = options?.maxBackoffMs ?? ProviderHealthTracker.MAX_BACKOFF_MS;
+    this.jitterRatio = options?.jitterRatio ?? ProviderHealthTracker.JITTER_RATIO;
+  }
+
+  private advanceIfExpired(name: string): void {
+    const state = this.states.get(name) ?? "closed";
+    if (state !== "open") return;
+
+    const until = this.backoffUntil.get(name);
+    if (until === undefined || until <= this.now()) {
+      this.backoffUntil.delete(name);
+      this.states.set(name, "half-open");
+      this.probeInFlight.delete(name);
+    }
+  }
+
+  private computeProbeBackoffMs(level: number): number {
+    const exponential = Math.min(this.maxBackoffMs, this.baseBackoffMs * 2 ** level);
+    const jitterFactor = 1 + (this.random() * 2 - 1) * this.jitterRatio;
+    return Math.max(1, Math.min(this.maxBackoffMs, Math.round(exponential * jitterFactor)));
+  }
 
   record(name: string, success: boolean): void {
+    this.advanceIfExpired(name);
+    const state = this.states.get(name) ?? "closed";
+
+    if (state === "half-open") {
+      this.probeInFlight.delete(name);
+      if (success) {
+        // Recovery probe succeeded: close circuit and clear stale failure history
+        // so the first post-recovery success never re-triggers backoff.
+        this.states.set(name, "closed");
+        this.backoffLevels.delete(name);
+        this.backoffUntil.delete(name);
+        this.history.set(name, [true]);
+        return;
+      }
+
+      // Recovery probe failed: reopen with exponential backoff + jitter.
+      const nextLevel = (this.backoffLevels.get(name) ?? 0) + 1;
+      this.backoffLevels.set(name, nextLevel);
+      this.states.set(name, "open");
+      this.backoffUntil.set(name, this.now() + this.computeProbeBackoffMs(nextLevel));
+
+      const attempts = this.history.get(name) ?? [];
+      attempts.push(false);
+      if (attempts.length > ProviderHealthTracker.WINDOW) {
+        attempts.splice(0, attempts.length - ProviderHealthTracker.WINDOW);
+      }
+      this.history.set(name, attempts);
+      return;
+    }
+
     const attempts = this.history.get(name) ?? [];
     attempts.push(success);
 
@@ -29,33 +110,57 @@ export class ProviderHealthTracker {
       const successCount = attempts.filter(Boolean).length;
       const successRate = successCount / ProviderHealthTracker.WINDOW;
       if (successRate <= ProviderHealthTracker.THRESHOLD) {
-        this.backoffUntil.set(name, Date.now() + ProviderHealthTracker.BACKOFF_MS);
+        this.states.set(name, "open");
+        this.backoffLevels.set(name, 0);
+        this.probeInFlight.delete(name);
+        this.backoffUntil.set(name, this.now() + this.baseBackoffMs);
       }
     }
   }
 
   isAvailable(name: string): boolean {
-    const until = this.backoffUntil.get(name);
-    if (until === undefined) {
-      return true;
-    }
-
-    if (until > Date.now()) {
-      return false;
-    }
-
-    this.backoffUntil.delete(name);
+    this.advanceIfExpired(name);
+    const state = this.states.get(name) ?? "closed";
+    if (state === "open") return false;
+    if (state === "half-open") return !this.probeInFlight.has(name);
     return true;
   }
 
+  /**
+   * Acquires permission to execute a request against the provider.
+   * In half-open state, only a single concurrent probe is permitted.
+   */
+  tryAcquire(name: string): boolean {
+    this.advanceIfExpired(name);
+    const state = this.states.get(name) ?? "closed";
+    if (state === "open") return false;
+    if (state === "half-open") {
+      if (this.probeInFlight.has(name)) return false;
+      this.probeInFlight.add(name);
+      return true;
+    }
+    return true;
+  }
+
+  /**
+   * Releases an in-flight half-open probe slot without recording a failure
+   * (for example, when a provider returns a valid HTTP 200 with 0 results).
+   */
+  releaseProbe(name: string): void {
+    this.probeInFlight.delete(name);
+  }
+
   getSnapshot(name: string): ProviderHealthSnapshot {
+    const available = this.isAvailable(name);
+    const state = this.states.get(name) ?? "closed";
     const attempts = this.history.get(name) ?? [];
     const recentSuccesses = attempts.filter(Boolean).length;
     const backoffUntil = this.backoffUntil.get(name);
-    const backoffRemainingMs = backoffUntil === undefined ? 0 : Math.max(0, backoffUntil - Date.now());
+    const backoffRemainingMs = backoffUntil === undefined ? 0 : Math.max(0, Math.round(backoffUntil - this.now()));
 
     return {
-      available: this.isAvailable(name),
+      state,
+      available,
       recentAttempts: attempts.length,
       recentSuccesses,
       recentFailures: attempts.length - recentSuccesses,

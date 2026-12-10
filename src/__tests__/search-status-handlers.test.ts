@@ -121,6 +121,94 @@ describe("web_search handler", () => {
     const jsonResult = await search({ query: "example", format: "json" });
     expect(text(jsonResult)).not.toContain("this exact query was answered before");
   });
+
+  it("falls back past providers that ignore site: in fallback strategy", async () => {
+    const first = {
+      name: "first",
+      execute: vi.fn(async () => [hit("https://unrelated.example/page")]),
+    };
+    const second = {
+      name: "second",
+      execute: vi.fn(async () => [hit("https://react.dev/hooks")]),
+    };
+    const search = createSearchHandler(deps({ providers: () => [first, second] }));
+
+    const result = await search({ query: "hooks", domain: "react.dev", strategy: "fallback", format: "json" });
+    expect(result.isError).toBeUndefined();
+    expect(first.execute).toHaveBeenCalledTimes(1);
+    expect(second.execute).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(text(result)).results.map((r: SearchResultItem) => r.url)).toEqual(["https://react.dev/hooks"]);
+  });
+
+  it("ranks results before selecting deep fetch URLs and uses CrossEncoderReranker on 0-page fallback", async () => {
+    const fetchedUrls: string[] = [];
+    const scorer = vi.fn(async (_query: string, texts: string[]) =>
+      texts.map((entry) => (entry.includes("best") ? 0.99 : entry.includes("second") ? 0.8 : 0.1)),
+    );
+    const reranker = { asScorer: () => scorer } as unknown as SearchToolDeps["reranker"];
+    const providers: SearchProvider[] = [
+      {
+        name: "mock",
+        execute: async () => [
+          { title: "noise 1", url: "https://a.example/noise-1", snippet: "irrelevant", source: "mock" },
+          { title: "noise 2", url: "https://a.example/noise-2", snippet: "irrelevant", source: "mock" },
+          { title: "best match", url: "https://a.example/best", snippet: "best answer", source: "mock" },
+          { title: "second match", url: "https://a.example/second", snippet: "second answer", source: "mock" },
+        ],
+      },
+    ];
+
+    const search = createSearchHandler(
+      deps({
+        providers: () => providers,
+        reranker,
+        fetchPage: async (url) => {
+          fetchedUrls.push(url);
+          return null;
+        },
+      }),
+    );
+
+    const result = await search({ query: "best answer", deep: true, max_results: 3, format: "json" });
+    expect(fetchedUrls).toEqual(["https://a.example/best", "https://a.example/second"]);
+    expect(scorer).toHaveBeenCalledTimes(1);
+    const payload = JSON.parse(text(result));
+    expect(payload.results.map((r: SearchResultItem) => r.url)).toEqual([
+      "https://a.example/best",
+      "https://a.example/second",
+      "https://a.example/noise-1",
+    ]);
+  });
+
+  it("executes expand_query variants concurrently", async () => {
+    let active = 0;
+    let maxActive = 0;
+    const providers: SearchProvider[] = [
+      {
+        name: "mock",
+        execute: async (query) => {
+          active += 1;
+          maxActive = Math.max(maxActive, active);
+          await new Promise((resolve) => setTimeout(resolve, 25));
+          active -= 1;
+          return [hit(`https://a.example/${encodeURIComponent(query)}`)];
+        },
+      },
+    ];
+
+    const search = createSearchHandler(deps({ providers: () => providers }));
+    await search({ query: "db backup", expand_query: true, format: "json" });
+    expect(maxActive).toBeGreaterThan(1);
+  });
+
+  it("starts the filters trace stage before ending it", async () => {
+    const { SearchTrace } = await import("../observability/search-trace.js");
+    const startSpy = vi.spyOn(SearchTrace.prototype, "startStage");
+    const search = createSearchHandler(deps());
+    await search({ query: "example" });
+    expect(startSpy).toHaveBeenCalledWith("filters");
+    startSpy.mockRestore();
+  });
 });
 
 describe("SearchTraceHistory", () => {
