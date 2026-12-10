@@ -48,7 +48,7 @@
     "url": "https://github.com/kefyusuf/search-memory-mcp/issues"
   },
   "engines": {
-    "node": ">=20.9.0 <26"
+    "node": ">=22.22.2 <26"
   },
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('build', { recursive: true, force: true })\"",
@@ -78,7 +78,6 @@
     "eval:quality": "node scripts/eval-quality.mjs",
     "benchmark:providers": "node scripts/benchmark-providers.mjs",
     "prepack": "npm run build",
-    "postinstall": "playwright install chromium || node -e \"process.exit(0)\"",
     "docker:build": "docker compose build",
     "docker:up": "docker compose up"
   },
@@ -101,9 +100,9 @@
     "zod": "^4.6.7"
   },
   "overrides": {
-    "adm-zip": "0.6.1",
-    "cross-spawn": "7.1.1",
-    "sharp": "0.35.5"
+    "adm-zip": ">=0.6.1",
+    "cross-spawn": ">=7.1.1",
+    "sharp": ">=0.35.5"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.7",

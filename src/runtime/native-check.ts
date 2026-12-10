@@ -1,13 +1,18 @@
 import Database from "better-sqlite3";
 
-const MIN_MAJOR = 20;
+const MIN_MAJOR = 22;
+const MIN_MINOR = 22;
+const MIN_PATCH = 2;
 const MAX_MAJOR = 25;
 const DOCKER_IMAGE = "ghcr.io/kefyusuf/search-memory-mcp:latest";
 
-/** Node versions that have better-sqlite3 prebuilt binaries: 20.9 through 25. */
+/** Node versions supported by package.json engines (>=22.22.2 <26, aligned with jsdom 31 and better-sqlite3 v13). */
 export function isSupportedNodeVersion(version: string): boolean {
-  const [major, minor] = version.replace(/^v/, "").split(".").map(Number);
-  if (major === MIN_MAJOR) return minor >= 9;
+  const [major, minor = 0, patch = 0] = version.replace(/^v/, "").split(".").map(Number);
+  if (major === MIN_MAJOR) {
+    if (minor !== MIN_MINOR) return minor > MIN_MINOR;
+    return patch >= MIN_PATCH;
+  }
   return major > MIN_MAJOR && major <= MAX_MAJOR;
 }
 
@@ -29,7 +34,7 @@ export function checkSqliteBinding({
     const reason = error instanceof Error ? error.message.split("\n")[0] : String(error);
     const lines = ["Search Memory MCP could not load its SQLite module (better-sqlite3).", `Reason: ${reason}`, ""];
     if (!isSupportedNodeVersion(nodeVersion)) {
-      lines.push(`Node ${nodeVersion} is not supported. Use Node 24 (supported: 20.9 to 25), then reinstall.`, "");
+      lines.push(`Node ${nodeVersion} is not supported. Use Node 24 (supported: 22.22.2 to 25), then reinstall.`, "");
     }
     lines.push(
       "better-sqlite3 v13+ bundles prebuilt N-API binaries for supported Node versions (no install scripts needed).",

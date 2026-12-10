@@ -29,7 +29,16 @@ jobs:
 
       - run: npm ci
 
-      - run: npx playwright install chromium
+      - name: Cache Playwright Chromium
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-linux-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
 
       - run: npm run build
 
@@ -131,11 +140,6 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      # The runner image converts LF to CRLF on checkout by default, which breaks
-      # fixture expectations and Biome format:check; tests run against LF content.
-      - name: Disable git line-ending conversion
-        run: git config --global core.autocrlf false
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -145,7 +149,16 @@ jobs:
 
       - run: npm ci
 
-      - run: npx playwright install chromium
+      - name: Cache Playwright Chromium
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/AppData/Local/ms-playwright
+          key: playwright-windows-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
 
       - run: npm run build
 

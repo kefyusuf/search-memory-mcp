@@ -3,11 +3,13 @@ import { checkSqliteBinding, isSupportedNodeVersion } from "../runtime/native-ch
 
 describe("isSupportedNodeVersion", () => {
   it.each([
-    ["v20.9.0", true],
-    ["v22.11.0", true],
+    ["v22.22.2", true],
+    ["v22.23.0", true],
     ["v24.3.0", true],
     ["v25.1.0", true],
-    ["v20.8.1", false],
+    ["v22.22.1", false],
+    ["v22.11.0", false],
+    ["v20.9.0", false],
     ["v18.20.0", false],
     ["v26.8.2", false],
   ])("%s -> %s", (version, supported) => {
