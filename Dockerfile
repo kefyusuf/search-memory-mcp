@@ -24,11 +24,8 @@ RUN --mount=type=secret,id=build_ca \
   && npx playwright install --with-deps chromium \
   && npm cache clean --force
 
-# Initialize the required native binding skipped by npm ci --ignore-scripts.
-RUN --mount=type=secret,id=build_ca \
-  if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi \
-  && npm rebuild better-sqlite3 \
-  && npm cache clean --force
+# better-sqlite3 v13+ bundles prebuilt N-API binaries; verify the binding loads cleanly.
+RUN node -e "import('better-sqlite3').then(({ default: Database }) => new Database(':memory:').close())"
 
 COPY --from=build /app/build ./build
 
