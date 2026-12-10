@@ -1,4 +1,4 @@
-import { strFromU8, unzipSync } from "fflate";
+import { strFromU8, Unzip, UnzipInflate, UnzipPassThrough } from "fflate";
 import { JSDOM } from "jsdom";
 import TurndownService from "turndown";
 import { extractText, getDocumentProxy, getMeta } from "unpdf";
@@ -27,6 +27,8 @@ export type ExtractionLimits = {
   maxExpandedBytes?: number;
   /** Extracted text is cut to this many characters. */
   maxChars?: number;
+  /** Maximum number of deduplicated EPUB spine chapters parsed. */
+  maxEpubChapters?: number;
 };
 
 export class DocumentExtractionError extends Error {
@@ -43,7 +45,13 @@ const DEFAULT_LIMITS: Required<ExtractionLimits> = {
   maxBytes: 25 * 1024 * 1024,
   maxExpandedBytes: 100 * 1024 * 1024,
   maxChars: 2_000_000,
+  maxEpubChapters: 200,
 };
+
+const STREAM_CHUNK_BYTES = 16 * 1024;
+const MAX_ARCHIVE_ENTRIES = 5_000;
+const SKIPPED_ARCHIVE_ASSET =
+  /(?:^word\/media\/|\.(?:png|jpe?g|gif|webp|bmp|ico|svg|ttf|otf|woff2?|eot|mp3|mp4|m4a|ogg|wav|webm|avi|mov|css|js|pdf|zip)$)/i;
 
 const WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const DC_NS = "http://purl.org/dc/elements/1.1/";
@@ -52,12 +60,12 @@ const HTML_EXTENSIONS = /\.(html?|xhtml)$/i;
 
 /** Extracts readable text from PDF, DOCX, EPUB, HTML or plain-text bytes. */
 export async function extractDocument(input: DocumentInput, limits: ExtractionLimits = {}): Promise<ExtractedDocument> {
-  const { maxBytes, maxExpandedBytes, maxChars } = { ...DEFAULT_LIMITS, ...limits };
+  const { maxBytes, maxExpandedBytes, maxChars, maxEpubChapters } = { ...DEFAULT_LIMITS, ...limits };
   if (input.data.byteLength > maxBytes) {
     throw new DocumentExtractionError("too_large", `Document is larger than ${maxBytes} bytes.`);
   }
 
-  const result = await extractByFormat(input, maxExpandedBytes);
+  const result = await extractByFormat(input, { maxExpandedBytes, maxChars, maxEpubChapters });
   const text = normalizeText(result.text).slice(0, maxChars);
   return {
     format: result.format,
@@ -67,10 +75,13 @@ export async function extractDocument(input: DocumentInput, limits: ExtractionLi
   };
 }
 
-async function extractByFormat(input: DocumentInput, maxExpandedBytes: number): Promise<ExtractedDocument> {
+async function extractByFormat(
+  input: DocumentInput,
+  limits: { maxExpandedBytes: number; maxChars: number; maxEpubChapters: number },
+): Promise<ExtractedDocument> {
   const { data, filename = "", contentType = "" } = input;
   if (startsWith(data, "%PDF-")) return extractPdf(data);
-  if (startsWith(data, "PK\u0003\u0004")) return extractArchive(data, maxExpandedBytes);
+  if (startsWith(data, "PK\u0003\u0004")) return extractArchive(data, limits);
   if (/html/i.test(contentType) || HTML_EXTENSIONS.test(filename)) return extractHtml(strFromU8(data));
   if (/^text\//i.test(contentType) || /json/i.test(contentType) || TEXT_EXTENSIONS.test(filename)) {
     return { format: "text", text: strFromU8(data) };
@@ -95,9 +106,10 @@ function normalizeText(text: string): string {
 }
 
 async function extractPdf(data: Uint8Array): Promise<ExtractedDocument> {
+  let pdf: Awaited<ReturnType<typeof getDocumentProxy>> | null = null;
   try {
     // pdf.js may detach the buffer it is given; keep the caller's bytes intact.
-    const pdf = await getDocumentProxy(new Uint8Array(data));
+    pdf = await getDocumentProxy(new Uint8Array(data));
     const [{ text }, meta] = await Promise.all([
       extractText(pdf, { mergePages: false }),
       getMeta(pdf).catch(() => ({ info: {} as Record<string, unknown> })),
@@ -111,62 +123,163 @@ async function extractPdf(data: Uint8Array): Promise<ExtractedDocument> {
       "invalid_document",
       `Could not read PDF: ${error instanceof Error ? error.message : String(error)}`,
     );
+  } finally {
+    if (pdf) {
+      await pdf.cleanup?.().catch(() => {});
+      const maybeDestroyable = pdf as unknown as {
+        destroy?: () => Promise<void>;
+        loadingTask?: { destroy?: () => Promise<void> };
+      };
+      if (typeof maybeDestroyable.destroy === "function") {
+        await maybeDestroyable.destroy().catch(() => {});
+      } else {
+        await maybeDestroyable.loadingTask?.destroy?.().catch(() => {});
+      }
+    }
   }
 }
 
-/** Unzips only the entries `wanted` accepts, refusing archives that expand past the limit. */
-function unzipEntries(
-  data: Uint8Array,
-  wanted: (name: string) => boolean,
-  maxExpandedBytes: number,
-): Record<string, Uint8Array> {
-  let expanded = 0;
-  try {
-    return unzipSync(data, {
-      filter: (file) => {
-        if (!wanted(file.name)) return false;
-        expanded += file.originalSize;
-        if (expanded > maxExpandedBytes) {
-          throw new DocumentExtractionError("too_large", `Archive expands beyond ${maxExpandedBytes} bytes.`);
+function concatChunks(chunks: Uint8Array[], totalBytes: number): Uint8Array {
+  if (chunks.length === 1) return chunks[0];
+  const out = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+
+/**
+ * Streaming single-pass ZIP extraction that counts actual emitted bytes rather
+ * than trusting central-directory/local-header `originalSize` fields. Aborts
+ * fail-closed as soon as total expanded output exceeds `maxExpandedBytes`.
+ */
+function unzipArchiveSinglePass(data: Uint8Array, maxExpandedBytes: number): Record<string, Uint8Array> {
+  const entries: Record<string, Uint8Array> = Object.create(null);
+  let totalExpanded = 0;
+  let entryCount = 0;
+  let pendingEntries = 0;
+  let fatalError: DocumentExtractionError | null = null;
+
+  const unzipper = new Unzip((file) => {
+    if (fatalError) return;
+    entryCount += 1;
+    if (entryCount > MAX_ARCHIVE_ENTRIES) {
+      fatalError = new DocumentExtractionError(
+        "too_large",
+        `Archive contains more than ${MAX_ARCHIVE_ENTRIES} entries.`,
+      );
+      throw fatalError;
+    }
+    if (file.name.endsWith("/") || SKIPPED_ARCHIVE_ASSET.test(file.name)) {
+      return;
+    }
+
+    const chunks: Uint8Array[] = [];
+    let fileBytes = 0;
+    pendingEntries += 1;
+
+    file.ondata = (err, chunk, final) => {
+      if (fatalError) return;
+      if (err) {
+        fatalError = new DocumentExtractionError("invalid_document", `Could not read archive: ${err.message}`);
+        throw fatalError;
+      }
+      if (chunk && chunk.byteLength > 0) {
+        totalExpanded += chunk.byteLength;
+        if (totalExpanded > maxExpandedBytes) {
+          fatalError = new DocumentExtractionError("too_large", `Archive expands beyond ${maxExpandedBytes} bytes.`);
+          throw fatalError;
         }
-        return true;
-      },
-    });
+        chunks.push(chunk);
+        fileBytes += chunk.byteLength;
+      }
+      if (final) {
+        entries[file.name] = concatChunks(chunks, fileBytes);
+        pendingEntries -= 1;
+      }
+    };
+
+    try {
+      file.start();
+    } catch (error) {
+      if (error instanceof DocumentExtractionError) {
+        fatalError = error;
+        throw error;
+      }
+      fatalError = new DocumentExtractionError(
+        "invalid_document",
+        `Could not read archive: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      throw fatalError;
+    }
+  });
+
+  unzipper.register(UnzipPassThrough);
+  unzipper.register(UnzipInflate);
+
+  try {
+    for (let offset = 0; offset < data.byteLength; offset += STREAM_CHUNK_BYTES) {
+      if (fatalError) break;
+      const end = Math.min(offset + STREAM_CHUNK_BYTES, data.byteLength);
+      const isFinal = end === data.byteLength;
+      unzipper.push(data.subarray(offset, end), isFinal);
+    }
   } catch (error) {
+    if (fatalError) throw fatalError;
     if (error instanceof DocumentExtractionError) throw error;
     throw new DocumentExtractionError(
       "invalid_document",
       `Could not read archive: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
+
+  if (fatalError) throw fatalError;
+  if (entryCount === 0 || pendingEntries !== 0) {
+    throw new DocumentExtractionError(
+      "invalid_document",
+      "Could not read archive: incomplete or malformed ZIP stream.",
+    );
+  }
+  return entries;
 }
 
-function extractArchive(data: Uint8Array, maxExpandedBytes: number): ExtractedDocument {
-  const index = unzipEntries(data, (name) => name === "mimetype" || name === "word/document.xml", maxExpandedBytes);
-  if (index["word/document.xml"]) return extractDocx(data, maxExpandedBytes);
-  if (index.mimetype && strFromU8(index.mimetype).trim() === "application/epub+zip")
-    return extractEpub(data, maxExpandedBytes);
+function extractArchive(
+  data: Uint8Array,
+  limits: { maxExpandedBytes: number; maxChars: number; maxEpubChapters: number },
+): ExtractedDocument {
+  const entries = unzipArchiveSinglePass(data, limits.maxExpandedBytes);
+  if (entries["word/document.xml"]) return extractDocxFromEntries(entries);
+  if (entries.mimetype && strFromU8(entries.mimetype).trim() === "application/epub+zip") {
+    return extractEpubFromEntries(entries, limits.maxChars, limits.maxEpubChapters);
+  }
   throw new DocumentExtractionError("unsupported_format", "ZIP archive is not a DOCX or EPUB document.");
 }
 
-function parseXml(xml: string): Document {
-  return new JSDOM(xml, { contentType: "text/xml" }).window.document;
+function withXmlDocument<T>(xml: string, fn: (document: Document) => T): T {
+  const dom = new JSDOM(xml, { contentType: "text/xml" });
+  try {
+    return fn(dom.window.document);
+  } finally {
+    dom.window.close();
+  }
 }
 
-function extractDocx(data: Uint8Array, maxExpandedBytes: number): ExtractedDocument {
-  const files = unzipEntries(
-    data,
-    (name) => name === "word/document.xml" || name === "docProps/core.xml",
-    maxExpandedBytes,
+function extractDocxFromEntries(entries: Record<string, Uint8Array>): ExtractedDocument {
+  const paragraphs = withXmlDocument(strFromU8(entries["word/document.xml"]), (document) =>
+    [...document.getElementsByTagNameNS(WORD_NS, "p")]
+      .map((paragraph) =>
+        [...paragraph.getElementsByTagNameNS(WORD_NS, "t")].map((node) => node.textContent ?? "").join(""),
+      )
+      .filter((text) => text.trim().length > 0),
   );
-  const document = parseXml(strFromU8(files["word/document.xml"]));
-  const paragraphs = [...document.getElementsByTagNameNS(WORD_NS, "p")]
-    .map((paragraph) =>
-      [...paragraph.getElementsByTagNameNS(WORD_NS, "t")].map((node) => node.textContent ?? "").join(""),
-    )
-    .filter((text) => text.trim().length > 0);
-  const core = files["docProps/core.xml"] ? parseXml(strFromU8(files["docProps/core.xml"])) : null;
-  const title = core?.getElementsByTagNameNS(DC_NS, "title")[0]?.textContent?.trim() || undefined;
+  const title = entries["docProps/core.xml"]
+    ? withXmlDocument(
+        strFromU8(entries["docProps/core.xml"]),
+        (core) => core.getElementsByTagNameNS(DC_NS, "title")[0]?.textContent?.trim() || undefined,
+      )
+    : undefined;
   return { format: "docx", title, text: paragraphs.join("\n\n") };
 }
 
@@ -180,43 +293,66 @@ function resolvePath(base: string, href: string): string {
   return resolved.join("/");
 }
 
-function extractEpub(data: Uint8Array, maxExpandedBytes: number): ExtractedDocument {
-  const container = unzipEntries(data, (name) => name === "META-INF/container.xml", maxExpandedBytes)[
-    "META-INF/container.xml"
-  ];
-  const opfPath =
-    container && parseXml(strFromU8(container)).getElementsByTagName("rootfile")[0]?.getAttribute("full-path");
+function extractEpubFromEntries(
+  entries: Record<string, Uint8Array>,
+  maxChars: number,
+  maxEpubChapters: number,
+): ExtractedDocument {
+  const container = entries["META-INF/container.xml"];
+  const opfPath = container
+    ? withXmlDocument(strFromU8(container), (doc) => doc.getElementsByTagName("rootfile")[0]?.getAttribute("full-path"))
+    : null;
   if (!opfPath) throw new DocumentExtractionError("invalid_document", "EPUB has no package document.");
 
-  const opfData = unzipEntries(data, (name) => name === opfPath, maxExpandedBytes)[opfPath];
+  const opfData = entries[opfPath];
   if (!opfData) throw new DocumentExtractionError("invalid_document", "EPUB package document is missing.");
-  const opf = parseXml(strFromU8(opfData));
-  const title = opf.getElementsByTagNameNS(DC_NS, "title")[0]?.textContent?.trim() || undefined;
-  const manifest = new Map(
-    [...opf.getElementsByTagName("item")].map((item) => [item.getAttribute("id"), item.getAttribute("href")]),
-  );
-  const chapterPaths = [...opf.getElementsByTagName("itemref")]
-    .map((ref) => manifest.get(ref.getAttribute("idref")))
-    .filter((href): href is string => Boolean(href))
-    .map((href) => resolvePath(opfPath, href));
 
-  const wanted = new Set(chapterPaths);
-  const chapters = unzipEntries(data, (name) => wanted.has(name), maxExpandedBytes);
-  const text = chapterPaths
-    .map((path) => (chapters[path] ? htmlToMarkdown(strFromU8(chapters[path])).text : ""))
-    .filter(Boolean)
-    .join("\n\n");
-  return { format: "epub", title, text };
+  const { title, chapterPaths } = withXmlDocument(strFromU8(opfData), (opf) => {
+    const docTitle = opf.getElementsByTagNameNS(DC_NS, "title")[0]?.textContent?.trim() || undefined;
+    const manifest = new Map(
+      [...opf.getElementsByTagName("item")].map((item) => [item.getAttribute("id"), item.getAttribute("href")]),
+    );
+    const seen = new Set<string>();
+    const uniquePaths: string[] = [];
+    for (const ref of opf.getElementsByTagName("itemref")) {
+      const href = manifest.get(ref.getAttribute("idref"));
+      if (!href) continue;
+      const resolved = resolvePath(opfPath, href);
+      if (seen.has(resolved)) continue;
+      seen.add(resolved);
+      uniquePaths.push(resolved);
+      if (uniquePaths.length >= maxEpubChapters) break;
+    }
+    return { title: docTitle, chapterPaths: uniquePaths };
+  });
+
+  const sections: string[] = [];
+  let totalChars = 0;
+  for (const path of chapterPaths) {
+    const raw = entries[path];
+    if (!raw) continue;
+    const chapterText = htmlToMarkdown(strFromU8(raw)).text;
+    if (!chapterText) continue;
+    sections.push(chapterText);
+    totalChars += chapterText.length + 2;
+    if (totalChars >= maxChars) break;
+  }
+  return { format: "epub", title, text: sections.join("\n\n") };
 }
 
 function htmlToMarkdown(html: string): { title?: string; text: string } {
-  const document = new JSDOM(html).window.document;
-  document.querySelectorAll("script, style, noscript").forEach((node) => {
-    node.remove();
-  });
-  const title = document.title.trim() || undefined;
-  const turndown = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced" });
-  return { title, text: turndown.turndown(document.body?.innerHTML ?? "") };
+  const dom = new JSDOM(html);
+  try {
+    const { document } = dom.window;
+    document.querySelectorAll("script, style, noscript").forEach((node) => {
+      node.remove();
+    });
+    const title = document.title.trim() || undefined;
+    const turndown = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced" });
+    return { title, text: turndown.turndown(document.body?.innerHTML ?? "") };
+  } finally {
+    dom.window.close();
+  }
 }
 
 function extractHtml(html: string): ExtractedDocument {
