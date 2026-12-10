@@ -1,3 +1,5 @@
+import { logEvent } from "./observability/logger.js";
+
 export interface TokenBucketConfig {
   maxTokens: number;
   refillRatePerSecond: number;
@@ -11,12 +13,12 @@ export class TokenBucket {
   constructor(config: TokenBucketConfig) {
     this.config = config;
     this.tokens = config.maxTokens;
-    this.lastRefill = Date.now();
+    this.lastRefill = performance.now();
   }
 
   private refill(): void {
-    const now = Date.now();
-    const elapsed = (now - this.lastRefill) / 1000;
+    const now = performance.now();
+    const elapsed = Math.max(0, (now - this.lastRefill) / 1000);
     const toAdd = elapsed * this.config.refillRatePerSecond;
     this.tokens = Math.min(this.config.maxTokens, this.tokens + toAdd);
     this.lastRefill = now;
@@ -40,12 +42,13 @@ export class TokenBucket {
 }
 
 function parseRateLimit(raw: string | undefined, defaultValue: number, label: string): TokenBucket {
-  const perMinute = raw ? parseInt(raw, 10) : defaultValue;
-  if (Number.isNaN(perMinute) || perMinute <= 0) {
-    console.error(`WARNING: ${label} env "${raw}" is invalid. Rate limiting disabled (unlimited).`);
+  const trimmed = raw?.trim();
+  const perMinute = trimmed ? Number(trimmed) : defaultValue;
+  if (!Number.isSafeInteger(perMinute) || perMinute <= 0) {
+    logEvent("warn", "invalid_rate_limit_env", { label, fallbackPerMinute: defaultValue });
     return new TokenBucket({
-      maxTokens: Number.MAX_SAFE_INTEGER,
-      refillRatePerSecond: Number.MAX_SAFE_INTEGER,
+      maxTokens: defaultValue,
+      refillRatePerSecond: defaultValue / 60,
     });
   }
   return new TokenBucket({

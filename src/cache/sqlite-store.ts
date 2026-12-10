@@ -93,8 +93,15 @@ export class SQLiteVectorStore implements IVectorStore {
           if (!names.has(name)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} TEXT NOT NULL DEFAULT 'local'`);
         }
         if (!names.has("entry_id")) this.db.exec(`ALTER TABLE ${table} ADD COLUMN entry_id TEXT`);
+        if (!names.has("namespace")) {
+          this.db.exec(`ALTER TABLE ${table} ADD COLUMN namespace TEXT NOT NULL DEFAULT 'fallback'`);
+          this.db.exec(`UPDATE ${table} SET namespace = COALESCE(json_extract(metadata, '$.namespace'), 'fallback')`);
+        }
         this.db.exec(
           `CREATE INDEX IF NOT EXISTS idx_${table}_scope ON ${table}(execution_mode, tenant_id, workspace_id)`,
+        );
+        this.db.exec(
+          `CREATE INDEX IF NOT EXISTS idx_${table}_scope_namespace ON ${table}(execution_mode, tenant_id, workspace_id, namespace)`,
         );
       }
     }
@@ -147,6 +154,7 @@ export class SQLiteVectorStore implements IVectorStore {
       ) {
         throw new InvocationError("cache_key_conflict");
       }
+      const ns = metadata.namespace ?? "fallback";
       if (this.isVecEnabled) {
         // vec0 does not support replacement; keep refresh and metadata changes atomic.
         this.db.prepare("DELETE FROM semantic_cache_vec WHERE id = ?").run(physicalId);
@@ -155,15 +163,15 @@ export class SQLiteVectorStore implements IVectorStore {
           .run(physicalId, new Float32Array(vector));
         this.db
           .prepare(
-            "INSERT OR REPLACE INTO semantic_cache_metadata(id, metadata, timestamp, execution_mode, tenant_id, workspace_id, entry_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO semantic_cache_metadata(id, metadata, timestamp, execution_mode, tenant_id, workspace_id, entry_id, namespace) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
           )
-          .run(physicalId, JSON.stringify(metadata), Date.now(), ...this.scope, id);
+          .run(physicalId, JSON.stringify(metadata), Date.now(), ...this.scope, id, ns);
       } else {
         this.db
           .prepare(
-            "INSERT OR REPLACE INTO vector_cache_fallback(id, vector, metadata, timestamp, execution_mode, tenant_id, workspace_id, entry_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO vector_cache_fallback(id, vector, metadata, timestamp, execution_mode, tenant_id, workspace_id, entry_id, namespace) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
           )
-          .run(physicalId, JSON.stringify(vector), JSON.stringify(metadata), Date.now(), ...this.scope, id);
+          .run(physicalId, JSON.stringify(vector), JSON.stringify(metadata), Date.now(), ...this.scope, id, ns);
       }
     })();
   }
@@ -176,7 +184,7 @@ export class SQLiteVectorStore implements IVectorStore {
         SELECT COALESCE(m.entry_id, m.id) AS id, vec_distance_cosine(v.embedding, ?) AS distance, m.metadata
         FROM semantic_cache_vec v JOIN semantic_cache_metadata m ON v.id = m.id
         WHERE m.execution_mode = ? AND m.tenant_id = ? AND m.workspace_id = ?
-          AND (? IS NULL OR COALESCE(json_extract(m.metadata, '$.namespace'), 'fallback') = ?)
+          AND (? IS NULL OR m.namespace = ?)
         ORDER BY distance ASC LIMIT ?
       `)
         .all(new Float32Array(vector), ...this.scope, namespace ?? null, namespace ?? null, limit) as Array<{
@@ -189,7 +197,7 @@ export class SQLiteVectorStore implements IVectorStore {
     const rows = this.db
       .prepare(`
       SELECT COALESCE(entry_id, id) AS id, vector, metadata FROM vector_cache_fallback WHERE ${this.scopeWhere}
-        AND (? IS NULL OR COALESCE(json_extract(metadata, '$.namespace'), 'fallback') = ?)
+        AND (? IS NULL OR namespace = ?)
     `)
       .all(...this.scope, namespace ?? null, namespace ?? null) as Array<{
       id: string;

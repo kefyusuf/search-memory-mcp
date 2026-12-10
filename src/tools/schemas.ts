@@ -80,7 +80,7 @@ export const ServerStatusSchema = z.object({});
 
 export const IngestDocumentSchema = z
   .object({
-    content: z.string().min(1).optional().describe("Document text to index (Markdown or plain text)."),
+    content: z.string().min(1).max(2_000_000).optional().describe("Document text to index (Markdown or plain text)."),
     path: z
       .string()
       .min(1)
@@ -113,7 +113,7 @@ export const ListIndexSchema = z.object({
 });
 
 export const RememberSchema = z.object({
-  text: z.string().min(1).describe("Short fact or note to remember for later turns."),
+  text: z.string().min(1).max(10_000).describe("Short fact or note to remember for later turns."),
   topic: z.string().optional().describe("Optional topic label for grouping."),
   tags: z.array(z.string()).optional().describe("Optional tags for search."),
   session: z.string().optional().describe("Optional session id to scope the note."),

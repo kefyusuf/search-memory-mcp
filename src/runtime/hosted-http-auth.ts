@@ -173,6 +173,7 @@ export function createHostedHttpAuthHandler(options: HostedHttpAuthOptions) {
     const timer = setTimeout(() => {
       controller.abort();
       fail(504, "deadline_exceeded");
+      if (!request.destroyed) request.destroy();
     }, timeoutMs);
     timer.unref();
     try {
