@@ -1,0 +1,17 @@
+# Enforce LF line endings across platforms so Biome format:check and fixtures behave identically on Windows, macOS, and Linux.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.docx binary
+*.epub binary
+*.zip binary
+*.db binary
+*.db-wal binary
+*.db-shm binary
+*.sqlite binary
