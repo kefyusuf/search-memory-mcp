@@ -5,7 +5,8 @@
   "description": "Free web search and long-term memory for AI assistants. No API keys; data stays local.",
   "repository": {
     "url": "https://github.com/kefyusuf/search-memory-mcp",
-    "source": "github"
+    "source": "github",
+    "id": "1408815836"
   },
   "version": "1.2.0",
   "packages": [

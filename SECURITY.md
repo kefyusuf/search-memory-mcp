@@ -2,7 +2,13 @@
 
 ## Supported Versions
 
-Security fixes are handled on the default branch until the project publishes versioned release branches.
+Releases follow semantic versioning via `v*` git tags published to npm and GHCR. Security fixes are released on the latest published minor line (`main`); older minor versions are not backported — users should upgrade to the latest release.
+
+| Version | Supported          | Notes                                                 |
+| ------- | ------------------ | ----------------------------------------------------- |
+| `1.2.x` | :white_check_mark: | Current published minor line; receives security fixes |
+| `1.1.x` | :x:                | Upgrade to `1.2.x`                                    |
+| `1.0.x` | :x:                | Upgrade to `1.2.x`                                    |
 
 ## Reporting a Vulnerability
 
