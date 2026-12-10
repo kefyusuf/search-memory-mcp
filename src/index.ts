@@ -196,6 +196,7 @@ export class WebSearchServer {
       fetchWaitUntil: this.fetchWaitUntil,
       readerFallbackUrl: validateReaderFallbackUrl(process.env.READER_FALLBACK_URL, "READER_FALLBACK_URL"),
       detectIntent: this.enableCrosslingual ? (text) => this.cache.detectIntent(text) : null,
+      respectRobotsTxt: getEnvBool("RESPECT_ROBOTS_TXT", false),
     });
 
     this.setupProviders();

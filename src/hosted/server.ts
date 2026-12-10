@@ -73,6 +73,9 @@ import { logEvent } from "../observability/logger.js";
 import { MetricsRegistry } from "../observability/metrics.js";
 import { drainHttpServer } from "../runtime/graceful-close.js";
 import { closeGuardedHttpAgents } from "../security/guarded-fetch.js";
+import { HostCooldownTracker } from "../security/politeness.js";
+import { RobotsChecker } from "../security/robots.js";
+import { parseEnvBool } from "../runtime/env.js";
 import { SERVER_VERSION } from "../version.js";
 
 function requireEnv(name: string, validate?: (value: string) => boolean): string {
@@ -278,6 +281,9 @@ const fetchLimiterFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) 
   scopeFetchLimiters.get(serializeScopeKey(context.tenantId, context.workspaceId), () => createFetchRateLimiter());
 const searchCacheFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
   new SemanticCache(embeddingProvider, new SQLiteVectorStore(appDb, { context, db: sharedDb }), 0.75, intentDetector);
+const sharedRobotsChecker = new RobotsChecker();
+const sharedHostCooldowns = new HostCooldownTracker();
+const hostedRespectRobotsTxt = parseEnvBool(process.env.RESPECT_ROBOTS_TXT, true);
 const fetcherFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
   new ContentFetcher({
     cache: searchCacheFor(context),
@@ -287,6 +293,9 @@ const fetcherFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
     detectIntent: null,
     pageCache: sharedPageCache,
     pageCacheKeyPrefix: `${serializeScopeKey(context.tenantId, context.workspaceId)}\0`,
+    respectRobotsTxt: hostedRespectRobotsTxt,
+    robotsChecker: sharedRobotsChecker,
+    hostCooldowns: sharedHostCooldowns,
   });
 
 const memoryHandlers = {

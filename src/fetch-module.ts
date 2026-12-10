@@ -17,6 +17,8 @@ import { parseEnvBool } from "./runtime/env.js";
 import { logEvent, redactUrl } from "./observability/logger.js";
 import { combineTimeoutSignal, InvocationError, throwIfAborted } from "./runtime/request-context.js";
 import { SingleFlight } from "./runtime/single-flight.js";
+import { HostCooldownTracker, parseRetryAfterMs } from "./security/politeness.js";
+import { RobotsChecker } from "./security/robots.js";
 
 type WaitUntilMode = "domcontentloaded" | "networkidle";
 
@@ -51,8 +53,10 @@ type BrowserFetchResult =
 
 type HttpFetchResult =
   | { kind: "html"; html: string; buffer: Buffer }
+  | { kind: "rss"; url: string; text: string }
   | { kind: "document"; data: Uint8Array; contentType: string; url: string }
   | { kind: "response_too_large" }
+  | { kind: "rate_limited" }
   | { kind: "blocked" }
   | null;
 
@@ -107,6 +111,12 @@ type ContentFetcherOptions = {
   pageCache?: LRUCache<string, FetchArticle>;
   /** Optional prefix when sharing a single byte-bounded pageCache across scopes. */
   pageCacheKeyPrefix?: string;
+  /** Honor RFC 9309 robots.txt rules before fetching pages (default true in hosted mode). */
+  respectRobotsTxt?: boolean;
+  /** Optional shared RobotsChecker instance. */
+  robotsChecker?: RobotsChecker;
+  /** Optional shared per-host cooldown tracker for 429/Retry-After responses. */
+  hostCooldowns?: HostCooldownTracker;
 };
 
 const DOCUMENT_CONTENT_TYPES =
@@ -235,6 +245,10 @@ export class ContentFetcher {
   private readonly ownsPageCache: boolean;
   private readonly pageCacheKeyPrefix: string;
   private readonly inflightFetches = new SingleFlight<FetchContentResult>();
+  private readonly respectRobotsTxt: boolean;
+  private readonly robotsChecker: RobotsChecker;
+  private readonly hostCooldowns: HostCooldownTracker;
+  private readonly negativeProbes = new LRUCache<string, true>({ max: 500, ttl: 10 * 60 * 1000 });
 
   constructor(options: ContentFetcherOptions) {
     this.cache = options.cache;
@@ -270,6 +284,9 @@ export class ContentFetcher {
     });
     this.ownsPageCache = !options.pageCache;
     this.pageCacheKeyPrefix = options.pageCacheKeyPrefix ?? "";
+    this.respectRobotsTxt = options.respectRobotsTxt ?? false;
+    this.robotsChecker = options.robotsChecker ?? new RobotsChecker();
+    this.hostCooldowns = options.hostCooldowns ?? new HostCooldownTracker();
     this.pageCache =
       options.pageCache ??
       new LRUCache<string, FetchArticle>({
@@ -357,6 +374,18 @@ export class ContentFetcher {
     }
     throwIfAborted(signal);
 
+    if (this.respectRobotsTxt && !(await this.robotsChecker.isAllowed(url, signal))) {
+      logEvent("info", "robots_txt_disallowed", { url: redactUrl(url) });
+      return { kind: "error", reason: "blocked_url" };
+    }
+    throwIfAborted(signal);
+
+    const targetHost = safeHostname(url);
+    if (targetHost && this.hostCooldowns.isCoolingDown(targetHost)) {
+      logEvent("info", "host_cooldown_active", { host: targetHost });
+      return { kind: "error", reason: "fetch_failed" };
+    }
+
     if (options.allowPageCache) {
       const cachedPage = this.pageCache.get(`${this.pageCacheKeyPrefix}${url}`);
       if (cachedPage) {
@@ -390,8 +419,16 @@ export class ContentFetcher {
         return { kind: "error", reason: "blocked_url" };
       }
 
-      if (httpResult?.kind === "response_too_large") {
+      if (httpResult?.kind === "response_too_large" || httpResult?.kind === "rate_limited") {
         return { kind: "error", reason: "fetch_failed" };
+      }
+
+      if (httpResult?.kind === "rss") {
+        const rssArticle = this.parseRssToArticle(httpResult.text, url, httpResult.url);
+        if (rssArticle) {
+          await this.persistArticle(rssArticle, options);
+          return { kind: "article", article: rssArticle, source: "rss" };
+        }
       }
 
       if (httpResult?.kind === "document") {
@@ -403,7 +440,7 @@ export class ContentFetcher {
         return { kind: "article", article: documentArticle, source: "http" };
       }
 
-      if (httpResult) {
+      if (httpResult?.kind === "html") {
         const parsedArticle = this.parseHtmlToArticle(httpResult.html, url);
         if (parsedArticle) {
           await this.persistArticle(parsedArticle, options);
@@ -706,10 +743,14 @@ export class ContentFetcher {
 
     for (const candidate of candidates) {
       throwIfAborted(signal);
+      if (this.negativeProbes.has(candidate)) continue;
       const result = await this.fetchText(candidate, "text/markdown,text/plain,*/*", signal);
       if (result?.kind === "blocked") return "blocked";
       if (result?.kind === "response_too_large") return "response_too_large";
-      if (!result || result.text.trim().length < 20) continue;
+      if (!result || result.text.trim().length < 20) {
+        this.negativeProbes.set(candidate, true);
+        continue;
+      }
 
       return this.parseMarkdownToArticle(result.text, url, result.url);
     }
@@ -822,6 +863,13 @@ export class ContentFetcher {
         throwIfAborted(signal);
 
         let response = await httpGet(currentUrl, BROWSER_HEADERS, signal);
+        const retryAfterMs = parseRetryAfterMs(response.headers.get("retry-after"));
+        if (response.status === 429 || (CHALLENGE_STATUSES.has(response.status) && retryAfterMs !== null)) {
+          const host = safeHostname(currentUrl);
+          if (host) this.hostCooldowns.setCooldown(host, retryAfterMs ?? 60_000);
+          await response.body?.cancel().catch(() => {});
+          return { kind: "rate_limited" };
+        }
         if (CHALLENGE_STATUSES.has(response.status)) {
           // Bot challenges (e.g. Cloudflare) often target a browser User-Agent that lacks
           // the rest of a real browser's fingerprint; a plain client may be let through.
@@ -853,6 +901,16 @@ export class ContentFetcher {
         if (response.ok && isDocumentResponse(contentType, currentUrl)) {
           const data = await readLimitedBody(response, this.maxDocumentBytes, signal);
           return data ? { kind: "document", data, contentType, url: currentUrl } : { kind: "response_too_large" };
+        }
+
+        if (response.ok && /(?:application\/(?:rss|atom)\+xml|text\/xml|application\/xml)/i.test(contentType)) {
+          const data = await readLimitedBody(response, this.maxTextBytes, signal);
+          if (!data) return { kind: "response_too_large" };
+          const text = new TextDecoder().decode(data);
+          if (looksLikeFeed(text)) {
+            return { kind: "rss", url: currentUrl, text };
+          }
+          return null;
         }
 
         if (!response.ok || !contentType.includes("text/html")) {
@@ -1049,6 +1107,14 @@ function toGitHubRawCandidates(url: string): string[] {
   return [];
 }
 
+function safeHostname(url: string): string | null {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 function toRssCandidates(url: string): string[] {
   let parsed: URL;
   try {
@@ -1058,25 +1124,17 @@ function toRssCandidates(url: string): string[] {
   }
 
   const pathname = parsed.pathname.toLowerCase();
-  const shouldProbe =
+  // Only treat URLs that already look like feeds as RSS candidates; never
+  // speculatively probe unrelated root paths on ordinary blog/news pages.
+  const isFeedUrl =
     pathname.endsWith(".xml") ||
+    pathname.endsWith(".rss") ||
+    pathname.endsWith(".atom") ||
     pathname.includes("/feed") ||
     pathname.includes("/rss") ||
-    /\/(blog|news|articles|posts?)\/?$/.test(pathname);
+    pathname.includes("/atom");
 
-  if (!shouldProbe) return [];
-
-  const rootCandidates = ["/feed.xml", "/rss.xml", "/atom.xml", "/feed/", "/rss/", "/index.xml"].map((path) => {
-    const candidate = new URL(parsed.toString());
-    candidate.pathname = path;
-    candidate.search = "";
-    candidate.hash = "";
-    return candidate.toString();
-  });
-
-  return [parsed.toString(), ...rootCandidates].filter(
-    (candidate, index, values) => values.indexOf(candidate) === index,
-  );
+  return isFeedUrl ? [parsed.toString()] : [];
 }
 
 function stripMarkdown(text: string): string {

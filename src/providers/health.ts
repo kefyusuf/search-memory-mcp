@@ -118,6 +118,23 @@ export class ProviderHealthTracker {
     }
   }
 
+  /**
+   * Immediately opens the circuit for at least `retryAfterMs` when a provider
+   * returns HTTP 429/503 with a server-specified Retry-After delay (RFC 9110 §10.2.3).
+   */
+  recordRateLimit(name: string, retryAfterMs: number): void {
+    this.probeInFlight.delete(name);
+    const delay = Math.max(1_000, Math.min(this.maxBackoffMs, Math.round(retryAfterMs)));
+    this.states.set(name, "open");
+    this.backoffUntil.set(name, this.now() + delay);
+    const attempts = this.history.get(name) ?? [];
+    attempts.push(false);
+    if (attempts.length > ProviderHealthTracker.WINDOW) {
+      attempts.splice(0, attempts.length - ProviderHealthTracker.WINDOW);
+    }
+    this.history.set(name, attempts);
+  }
+
   isAvailable(name: string): boolean {
     this.advanceIfExpired(name);
     const state = this.states.get(name) ?? "closed";

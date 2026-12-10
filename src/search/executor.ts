@@ -3,6 +3,7 @@ import type { SearchProvider } from "../providers/base.js";
 import type { ProviderHealthTracker } from "../providers/health.js";
 import { InvocationError, throwIfAborted } from "../runtime/request-context.js";
 import { filterSearchResultsByDomain, type SearchLocale } from "../search-utils.js";
+import { ProviderRateLimitError } from "../security/politeness.js";
 import { removeInvisibleCharacters } from "../security/untrusted.js";
 import { fuseSearchResults } from "./fusion.js";
 import type { SearchPlan } from "./planner.js";
@@ -150,7 +151,11 @@ async function runProvider(
       healthTracker.releaseProbe(provider.name);
       throw new InvocationError("cancelled");
     }
-    healthTracker.record(provider.name, false);
+    if (error instanceof ProviderRateLimitError) {
+      healthTracker.recordRateLimit(provider.name, error.retryAfterMs);
+    } else {
+      healthTracker.record(provider.name, false);
+    }
     console.error(`Provider ${provider.name} error:`, error instanceof Error ? error.message : String(error));
     report("error", 0, attemptError(error));
     return [];

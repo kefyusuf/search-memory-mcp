@@ -440,6 +440,12 @@ All local data is stored in a single SQLite database (`CACHE_DB_PATH`, defaultin
 
 In hosted mode, `clear_cache` requires the `cache:manage` permission (plus `memory:write` when clearing notes), and operators can atomically erase all persisted data for a departed tenant or workspace via `POST /admin/workspaces/purge` (`{ "tenantId": "...", "workspaceId": "..." }`).
 
+## Scraping & Provider Terms of Service Risk
+
+- **Scraped search providers are experimental.** Free HTML-scraped providers (`duckduckgo`, `bing`, `brave` web, `google`, `yahoo`, `marginalia`) may violate search-engine Terms of Service (ToS) for automated or multi-tenant use. Users and operators bear responsibility for complying with upstream ToS.
+- **Hosted deployments should use API-key or self-hosted providers.** For any shared or commercial deployment, configure official API providers (`BRAVE_SEARCH_API_KEY`, `TAVILY_API_KEY`, `EXA_API_KEY`) or a self-hosted SearXNG instance (`SEARXNG_BASE_URL`) instead of scraping public search engines.
+- **Robots.txt & politeness.** Set `RESPECT_ROBOTS_TXT=true` (enabled by default in hosted mode) to check RFC 9309 `robots.txt` rules before fetching web pages. HTTP `429` and `Retry-After` responses trigger per-host cooldowns across HTTP, Playwright, and reader fallback paths.
+
 ## Security
 
 See `SECURITY.md` for reporting instructions and current dependency audit notes.

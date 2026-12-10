@@ -1,14 +1,14 @@
 import { existsSync } from "node:fs";
 import { chromium, type Browser, type BrowserContext } from "playwright";
 import { installChromium, launchWithAutoInstall } from "../browser-launcher.js";
+import { BROWSER_USER_AGENT } from "../providers/shared.js";
 import {
   startBrowserEgressProxy,
   type BrowserEgressProxy,
   type BrowserEgressProxyOptions,
 } from "../security/browser-egress-proxy.js";
 
-const DEFAULT_USER_AGENT =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
+const DEFAULT_USER_AGENT = BROWSER_USER_AGENT;
 const DEFAULT_MAX_CONCURRENT_PAGES = 8;
 
 export type BrowserContextLease = {
