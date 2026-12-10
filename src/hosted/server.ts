@@ -14,7 +14,6 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { importSPKI, importPKCS8, jwtVerify, SignJWT } from "jose";
 import { LRUCache } from "lru-cache";
-import { chromium, type Browser, type BrowserContext } from "playwright";
 import { Server as McpServer } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
@@ -47,8 +46,7 @@ import { createResearchHandler } from "../tools/research.js";
 import { TOOL_DEFINITIONS } from "../tools/definitions.js";
 import { MemorySchemas } from "../tools/memory.js";
 import { textResult, type ToolResult } from "../tools/types.js";
-import { launchWithAutoInstall } from "../browser-launcher.js";
-import { openGuardedBrowserContext, type BrowserEgressProxy } from "../security/browser-egress-proxy.js";
+import { BrowserManager } from "../runtime/browser-manager.js";
 import { TenantStoreCache, ScopeCache } from "./tenant-stores.js";
 import { UsageCounters } from "./usage.js";
 import { isValidAdminToken, resolveAdminBind, resolveAdminRateLimit, resolveRateLimits } from "./config.js";
@@ -126,55 +124,23 @@ const sharedProviders: SearchProvider[] = buildProviders(
     .filter(Boolean),
 );
 
-// Shared guarded browser, launched lazily only when a page needs it (same
-// pattern as the local server): Chromium + loopback egress proxy, no
-// direct-network fallback.
-let browser: Browser | null = null;
-let browserContext: BrowserContext | null = null;
-let browserContextLaunch: Promise<BrowserContext> | null = null;
-let browserLaunch: Promise<Browser> | null = null;
-let browserShuttingDown = false;
-let browserEgressProxy: BrowserEgressProxy | null = null;
-async function getBrowserContext(): Promise<BrowserContext> {
-  if (browserShuttingDown) throw new Error("Browser is shutting down");
-  if (browserContext) return browserContext;
-  browserLaunch ??= launchWithAutoInstall(() =>
-    chromium.launch({
-      headless: true,
-      args: [
-        "--disable-quic",
-        "--disable-background-networking",
-        "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-      ],
-    }),
-  ).finally(() => {
-    browserLaunch = null;
-  });
-  browser = await browserLaunch;
-  browserContextLaunch ??= (async () => {
-    const launched = await getBrowser();
-    const { context, proxy } = await openGuardedBrowserContext(launched, {
-      userAgent:
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-    });
-    if (browserShuttingDown) {
-      try {
-        await context.close();
-      } finally {
-        await proxy.close();
-      }
-      throw new Error("Browser is shutting down");
-    }
-    browserEgressProxy = proxy;
-    browserContext = context;
-    return context;
-  })().finally(() => {
-    browserContextLaunch = null;
-  });
-  return browserContextLaunch;
-}
-async function getBrowser(): Promise<Browser> {
-  return browser!;
+// Shared Chromium process + authenticated loopback egress proxy; every hosted
+// fetch receives an ephemeral isolated BrowserContext closed in finally.
+const maxConcurrentPagesRaw = Number.parseInt(process.env.HOSTED_MAX_CONCURRENT_PAGES ?? "8", 10);
+const maxConcurrentPages =
+  Number.isSafeInteger(maxConcurrentPagesRaw) && maxConcurrentPagesRaw > 0 ? maxConcurrentPagesRaw : 8;
+const browserManager = new BrowserManager({
+  isolatedContext: true,
+  autoInstall: false,
+  maxConcurrentPages,
+});
+if (process.env.HOSTED_SKIP_BROWSER_PREFLIGHT !== "1") {
+  try {
+    browserManager.assertAvailable();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
 }
 
 // Extractable import is required by the key-pair match check below; the key
@@ -236,7 +202,7 @@ const searchCacheFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =
 const fetcherFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
   new ContentFetcher({
     cache: searchCacheFor(context),
-    getBrowserContext,
+    acquireBrowserContext: () => browserManager.acquireContext(),
     fetchWaitUntil,
     readerFallbackUrl,
     detectIntent: null,
@@ -469,43 +435,9 @@ const server = createServer(
 const shuttingDownHooks: Array<() => Promise<void>> = [];
 const shuttingDown = async () => {
   console.error("Hosted MCP server shutting down...");
-  browserShuttingDown = true;
   server.closeAllConnections();
   await new Promise<void>((resolve) => server.close(() => resolve()));
-  try {
-    await browserContextLaunch;
-  } catch {
-    /* in-flight launch failed */
-  }
-  try {
-    await browserLaunch;
-  } catch {
-    /* in-flight launch failed */
-  }
-  if (browserContext) {
-    try {
-      await browserContext.close();
-    } catch {
-      /* already closed */
-    }
-    browserContext = null;
-  }
-  if (browserEgressProxy) {
-    try {
-      await browserEgressProxy.close();
-    } catch (error) {
-      console.error("Error stopping browser egress proxy:", error);
-    }
-    browserEgressProxy = null;
-  }
-  if (browser) {
-    try {
-      await browser.close();
-    } catch {
-      /* already closed */
-    }
-    browser = null;
-  }
+  await browserManager.close();
   clearInterval(cleanupTimer);
   scopePageCaches.closeAll();
   try {
