@@ -5,7 +5,6 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { pathToFileURL } from "node:url";
-import { chromium, type Browser, type BrowserContext } from "playwright";
 import { z } from "zod";
 import { TransformersEmbeddingProvider } from "./cache/embedding.js";
 import { SQLiteVectorStore } from "./cache/sqlite-store.js";
@@ -25,8 +24,7 @@ import { createLocalRequestContext, InvocationError } from "./runtime/request-co
 import { SERVER_VERSION } from "./version.js";
 import { parseEnvBool, parseMaxNotes } from "./runtime/env.js";
 import { ToolDispatcher } from "./runtime/tool-dispatcher.js";
-import { launchWithAutoInstall } from "./browser-launcher.js";
-import { openGuardedBrowserContext, type BrowserEgressProxy } from "./security/browser-egress-proxy.js";
+import { BrowserManager } from "./runtime/browser-manager.js";
 import { checkSqliteBinding } from "./runtime/native-check.js";
 import { resolveCacheDbPath } from "./runtime/db-path.js";
 import { closeSharedSqlite, openSharedSqlite } from "./storage/sqlite-handle.js";
@@ -68,12 +66,8 @@ export { SERVER_VERSION };
 export class WebSearchServer {
   private server: Server;
   private dispatcher: ToolDispatcher<ToolResult>;
-  private browser: Browser | null = null;
-  private browserContext: BrowserContext | null = null;
-  private browserContextLaunch: Promise<BrowserContext> | null = null;
+  private browserManager: BrowserManager;
   private browserShuttingDown = false;
-  private browserEgressProxy: BrowserEgressProxy | null = null;
-  private browserLaunch: Promise<Browser> | null = null;
   private cache: SemanticCache;
   private crossLingual: CrossLingualEngine | null = null;
   private searchLimiter: TokenBucket;
@@ -153,9 +147,16 @@ export class WebSearchServer {
 
     this.searchLimiter = createSearchRateLimiter();
     this.fetchLimiter = createFetchRateLimiter();
+    const maxPagesRaw = Number.parseInt(getEnv("BROWSER_MAX_CONCURRENT_PAGES", "8"), 10);
+    const maxConcurrentPages = Number.isSafeInteger(maxPagesRaw) && maxPagesRaw > 0 ? maxPagesRaw : 8;
+    this.browserManager = new BrowserManager({
+      isolatedContext: false,
+      autoInstall: true,
+      maxConcurrentPages,
+    });
     this.contentFetcher = new ContentFetcher({
       cache: this.cache,
-      getBrowserContext: () => this.getBrowserContext(),
+      acquireBrowserContext: () => this.browserManager.acquireContext(),
       fetchWaitUntil: this.fetchWaitUntil,
       readerFallbackUrl: process.env.READER_FALLBACK_URL,
       detectIntent: this.enableCrosslingual ? (text) => this.cache.detectIntent(text) : null,
@@ -199,7 +200,7 @@ export class WebSearchServer {
       memoryStats: () => this.sessionMemory.getStats(),
       graphStats: () => this.entityGraph.getStats(),
       traces: this.traces,
-      browserRunning: () => this.browser !== null,
+      browserRunning: () => this.browserManager.isRunning(),
       crosslingualEnabled: this.enableCrosslingual,
       rerankerEnabled: this.reranker !== null,
       fetchWaitUntil: this.fetchWaitUntil,
@@ -248,86 +249,10 @@ export class WebSearchServer {
     return false;
   }
 
-  private async getBrowser() {
-    if (!this.browser) {
-      console.error("Launching persistent browser instance...");
-      this.browserLaunch ??= launchWithAutoInstall(() =>
-        chromium.launch({
-          headless: true,
-          args: [
-            "--disable-quic",
-            "--disable-background-networking",
-            "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-          ],
-        }),
-      ).finally(() => {
-        this.browserLaunch = null;
-      });
-      this.browser = await this.browserLaunch;
-    }
-    return this.browser;
-  }
-
-  private async getBrowserContext(): Promise<BrowserContext> {
-    if (this.browserShuttingDown) throw new Error("Browser is shutting down");
-    if (this.browserContext) return this.browserContext;
-    // Concurrent fetches share the same guarded context/proxy startup. The
-    // proxy must be listening before any Chromium request is permitted.
-    this.browserContextLaunch ??= (async () => {
-      const browser = await this.getBrowser();
-      const { context, proxy } = await openGuardedBrowserContext(browser, {
-        userAgent:
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-      });
-      if (this.browserShuttingDown) {
-        try {
-          await context.close();
-        } finally {
-          await proxy.close();
-        }
-        throw new Error("Browser is shutting down");
-      }
-      this.browserEgressProxy = proxy;
-      this.browserContext = context;
-      console.error("Persistent guarded browser context created.");
-      return context;
-    })().finally(() => {
-      this.browserContextLaunch = null;
-    });
-    return this.browserContextLaunch;
-  }
-
   /** Finish pending Chromium initialization before closing context, proxy and browser. */
   private async closeBrowserResources(): Promise<void> {
     this.browserShuttingDown = true;
-    // In-flight context creation may allocate a proxy and browser after the
-    // shutdown signal. Await it even when it rejects, then close every resource.
-    try {
-      await this.browserContextLaunch;
-    } catch {}
-    try {
-      await this.browserLaunch;
-    } catch {}
-    if (this.browserContext) {
-      try {
-        await this.browserContext.close();
-      } catch {}
-      this.browserContext = null;
-    }
-    if (this.browserEgressProxy) {
-      try {
-        await this.browserEgressProxy.close();
-      } catch (error) {
-        console.error("Error stopping browser egress proxy:", error);
-      }
-      this.browserEgressProxy = null;
-    }
-    if (this.browser) {
-      try {
-        await this.browser.close();
-      } catch {}
-      this.browser = null;
-    }
+    await this.browserManager?.close();
   }
 
   private setupShutdownHandlers() {

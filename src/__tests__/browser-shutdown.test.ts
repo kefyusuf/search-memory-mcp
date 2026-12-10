@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { EventEmitter } from "node:events";
 import { connect as connectSocket } from "node:net";
 import type { Browser, BrowserContext } from "playwright";
-import { WebSearchServer } from "../index.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BrowserManager } from "../runtime/browser-manager.js";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -28,20 +29,7 @@ async function proxyIsClosed(url: string): Promise<boolean> {
   });
 }
 
-// Structural view of the private lifecycle fields; intersecting with
-// WebSearchServer would reduce to never because the fields are private there.
-type BrowserLifecycleFixture = {
-  getBrowserContext(): Promise<BrowserContext>;
-  closeBrowserResources(): Promise<void>;
-  browser: Browser | null;
-  browserLaunch: Promise<Browser> | null;
-  browserContext: BrowserContext | null;
-  browserContextLaunch: Promise<BrowserContext> | null;
-  browserShuttingDown: boolean;
-  browserEgressProxy: unknown;
-};
-
-describe("WebSearchServer guarded Chromium shutdown", () => {
+describe("BrowserManager guarded Chromium shutdown", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -49,27 +37,31 @@ describe("WebSearchServer guarded Chromium shutdown", () => {
   it("waits for a pending guarded context, then closes its proxy without leaking it", async () => {
     const gate = deferred<BrowserContext>();
     const contextClose = vi.fn(async () => {});
-    const context = { close: contextClose } as unknown as BrowserContext;
+    const ctxEmitter = new EventEmitter();
+    const context = {
+      close: contextClose,
+      once: ctxEmitter.once.bind(ctxEmitter),
+    } as unknown as BrowserContext;
     let allocatedProxyUrl = "";
     const newContext = vi.fn(async (options: { proxy: { server: string } }) => {
       allocatedProxyUrl = options.proxy.server;
       return await gate.promise;
     });
     const browserClose = vi.fn(async () => {});
-    const browser = { newContext, close: browserClose } as unknown as Browser;
+    const browserEmitter = new EventEmitter();
+    const browser = {
+      newContext,
+      close: browserClose,
+      once: browserEmitter.once.bind(browserEmitter),
+    } as unknown as Browser;
 
-    // Prototype-only fixture avoids constructing persistence/embedding systems:
-    // this directly exercises the same lifecycle methods used by the server.
-    const subject = Object.create(WebSearchServer.prototype) as BrowserLifecycleFixture;
-    subject.browser = browser;
-    subject.browserLaunch = null;
-    subject.browserContext = null;
-    subject.browserContextLaunch = null;
-    subject.browserShuttingDown = false;
-    subject.browserEgressProxy = null;
+    const manager = new BrowserManager({
+      isolatedContext: false,
+      autoInstall: false,
+      launch: async () => browser,
+    });
 
-    const pending = subject.getBrowserContext();
-    // Avoid unhandled rejection between signal and test's awaited assertion.
+    const pending = manager.acquireContext();
     const observedPending = pending.then(
       () => ({ fulfilled: true }),
       (error: Error) => ({ fulfilled: false, message: error.message }),
@@ -78,7 +70,7 @@ describe("WebSearchServer guarded Chromium shutdown", () => {
     expect(allocatedProxyUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
 
     // Simulate shutdown between beginning context allocation and completion.
-    const stopping = subject.closeBrowserResources();
+    const stopping = manager.close();
     gate.resolve(context);
     await stopping;
     const outcome = await observedPending;
@@ -88,25 +80,38 @@ describe("WebSearchServer guarded Chromium shutdown", () => {
     expect(await proxyIsClosed(allocatedProxyUrl)).toBe(true);
 
     // Later fetches must not start a fresh, unproxied browser context.
-    await expect(subject.getBrowserContext()).rejects.toThrow("Browser is shutting down");
+    await expect(manager.acquireContext()).rejects.toThrow("Browser is shutting down");
     expect(newContext).toHaveBeenCalledOnce();
   });
 
-  it("still closes the browser when in-flight context startup rejects", async () => {
+  it("still closes the browser and proxy when in-flight context startup rejects", async () => {
     const browserClose = vi.fn(async () => {});
-    const browser = { close: browserClose } as unknown as Browser;
+    const browserEmitter = new EventEmitter();
     const gate = deferred<BrowserContext>();
-    const subject = Object.create(WebSearchServer.prototype) as BrowserLifecycleFixture;
-    subject.browser = browser;
-    subject.browserLaunch = null;
-    subject.browserContext = null;
-    subject.browserEgressProxy = null;
-    subject.browserShuttingDown = false;
-    subject.browserContextLaunch = gate.promise;
-    const stopping = subject.closeBrowserResources();
+    let allocatedProxyUrl = "";
+    const newContext = vi.fn(async (options: { proxy: { server: string } }) => {
+      allocatedProxyUrl = options.proxy.server;
+      return await gate.promise;
+    });
+    const browser = {
+      newContext,
+      close: browserClose,
+      once: browserEmitter.once.bind(browserEmitter),
+    } as unknown as Browser;
+
+    const manager = new BrowserManager({
+      isolatedContext: false,
+      autoInstall: false,
+      launch: async () => browser,
+    });
+
+    const pending = manager.acquireContext().catch(() => {});
+    await vi.waitFor(() => expect(newContext).toHaveBeenCalledOnce());
+    const stopping = manager.close();
     gate.reject(new Error("context launch failed"));
     await expect(stopping).resolves.toBeUndefined();
+    await pending;
     expect(browserClose).toHaveBeenCalledOnce();
-    expect(subject.browserShuttingDown).toBe(true);
+    expect(await proxyIsClosed(allocatedProxyUrl)).toBe(true);
   });
 });

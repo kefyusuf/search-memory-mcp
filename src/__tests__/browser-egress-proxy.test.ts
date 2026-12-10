@@ -248,4 +248,67 @@ describe("browser outbound proxy (core only, not yet wired into Chromium)", () =
       }),
     ).rejects.toMatchObject({ code: "ECONNREFUSED" });
   });
+
+  it("restricts CONNECT tunnels to allowlisted ports (default 80 and 443)", async () => {
+    proxy = await startBrowserEgressProxy(fakeResolver([{ address: "93.184.216.34", family: 4 }]));
+    expect(await proxyConnect(proxy, "example.com:22")).toContain("403 Denied");
+    expect(await proxyConnect(proxy, "example.com:6379")).toContain("403 Denied");
+    expect(await proxyConnect(proxy, "example.com:8443")).toContain("403 Denied");
+  });
+
+  it("enforces per-launch Proxy-Authorization on both HTTP and CONNECT when requireAuth is enabled", async () => {
+    proxy = await startBrowserEgressProxy(fakeResolver([{ address: "127.0.0.1", family: 4 }]), {
+      requireAuth: true,
+    });
+    expect(proxy.credentials?.username).toBeTruthy();
+    expect(proxy.credentials?.password).toBeTruthy();
+
+    // Unauthenticated HTTP and CONNECT requests must be rejected with 407 before target evaluation.
+    expect((await proxyGet(proxy, "http://127.0.0.1:1234/private")).status).toBe(407);
+    expect(await proxyConnect(proxy, "example.com:443")).toContain("407");
+
+    // Valid Proxy-Authorization passes auth and reaches the SSRF guard (403 for private IP).
+    const token = Buffer.from(`${proxy.credentials!.username}:${proxy.credentials!.password}`).toString("base64");
+    const authedStatus = await new Promise<number>((resolve, reject) => {
+      const proxyUrl = new URL(proxy!.url);
+      const req = httpRequest(
+        {
+          hostname: proxyUrl.hostname,
+          port: Number(proxyUrl.port),
+          path: "http://127.0.0.1:1234/private",
+          method: "GET",
+          agent: false,
+          headers: { "proxy-authorization": `Basic ${token}` },
+        },
+        (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        },
+      );
+      req.once("error", reject);
+      req.end();
+    });
+    expect(authedStatus).toBe(403);
+  });
+
+  it("configures openGuardedBrowserContext with per-launch Proxy-Authorization credentials", async () => {
+    const fakeContext = { close: vi.fn() } as unknown as BrowserContext;
+    const newContext = vi.fn(async (_opts: unknown) => fakeContext);
+    const browser = { newContext } as unknown as Pick<Browser, "newContext">;
+
+    const opened = await openGuardedBrowserContext(browser);
+    try {
+      const opts = newContext.mock.calls[0][0] as {
+        proxy: { server: string; username?: string; password?: string; bypass: string };
+      };
+      expect(opts.proxy.username).toBeTruthy();
+      expect(opts.proxy.password).toBeTruthy();
+      expect(opts.proxy.username).toBe(opened.proxy.credentials?.username);
+      expect(opts.proxy.password).toBe(opened.proxy.credentials?.password);
+      // Unauthenticated request against the opened proxy must return 407.
+      expect((await proxyGet(opened.proxy, "http://example.com/")).status).toBe(407);
+    } finally {
+      await opened.proxy.close();
+    }
+  });
 });

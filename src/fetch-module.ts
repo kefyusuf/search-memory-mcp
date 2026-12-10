@@ -5,6 +5,7 @@ import { Readability } from "@mozilla/readability";
 import { JSDOM } from "jsdom";
 import { LRUCache } from "lru-cache";
 import type { BrowserContext, Response as PlaywrightResponse } from "playwright";
+import type { BrowserContextLease } from "./runtime/browser-manager.js";
 import { interceptBoundedMainDocument, type BoundedDocumentInterceptor } from "./security/bounded-chromium-document.js";
 import TurndownService from "turndown";
 import iconv from "iconv-lite";
@@ -79,7 +80,10 @@ export type FetchContentResult =
 
 type ContentFetcherOptions = {
   cache: SemanticCache;
-  getBrowserContext: () => Promise<BrowserContext>;
+  /** Legacy callback returning a persistent BrowserContext (used by tests). */
+  getBrowserContext?: () => Promise<BrowserContext>;
+  /** Lease-based context acquisition supporting ephemeral per-fetch isolation and concurrency limits. */
+  acquireBrowserContext?: () => Promise<BrowserContextLease>;
   fetchWaitUntil: WaitUntilMode;
   detectIntent?: ((text: string) => Promise<SearchIntent>) | null;
   maxContentChars?: number;
@@ -170,7 +174,7 @@ export class ContentFetcher {
   private static readonly MAX_HTTP_REDIRECTS = 5;
 
   private readonly cache: SemanticCache;
-  private readonly getBrowserContext: () => Promise<BrowserContext>;
+  private readonly acquireBrowserContext: () => Promise<BrowserContextLease>;
   private readonly fetchWaitUntil: WaitUntilMode;
   private readonly detectIntent: ((text: string) => Promise<SearchIntent>) | null;
   private readonly maxContentChars: number;
@@ -185,7 +189,17 @@ export class ContentFetcher {
 
   constructor(options: ContentFetcherOptions) {
     this.cache = options.cache;
-    this.getBrowserContext = options.getBrowserContext;
+    if (options.acquireBrowserContext) {
+      this.acquireBrowserContext = options.acquireBrowserContext;
+    } else if (options.getBrowserContext) {
+      const legacyGet = options.getBrowserContext;
+      this.acquireBrowserContext = async () => ({
+        context: await legacyGet(),
+        release: async () => {},
+      });
+    } else {
+      throw new Error("ContentFetcher requires acquireBrowserContext or getBrowserContext");
+    }
     this.fetchWaitUntil = options.fetchWaitUntil;
     this.detectIntent = options.detectIntent ?? null;
     this.maxContentChars = options.maxContentChars ?? 50_000;
@@ -405,11 +419,13 @@ export class ContentFetcher {
       useConfiguredWaitUntil: boolean;
     },
   ): Promise<BrowserFetchResult> {
-    const context = await this.getBrowserContext();
-    const page = await context.newPage();
+    const lease = await this.acquireBrowserContext();
+    const { context } = lease;
+    let page: Awaited<ReturnType<BrowserContext["newPage"]>> | null = null;
     let documentBudget: BoundedDocumentInterceptor | null = null;
 
     try {
+      page = await context.newPage();
       let response: PlaywrightResponse | null;
       const waitUntil = options.useConfiguredWaitUntil ? this.fetchWaitUntil : "domcontentloaded";
 
@@ -499,11 +515,14 @@ export class ContentFetcher {
       return { kind: "error", reason: "fetch_failed" };
     } finally {
       await documentBudget?.close();
-      try {
-        await page.close();
-      } catch (error) {
-        console.error("Error closing page:", error);
+      if (page) {
+        try {
+          await page.close();
+        } catch (error) {
+          console.error("Error closing page:", error);
+        }
       }
+      await lease.release();
     }
   }
 
