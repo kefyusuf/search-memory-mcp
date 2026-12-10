@@ -504,6 +504,7 @@ const server = createServer(
       "cache:manage",
     ],
     requestTimeoutMs,
+    stateless: true,
     probes: {
       isReady: async () => {
         if (isShuttingDown || !sharedDb.open) return false;
