@@ -431,12 +431,12 @@ Releases are published by `.github/workflows/release.yml` when a `v*` tag is pus
 
 All local data is stored in a single SQLite database (`CACHE_DB_PATH`, defaulting to `~/.search-memory-mcp/websearch_cache.db`) with `PRAGMA secure_delete = ON` so deleted rows are overwritten with zeros instead of remaining in free pages.
 
-| Store | What is kept | Default retention | How to delete |
-| --- | --- | --- | --- |
-| **Session memory** (`session_notes`) | Notes saved with `remember` | No TTL; FIFO cap of `MEMORY_MAX_NOTES` (default `500`) | `forget` (by id) or `clear_cache` (`target: "memory"` / `"all"`) |
-| **Knowledge base & entity graph** (`knowledge_docs`, `knowledge_chunks`, `graph_*`) | Documents added via `ingest_document`, `index_url`, or `research` | No TTL; bounded by per-scope storage quotas | `forget_document` (by full `id` or `source`) |
-| **Content cache** (`content_cache`) | Extracted Markdown of fetched web pages and documents | 15m (`price`) to 30d (`docs`/`technical`), general 7d; expired rows purged every `CACHE_CLEANUP_INTERVAL_HOURS` (default 24h) | `clear_cache` (`target: "cache"` / `"all"`) |
-| **Semantic search cache** (`semantic_cache_*`, `vector_cache_fallback`) | Query embeddings and ranked search results | Intent-based TTL (default 15m–24h) | `clear_cache` (`target: "cache"` / `"all"`) |
+| Store                                                                               | What is kept                                                      | Default retention                                                                                                             | How to delete                                                    |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| **Session memory** (`session_notes`)                                                | Notes saved with `remember`                                       | No TTL; FIFO cap of `MEMORY_MAX_NOTES` (default `500`)                                                                        | `forget` (by id) or `clear_cache` (`target: "memory"` / `"all"`) |
+| **Knowledge base & entity graph** (`knowledge_docs`, `knowledge_chunks`, `graph_*`) | Documents added via `ingest_document`, `index_url`, or `research` | No TTL; bounded by per-scope storage quotas                                                                                   | `forget_document` (by full `id` or `source`)                     |
+| **Content cache** (`content_cache`)                                                 | Extracted Markdown of fetched web pages and documents             | 15m (`price`) to 30d (`docs`/`technical`), general 7d; expired rows purged every `CACHE_CLEANUP_INTERVAL_HOURS` (default 24h) | `clear_cache` (`target: "cache"` / `"all"`)                      |
+| **Semantic search cache** (`semantic_cache_*`, `vector_cache_fallback`)             | Query embeddings and ranked search results                        | Intent-based TTL (default 15m–24h)                                                                                            | `clear_cache` (`target: "cache"` / `"all"`)                      |
 
 In hosted mode, `clear_cache` requires the `cache:manage` permission (plus `memory:write` when clearing notes), and operators can atomically erase all persisted data for a departed tenant or workspace via `POST /admin/workspaces/purge` (`{ "tenantId": "...", "workspaceId": "..." }`).
 
