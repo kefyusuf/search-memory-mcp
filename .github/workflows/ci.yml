@@ -73,7 +73,8 @@ jobs:
       - name: Dependency security audit
         run: npm audit --audit-level=moderate
 
-      - run: npm pack --dry-run --json
+      - name: Verify published tarball contents
+        run: node scripts/verify-pack.mjs
 
   verify-postgres:
     # Synthetic Postgres-backed verifications run in parallel with the core suite.
@@ -170,6 +171,61 @@ jobs:
       - run: npm run lint
 
       - run: npm run format:check
+
+      - run: npm test
+
+      - run: npm run smoke:mcp
+
+  test-macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - run: npm run typecheck
+
+      - run: npm run typecheck:tests
+
+      - run: npm run lint
+
+      - run: npm run format:check
+
+      - run: npm test
+
+      - run: npm run smoke:mcp
+
+  test-node-matrix:
+    # Verifies the declared engines.node floor (22.22.2) and ceiling (25) alongside Node 24 in `test`.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["22.22.2", "25"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: "npm"
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - run: npm run typecheck
+
+      - run: npm run typecheck:tests
 
       - run: npm test
 
