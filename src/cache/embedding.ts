@@ -1,6 +1,6 @@
 import { pipeline } from "@huggingface/transformers";
 import type { IEmbeddingProvider } from "./types.js";
-import { InvocationError } from "../runtime/request-context.js";
+import { InvocationError, throwIfAborted } from "../runtime/request-context.js";
 
 type FeatureExtractor = (
   text: string,
@@ -17,7 +17,7 @@ export class TransformersEmbeddingProvider implements IEmbeddingProvider {
   private readonly maxConcurrentInferences: number;
   private readonly maxQueuedInferences: number;
   private activeInferences = 0;
-  private readonly inferenceWaiters: Array<() => void> = [];
+  private readonly inferenceWaiters: Array<{ resolve: () => void; cleanup: () => void }> = [];
   /** How long a query waits for the model; undefined waits until it is loaded. */
   private readonly loadWaitMs?: number;
   private extractorReady = false;
@@ -69,22 +69,34 @@ export class TransformersEmbeddingProvider implements IEmbeddingProvider {
   }
 
   /** Resolves to the extractor, or null when it is not ready within loadWaitMs. */
-  private async waitForExtractor() {
+  private async waitForExtractor(signal?: AbortSignal) {
+    throwIfAborted(signal);
     const loading = this.getExtractor();
     if (this.extractorReady) return loading;
     if (!this.loadWaitMs) return null;
     let timer: NodeJS.Timeout | undefined;
+    let onAbort: (() => void) | undefined;
     const timeout = new Promise<null>((resolve) => {
       timer = setTimeout(() => resolve(null), this.loadWaitMs);
     });
+    const aborted = signal
+      ? new Promise<never>((_resolve, reject) => {
+          onAbort = () => reject(new InvocationError("cancelled"));
+          signal.addEventListener("abort", onAbort, { once: true });
+        })
+      : null;
     try {
-      return await Promise.race([loading, timeout]);
+      return await (aborted ? Promise.race([loading, timeout, aborted]) : Promise.race([loading, timeout]));
     } finally {
       clearTimeout(timer);
+      if (signal && onAbort) signal.removeEventListener("abort", onAbort);
     }
   }
 
-  private acquireInference(): Promise<void> {
+  private acquireInference(signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) {
+      return Promise.reject(new InvocationError("cancelled"));
+    }
     if (this.activeInferences < this.maxConcurrentInferences) {
       this.activeInferences++;
       return Promise.resolve();
@@ -92,29 +104,47 @@ export class TransformersEmbeddingProvider implements IEmbeddingProvider {
     if (this.inferenceWaiters.length >= this.maxQueuedInferences) {
       return Promise.reject(new InvocationError("embedding_capacity_exceeded"));
     }
-    return new Promise((resolve) => {
-      this.inferenceWaiters.push(resolve);
+    return new Promise((resolve, reject) => {
+      const onAbort = () => {
+        const index = this.inferenceWaiters.indexOf(waiter);
+        if (index >= 0) this.inferenceWaiters.splice(index, 1);
+        reject(new InvocationError("cancelled"));
+      };
+      const waiter = {
+        resolve,
+        cleanup: () => {
+          signal?.removeEventListener("abort", onAbort);
+        },
+      };
+      this.inferenceWaiters.push(waiter);
+      signal?.addEventListener("abort", onAbort, { once: true });
     });
   }
 
   private releaseInference(): void {
     const next = this.inferenceWaiters.shift();
-    if (next)
-      next(); // Transfer the occupied slot; new arrivals cannot jump the FIFO queue.
-    else this.activeInferences--;
+    if (next) {
+      next.cleanup();
+      next.resolve(); // Transfer the occupied slot; new arrivals cannot jump the FIFO queue.
+    } else {
+      this.activeInferences--;
+    }
   }
 
-  getEmbedding(text: string, options: { waitForModel?: boolean } = {}): Promise<number[]> {
+  getEmbedding(text: string, options: { waitForModel?: boolean; signal?: AbortSignal } = {}): Promise<number[]> {
     // Retain only the existing bounded model input while waiting for admission.
-    return this.embedTruncated(text.slice(0, 512), options.waitForModel ?? false);
+    return this.embedTruncated(text.slice(0, 512), options.waitForModel ?? false, options.signal);
   }
 
-  private async embedTruncated(text: string, waitForModel: boolean): Promise<number[]> {
+  private async embedTruncated(text: string, waitForModel: boolean, signal?: AbortSignal): Promise<number[]> {
+    throwIfAborted(signal);
     // A query that will not wait for the model returns before taking an inference slot.
-    if (!waitForModel && this.loadWaitMs !== undefined && !(await this.waitForExtractor())) return [];
-    await this.acquireInference();
+    if (!waitForModel && this.loadWaitMs !== undefined && !(await this.waitForExtractor(signal))) return [];
+    await this.acquireInference(signal);
     try {
+      throwIfAborted(signal);
       const extractor = await this.getExtractor();
+      throwIfAborted(signal);
       if (!extractor || this.extractorFailed) return [];
       const output = await extractor(text, { pooling: "mean", normalize: true });
       return Array.from(output.data, (value) => Number(value));

@@ -127,6 +127,35 @@ export function createHostedRequestContext(input: HostedContextInput): RequestCo
   return context;
 }
 
+const DEFAULT_LOCAL_REQUEST_TIMEOUT_MS = 300_000;
+
+/** Resolves the local stdio wall-clock deadline from MCP_LOCAL_REQUEST_TIMEOUT_MS (0/off disables). */
+export function resolveLocalDeadlineAt(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = env.MCP_LOCAL_REQUEST_TIMEOUT_MS?.trim().toLowerCase();
+  if (!raw) return Date.now() + DEFAULT_LOCAL_REQUEST_TIMEOUT_MS;
+  if (raw === "0" || raw === "off" || raw === "none" || raw === "false") {
+    return Number.MAX_SAFE_INTEGER;
+  }
+  const parsed = Number(raw);
+  if (Number.isSafeInteger(parsed) && parsed > 0) {
+    return Date.now() + parsed;
+  }
+  return Date.now() + DEFAULT_LOCAL_REQUEST_TIMEOUT_MS;
+}
+
+/** Throws InvocationError("cancelled") immediately when a caller signal is aborted. */
+export function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw new InvocationError("cancelled");
+  }
+}
+
+/** Combines a per-call timeout with an optional caller AbortSignal. */
+export function combineTimeoutSignal(timeoutMs: number, signal?: AbortSignal): AbortSignal {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  return signal ? AbortSignal.any([timeout, signal]) : timeout;
+}
+
 /** Only the trusted local stdio adapter should call this; hosted adapters must never use it as fallback. */
 export function createLocalRequestContext(
   input: { requestId?: string; deadlineAt?: number; signal?: AbortSignal } = {},
@@ -139,7 +168,7 @@ export function createLocalRequestContext(
       workspaceId: "local",
       permissions: PERMISSIONS,
       requestId: input.requestId ?? randomUUID(),
-      deadlineAt: input.deadlineAt ?? Date.now() + 60_000,
+      deadlineAt: input.deadlineAt ?? resolveLocalDeadlineAt(),
       signal: input.signal ?? new AbortController().signal,
     },
     Number.MAX_SAFE_INTEGER,

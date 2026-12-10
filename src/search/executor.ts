@@ -1,6 +1,7 @@
 import type { SearchResultItem } from "../cache/types.js";
 import type { SearchProvider } from "../providers/base.js";
 import type { ProviderHealthTracker } from "../providers/health.js";
+import { InvocationError, throwIfAborted } from "../runtime/request-context.js";
 import { filterSearchResultsByDomain, type SearchLocale } from "../search-utils.js";
 import { removeInvisibleCharacters } from "../security/untrusted.js";
 import { fuseSearchResults } from "./fusion.js";
@@ -29,6 +30,7 @@ export type ExecuteProviderSearchOptions = {
   healthTracker: ProviderHealthTracker;
   resultFilter?: SearchResultFilter;
   onAttempt?: ProviderAttemptListener;
+  signal?: AbortSignal;
 };
 
 export type ExecuteSearchPlanOptions = {
@@ -39,6 +41,7 @@ export type ExecuteSearchPlanOptions = {
   healthTracker: ProviderHealthTracker;
   resultFilter?: SearchResultFilter;
   onAttempt?: ProviderAttemptListener;
+  signal?: AbortSignal;
 };
 
 function dedupeProviderResults(results: SearchResultItem[]): SearchResultItem[] {
@@ -99,7 +102,9 @@ async function runProvider(
   locale: SearchLocale,
   healthTracker: ProviderHealthTracker,
   onAttempt?: ProviderAttemptListener,
+  signal?: AbortSignal,
 ): Promise<SearchResultItem[]> {
+  throwIfAborted(signal);
   const startedAt = Date.now();
   const report = (status: ProviderAttempt["status"], resultCount: number, error?: string) => {
     onAttempt?.({
@@ -118,7 +123,8 @@ async function runProvider(
   }
 
   try {
-    const results = await provider.execute(query, locale);
+    const results = signal ? await provider.execute(query, locale, signal) : await provider.execute(query, locale);
+    throwIfAborted(signal);
     const deduped = dedupeProviderResults(results);
 
     if (deduped.length === 0) {
@@ -139,6 +145,11 @@ async function runProvider(
     report("ok", deduped.length);
     return deduped;
   } catch (error) {
+    if (signal?.aborted) {
+      // Client cancellation is not a provider outage; release any probe slot without penalizing health.
+      healthTracker.releaseProbe(provider.name);
+      throw new InvocationError("cancelled");
+    }
     healthTracker.record(provider.name, false);
     console.error(`Provider ${provider.name} error:`, error instanceof Error ? error.message : String(error));
     report("error", 0, attemptError(error));
@@ -154,11 +165,14 @@ export async function executeProviderSearch({
   healthTracker,
   resultFilter,
   onAttempt,
+  signal,
 }: ExecuteProviderSearchOptions): Promise<SearchResultItem[]> {
+  throwIfAborted(signal);
   if (strategy === "fallback") {
     for (const provider of providers) {
+      throwIfAborted(signal);
       const results = applyResultFilter(
-        await runProvider(provider, query, locale, healthTracker, onAttempt),
+        await runProvider(provider, query, locale, healthTracker, onAttempt, signal),
         resultFilter,
       );
       if (results.length > 0) return results;
@@ -170,7 +184,10 @@ export async function executeProviderSearch({
   const settled = await Promise.all(
     aggregateProviders.map(async (provider) => ({
       provider: provider.name,
-      results: applyResultFilter(await runProvider(provider, query, locale, healthTracker, onAttempt), resultFilter),
+      results: applyResultFilter(
+        await runProvider(provider, query, locale, healthTracker, onAttempt, signal),
+        resultFilter,
+      ),
     })),
   );
 
@@ -185,7 +202,9 @@ export async function executeSearchPlan({
   healthTracker,
   resultFilter,
   onAttempt,
+  signal,
 }: ExecuteSearchPlanOptions): Promise<SearchResultItem[]> {
+  throwIfAborted(signal);
   const effectiveResultFilter = resultFilter ?? inferSiteResultFilter(query);
   const primaryProviders = providersInPlanOrder(providers, plan.primaryProviderNames);
   const primaryResults = await executeProviderSearch({
@@ -196,12 +215,14 @@ export async function executeSearchPlan({
     healthTracker,
     resultFilter: effectiveResultFilter,
     onAttempt,
+    signal,
   });
 
   if (plan.strategy === "fallback" || primaryResults.length > 0 || plan.fallbackProviderNames.length === 0) {
     return primaryResults;
   }
 
+  throwIfAborted(signal);
   const fallbackProviders = providersInPlanOrder(providers, plan.fallbackProviderNames);
   return executeProviderSearch({
     providers: fallbackProviders,
@@ -211,5 +232,6 @@ export async function executeSearchPlan({
     healthTracker,
     resultFilter: effectiveResultFilter,
     onAttempt,
+    signal,
   });
 }

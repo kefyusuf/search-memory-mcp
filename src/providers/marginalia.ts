@@ -1,7 +1,8 @@
 import { JSDOM } from "jsdom";
 import { parseMarginaliaResults, type SearchLocale } from "../search-utils.js";
 import type { SearchResultItem } from "../cache/types.js";
-import { BROWSER_USER_AGENT, fetchProvider, readCapped } from "./shared.js";
+import { InvocationError, throwIfAborted } from "../runtime/request-context.js";
+import { BROWSER_USER_AGENT, combineTimeoutSignal, fetchProvider, readCapped } from "./shared.js";
 
 const MARGINALIA_ORIGIN = "https://marginalia-search.com";
 const MAX_WAIT_MS = 5_000;
@@ -33,14 +34,14 @@ function readWaitPage(html: string): WaitPage | null {
   }
 }
 
-async function fetchPage(url: string, locale: SearchLocale): Promise<string> {
+async function fetchPage(url: string, locale: SearchLocale, signal?: AbortSignal): Promise<string> {
   const response = await fetchProvider(url, {
     headers: {
       "User-Agent": BROWSER_USER_AGENT,
       Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       "Accept-Language": locale.acceptLanguage,
     },
-    signal: AbortSignal.timeout(10_000),
+    signal: combineTimeoutSignal(10_000, signal),
   });
 
   if (!response.ok) {
@@ -49,19 +50,39 @@ async function fetchPage(url: string, locale: SearchLocale): Promise<string> {
   return readCapped(response);
 }
 
+function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  throwIfAborted(signal);
+  return new Promise<void>((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new InvocationError("cancelled"));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 /** Marginalia: an independent index that favours non-commercial, text-heavy sites. */
 export async function searchMarginalia(
   query: string,
   locale: SearchLocale,
-  options: { sleep?: (ms: number) => Promise<void> } = {},
+  optionsOrSignal: AbortSignal | { sleep?: (ms: number) => Promise<void>; signal?: AbortSignal } = {},
 ): Promise<SearchResultItem[]> {
-  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-  let html = await fetchPage(`https://marginalia-search.com/search?query=${encodeURIComponent(query)}`, locale);
+  const isSignal = optionsOrSignal instanceof AbortSignal;
+  const signal = isSignal ? optionsOrSignal : optionsOrSignal.signal;
+  const sleep = isSignal
+    ? (ms: number) => abortableSleep(ms, signal)
+    : (optionsOrSignal.sleep ?? ((ms: number) => abortableSleep(ms, signal)));
+  let html = await fetchPage(`https://marginalia-search.com/search?query=${encodeURIComponent(query)}`, locale, signal);
 
   const wait = readWaitPage(html);
   if (wait) {
     await sleep(wait.waitMs);
-    html = await fetchPage(wait.continueUrl, locale);
+    throwIfAborted(signal);
+    html = await fetchPage(wait.continueUrl, locale, signal);
     if (readWaitPage(html)) throw new Error("marginalia served a bot-check page");
   }
 

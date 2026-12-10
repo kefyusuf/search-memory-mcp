@@ -1,7 +1,7 @@
 import type { IEmbeddingProvider, IVectorStore, SearchResultItem, CacheMetadata } from "./types.js";
 import { SearchIntentDetector, type IntentDetector, type SearchIntent } from "../search/intent.js";
 import { cosineSimilarity } from "./utils.js";
-import { InvocationError } from "../runtime/request-context.js";
+import { InvocationError, throwIfAborted } from "../runtime/request-context.js";
 import { DEFAULT_SEARCH_CACHE_TTL_MS } from "./search-ttl.js";
 
 const TTL_MAP: Record<string, number> = {
@@ -45,24 +45,36 @@ export class SemanticCache {
     this.vectorStore.close();
   }
 
-  private async getQueryVector(query: string, precomputed?: number[] | null): Promise<number[] | null> {
+  private async getQueryVector(
+    query: string,
+    precomputed?: number[] | null,
+    signal?: AbortSignal,
+  ): Promise<number[] | null> {
+    throwIfAborted(signal);
     this.vectorStore.assertAccess?.("search:read");
-    const vector = precomputed !== undefined ? precomputed : await this.embeddingProvider.getEmbedding(query);
+    const vector =
+      precomputed !== undefined ? precomputed : await this.embeddingProvider.getEmbedding(query, { signal });
+    throwIfAborted(signal);
     this.vectorStore.assertAccess?.("search:read");
     if (!vector || vector.length === 0) return null;
     return vector;
   }
 
   /** Compute the query vector once so a request can share it across get/set/re-rank. */
-  async embedQuery(query: string): Promise<number[] | null> {
-    return this.getQueryVector(query);
+  async embedQuery(query: string, signal?: AbortSignal): Promise<number[] | null> {
+    return this.getQueryVector(query, undefined, signal);
   }
 
   // --- Semantic Search Cache ---
 
-  async get(query: string, namespace?: string, queryVector?: number[] | null): Promise<SearchResultItem[] | null> {
+  async get(
+    query: string,
+    namespace?: string,
+    queryVector?: number[] | null,
+    signal?: AbortSignal,
+  ): Promise<SearchResultItem[] | null> {
     try {
-      const vector = await this.getQueryVector(query, queryVector);
+      const vector = await this.getQueryVector(query, queryVector, signal);
       if (!vector) return null;
 
       const matches = await this.vectorStore.search(vector, 5, namespace);
@@ -93,11 +105,11 @@ export class SemanticCache {
     query: string,
     results: SearchResultItem[],
     namespace?: string,
-    options: { ttlMs?: number } = {},
+    options: { ttlMs?: number; signal?: AbortSignal } = {},
     queryVector?: number[] | null,
   ): Promise<void> {
     try {
-      const vector = await this.getQueryVector(query, queryVector);
+      const vector = await this.getQueryVector(query, queryVector, options.signal);
       if (!vector) return;
 
       const ns = namespace ?? "fallback";
@@ -217,20 +229,22 @@ export class SemanticCache {
     results: SearchResultItem[],
     limit: number = 5,
     precomputed?: number[] | null,
+    signal?: AbortSignal,
   ): Promise<SearchResultItem[]> {
     if (results.length === 0) return results;
 
-    const queryVector = await this.getQueryVector(query, precomputed);
+    const queryVector = await this.getQueryVector(query, precomputed, signal);
     if (!queryVector) return results;
 
     try {
       const semanticallyScored: Array<SearchResultItem & { semanticScore: number }> = [];
       for (let start = 0; start < results.length; start += RERANK_EMBED_BATCH_SIZE) {
+        throwIfAborted(signal);
         const batch = results.slice(start, start + RERANK_EMBED_BATCH_SIZE);
         const scored = await Promise.all(
           batch.map(async (res) => {
             const text = `${res.title} ${res.snippet}`;
-            const resVector = await this.embeddingProvider.getEmbedding(text);
+            const resVector = await this.embeddingProvider.getEmbedding(text, { signal });
             if (resVector.length === 0) return { ...res, semanticScore: 0 };
             const score = cosineSimilarity(queryVector, resVector);
             return { ...res, semanticScore: score };

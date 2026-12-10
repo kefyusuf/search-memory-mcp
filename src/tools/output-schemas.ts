@@ -124,3 +124,123 @@ export const SERVER_STATUS_OUTPUT_SCHEMA = {
   },
   required: ["providers", "config", "uptime_seconds"],
 };
+
+const memoryNoteSchema = {
+  type: "object",
+  properties: {
+    id: { type: "string" },
+    text: { type: "string" },
+    topic: { type: "string" },
+    tags: { type: "array", items: { type: "string" } },
+    session: { type: "string" },
+    timestamp: { type: "number" },
+  },
+  required: ["id", "text", "topic", "tags", "session", "timestamp"],
+};
+
+export const REMEMBER_OUTPUT_SCHEMA = memoryNoteSchema;
+
+export const RECALL_OUTPUT_SCHEMA = {
+  type: "object",
+  properties: {
+    totalCount: { type: "number" },
+    sessions: { type: "number" },
+    notes: { type: "array", items: memoryNoteSchema },
+  },
+  required: ["totalCount", "sessions", "notes"],
+};
+
+export const FORGET_OUTPUT_SCHEMA = {
+  type: "object",
+  properties: {
+    id: { type: "string" },
+    deleted: { type: "boolean" },
+  },
+  required: ["id", "deleted"],
+};
+
+export const INGEST_DOCUMENT_OUTPUT_SCHEMA = {
+  type: "object",
+  properties: {
+    id: { type: "string" },
+    title: { type: "string" },
+    source: { type: "string" },
+    category: { type: "string" },
+    chunkCount: { type: "number" },
+    entityCount: { type: "number" },
+  },
+  required: ["id", "title", "source", "category", "chunkCount", "entityCount"],
+};
+
+export const INDEX_URL_OUTPUT_SCHEMA = {
+  type: "object",
+  properties: {
+    untrustedContentNotice: { type: "string" },
+    id: { type: "string" },
+    url: { type: "string" },
+    title: { type: "string" },
+    chunkCount: { type: "number" },
+    entityCount: { type: "number" },
+    alreadyIndexed: { type: "boolean" },
+  },
+  required: ["id", "url", "title", "chunkCount", "alreadyIndexed"],
+};
+
+export const LIST_INDEX_OUTPUT_SCHEMA = {
+  type: "object",
+  properties: {
+    untrustedContentNotice: { type: "string" },
+    docCount: { type: "number" },
+    chunkCount: { type: "number" },
+    vectorCount: { type: "number" },
+    documents: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          title: { type: "string" },
+          source: { type: "string" },
+          category: { type: "string" },
+          chunkCount: { type: "number" },
+          timestamp: { type: "number" },
+        },
+        required: ["id", "title", "source", "category", "chunkCount", "timestamp"],
+      },
+    },
+  },
+  required: ["docCount", "chunkCount", "vectorCount", "documents"],
+};
+
+export const FIND_RELATED_OUTPUT_SCHEMA = {
+  type: "object",
+  properties: {
+    untrustedContentNotice: { type: "string" },
+    entity: { type: "string" },
+    documents: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          docId: { type: "string" },
+          title: { type: "string" },
+          source: { type: "string" },
+          count: { type: "number" },
+        },
+        required: ["docId", "title", "source", "count"],
+      },
+    },
+    relatedEntities: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          cooccurrence: { type: "number" },
+        },
+        required: ["name", "cooccurrence"],
+      },
+    },
+  },
+  required: ["entity", "documents", "relatedEntities"],
+};

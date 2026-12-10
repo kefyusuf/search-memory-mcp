@@ -1,8 +1,12 @@
 import { parseBingResults, type SearchLocale } from "../search-utils.js";
 import type { SearchResultItem } from "../cache/types.js";
-import { BROWSER_USER_AGENT, fetchProvider, readCapped } from "./shared.js";
+import { BROWSER_USER_AGENT, combineTimeoutSignal, fetchProvider, readCapped } from "./shared.js";
 
-export async function searchBing(query: string, locale: SearchLocale): Promise<SearchResultItem[]> {
+export async function searchBing(
+  query: string,
+  locale: SearchLocale,
+  signal?: AbortSignal,
+): Promise<SearchResultItem[]> {
   const url = `https://www.bing.com/search?q=${encodeURIComponent(query)}&mkt=${encodeURIComponent(locale.market)}`;
   const response = await fetchProvider(url, {
     headers: {
@@ -10,7 +14,7 @@ export async function searchBing(query: string, locale: SearchLocale): Promise<S
       Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       "Accept-Language": locale.acceptLanguage,
     },
-    signal: AbortSignal.timeout(15_000),
+    signal: combineTimeoutSignal(15_000, signal),
   });
 
   if (!response.ok) {

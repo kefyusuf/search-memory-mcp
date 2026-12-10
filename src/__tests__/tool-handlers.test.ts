@@ -313,8 +313,12 @@ describe("tool definitions", () => {
     expect(new Set(names).size).toBe(names.length);
     const server = new WebSearchServer();
     for (const name of names) {
-      const result = await server.callTool(name, null, createLocalRequestContext());
-      expect(text(result)).not.toMatch(/^Unknown tool/);
+      try {
+        const result = await server.callTool(name, null, createLocalRequestContext());
+        expect(text(result)).not.toMatch(/^Unknown tool/);
+      } catch (error) {
+        expect(error instanceof Error ? error.message : String(error)).not.toContain("Unknown tool:");
+      }
     }
     expect(names).toHaveLength(12);
   });

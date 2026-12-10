@@ -2,7 +2,7 @@ import { normalizePublishedDate } from "../documents/dates.js";
 import type { SearchResultItem } from "../cache/types.js";
 import type { SearchLocale } from "../search-utils.js";
 import { extractSiteFilter } from "./api-query.js";
-import { fetchProvider, readCapped, stripTags } from "./shared.js";
+import { combineTimeoutSignal, fetchProvider, readCapped, stripTags } from "./shared.js";
 
 type ExaApiResponse = {
   results?: Array<{
@@ -19,7 +19,12 @@ type ExaApiResponse = {
  * mixes neural and keyword retrieval, which is the semantic-discovery path for
  * queries that keyword indexes answer poorly.
  */
-async function searchExaApi(query: string, locale: SearchLocale, apiKey: string): Promise<SearchResultItem[]> {
+async function searchExaApi(
+  query: string,
+  locale: SearchLocale,
+  apiKey: string,
+  signal?: AbortSignal,
+): Promise<SearchResultItem[]> {
   const { query: cleanQuery, includeDomain } = extractSiteFilter(query);
   const body: Record<string, unknown> = {
     query: cleanQuery,
@@ -37,7 +42,7 @@ async function searchExaApi(query: string, locale: SearchLocale, apiKey: string)
       "Accept-Language": locale.acceptLanguage,
     },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(10_000),
+    signal: combineTimeoutSignal(10_000, signal),
   });
 
   if (!response.ok) {
@@ -63,8 +68,12 @@ async function searchExaApi(query: string, locale: SearchLocale, apiKey: string)
   return items;
 }
 
-export async function searchExa(query: string, locale: SearchLocale): Promise<SearchResultItem[]> {
+export async function searchExa(
+  query: string,
+  locale: SearchLocale,
+  signal?: AbortSignal,
+): Promise<SearchResultItem[]> {
   const apiKey = (process.env.EXA_API_KEY ?? "").trim();
   if (!apiKey) throw new Error("exa api key missing: set EXA_API_KEY");
-  return searchExaApi(query, locale, apiKey);
+  return searchExaApi(query, locale, apiKey, signal);
 }

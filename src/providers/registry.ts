@@ -11,7 +11,7 @@ import { searchSearXng } from "./searxng.js";
 import { searchTavily } from "./tavily.js";
 import { searchYahoo } from "./yahoo.js";
 
-type ProviderExecutor = (query: string, locale: SearchLocale) => Promise<SearchResultItem[]>;
+type ProviderExecutor = (query: string, locale: SearchLocale, signal?: AbortSignal) => Promise<SearchResultItem[]>;
 
 const REQUIRED_PROVIDER_ENV: Record<string, string> = {
   tavily: "TAVILY_API_KEY",

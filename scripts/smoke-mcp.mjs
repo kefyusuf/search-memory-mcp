@@ -86,7 +86,7 @@ child.on("exit", (code) => {
 
 try {
   const init = await request("initialize", {
-    protocolVersion: "2024-11-05",
+    protocolVersion: "2025-11-25",
     capabilities: {},
     clientInfo: {
       name: "search-memory-mcp-smoke",
@@ -96,6 +96,9 @@ try {
   assertNoError(init, "initialize");
   if (init.result?.serverInfo?.name !== "search-memory-mcp") {
     throw new Error(`Unexpected MCP server name: ${init.result?.serverInfo?.name}`);
+  }
+  if (init.result?.protocolVersion !== "2025-11-25") {
+    throw new Error(`Unexpected MCP protocolVersion: ${init.result?.protocolVersion}`);
   }
 
   notify("notifications/initialized", {});
@@ -198,12 +201,19 @@ try {
       query: "",
     },
   });
-  if (invalidSearch.result?.isError !== true) {
-    fail("web_search did not reject an empty query during smoke test.");
+  if (invalidSearch.error?.code !== -32602) {
+    fail(`web_search did not return JSON-RPC -32602 for empty query: ${JSON.stringify(invalidSearch)}`);
   }
-  const invalidSearchText = invalidSearch.result.content?.[0]?.text ?? "";
-  if (!invalidSearchText.includes("Invalid arguments:")) {
-    fail(`web_search returned an unexpected validation error: ${invalidSearchText}`);
+  if (!String(invalidSearch.error?.message ?? "").includes("Invalid arguments:")) {
+    fail(`web_search returned an unexpected validation error: ${JSON.stringify(invalidSearch.error)}`);
+  }
+
+  const unknownTool = await request("tools/call", {
+    name: "nonexistent_smoke_tool",
+    arguments: {},
+  });
+  if (unknownTool.error?.code !== -32602) {
+    fail(`unknown tool did not return JSON-RPC -32602: ${JSON.stringify(unknownTool)}`);
   }
 
   const blockedFetch = await request("tools/call", {

@@ -3,7 +3,7 @@ import { detectHeuristicIntent } from "../search/heuristics.js";
 import type { SearchResultItem } from "../cache/types.js";
 import type { SearchLocale } from "../search-utils.js";
 import { extractSiteFilter } from "./api-query.js";
-import { fetchProvider, readCapped, stripTags } from "./shared.js";
+import { combineTimeoutSignal, fetchProvider, readCapped, stripTags } from "./shared.js";
 
 type TavilyApiResponse = {
   results?: Array<{
@@ -19,7 +19,12 @@ type TavilyApiResponse = {
  * News-intent queries request the news topic so fresh reporting ranks first;
  * the heuristic check is pure text matching and never loads a model.
  */
-async function searchTavilyApi(query: string, locale: SearchLocale, apiKey: string): Promise<SearchResultItem[]> {
+async function searchTavilyApi(
+  query: string,
+  locale: SearchLocale,
+  apiKey: string,
+  signal?: AbortSignal,
+): Promise<SearchResultItem[]> {
   const { query: cleanQuery, includeDomain } = extractSiteFilter(query);
   const body: Record<string, unknown> = {
     query: cleanQuery,
@@ -36,7 +41,7 @@ async function searchTavilyApi(query: string, locale: SearchLocale, apiKey: stri
       "Accept-Language": locale.acceptLanguage,
     },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(10_000),
+    signal: combineTimeoutSignal(10_000, signal),
   });
 
   if (!response.ok) {
@@ -62,8 +67,12 @@ async function searchTavilyApi(query: string, locale: SearchLocale, apiKey: stri
   return items;
 }
 
-export async function searchTavily(query: string, locale: SearchLocale): Promise<SearchResultItem[]> {
+export async function searchTavily(
+  query: string,
+  locale: SearchLocale,
+  signal?: AbortSignal,
+): Promise<SearchResultItem[]> {
   const apiKey = (process.env.TAVILY_API_KEY ?? "").trim();
   if (!apiKey) throw new Error("tavily api key missing: set TAVILY_API_KEY");
-  return searchTavilyApi(query, locale, apiKey);
+  return searchTavilyApi(query, locale, apiKey, signal);
 }

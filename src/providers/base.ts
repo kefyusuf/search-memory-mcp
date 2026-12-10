@@ -3,5 +3,5 @@ import type { SearchLocale } from "../search-utils.js";
 
 export interface SearchProvider {
   name: string;
-  execute(query: string, locale: SearchLocale): Promise<SearchResultItem[]>;
+  execute(query: string, locale: SearchLocale, signal?: AbortSignal): Promise<SearchResultItem[]>;
 }

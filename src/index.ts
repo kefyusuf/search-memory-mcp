@@ -3,7 +3,7 @@ import type Database from "better-sqlite3";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { CallToolRequestSchema, ErrorCode, ListToolsRequestSchema, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { TransformersEmbeddingProvider } from "./cache/embedding.js";
@@ -86,7 +86,7 @@ export class WebSearchServer {
   private sessionMemory: SessionMemory;
   private entityGraph: EntityGraph;
   private readonly traces = new SearchTraceHistory();
-  private readonly searchTool: (args: unknown) => Promise<ToolResult>;
+  private readonly searchTool: (args: unknown, signal?: AbortSignal) => Promise<ToolResult>;
   private readonly statusTool: () => Promise<ToolResult>;
   private readonly startedAt = Date.now();
 
@@ -163,12 +163,13 @@ export class WebSearchServer {
     });
 
     this.setupProviders();
-    const loadContent = (url: string, forceRefresh: boolean) => this.contentFetcher.fetchContent(url, forceRefresh);
+    const loadContent = (url: string, forceRefresh: boolean, signal?: AbortSignal) =>
+      this.contentFetcher.fetchContent(url, forceRefresh, signal);
     const fetchContent = createFetchHandler({ fetchLimiter: this.fetchLimiter, fetchContent: loadContent });
     const knowledge = createKnowledgeHandlers({
       knowledgeIndex: this.knowledgeIndex,
       entityGraph: this.entityGraph,
-      embed: (text) => this.embeddingProvider.getEmbedding(text),
+      embed: (text, signal) => this.embeddingProvider.getEmbedding(text, { signal }),
       fetchContent: loadContent,
       fetchLimiter: this.fetchLimiter,
     });
@@ -181,16 +182,16 @@ export class WebSearchServer {
       intentDetector: this.intentDetector,
       crossLingual: this.crossLingual,
       reranker: this.reranker,
-      fetchPage: (url) => this.contentFetcher.fetchPage(url),
+      fetchPage: (url, signal) => this.contentFetcher.fetchPage(url, signal),
       traces: this.traces,
     });
     const research = createResearchHandler({
-      search: (args) => this.searchTool(args),
+      search: (args, signal) => this.searchTool(args, signal),
       fetchContent: loadContent,
       fetchLimiter: this.fetchLimiter,
       knowledgeIndex: this.knowledgeIndex,
       entityGraph: this.entityGraph,
-      embed: (text) => this.embeddingProvider.getEmbedding(text),
+      embed: (text, signal) => this.embeddingProvider.getEmbedding(text, { signal }),
     });
     this.statusTool = createStatusHandler({
       providers: () => this.providers,
@@ -210,17 +211,37 @@ export class WebSearchServer {
     // These stores and resource limits are process-local. Hosted execution stays
     // closed until each handler has tenant-scoped dependencies.
     this.dispatcher = new ToolDispatcher({
-      web_search: { permission: "search:read", modes: ["local"], handler: (args) => this.handleSearch(args) },
-      fetch_content: { permission: "content:read", modes: ["local"], handler: (args) => fetchContent(args) },
-      research: { permission: "knowledge:write", modes: ["local"], handler: (args) => research(args) },
+      web_search: {
+        permission: "search:read",
+        modes: ["local"],
+        handler: (args, context) => this.handleSearch(args, context.signal),
+      },
+      fetch_content: {
+        permission: "content:read",
+        modes: ["local"],
+        handler: (args, context) => fetchContent(args, context.signal),
+      },
+      research: {
+        permission: "knowledge:write",
+        modes: ["local"],
+        handler: (args, context) => research(args, context.signal),
+      },
       server_status: { permission: "status:read", modes: ["local"], handler: () => this.handleStatus() },
       ingest_document: {
         permission: "knowledge:write",
         modes: ["local"],
-        handler: (args) => knowledge.ingest_document(args),
+        handler: (args, context) => knowledge.ingest_document(args, context.signal),
       },
-      index_url: { permission: "knowledge:write", modes: ["local"], handler: (args) => knowledge.index_url(args) },
-      search_index: { permission: "knowledge:read", modes: ["local"], handler: (args) => knowledge.search_index(args) },
+      index_url: {
+        permission: "knowledge:write",
+        modes: ["local"],
+        handler: (args, context) => knowledge.index_url(args, context.signal),
+      },
+      search_index: {
+        permission: "knowledge:read",
+        modes: ["local"],
+        handler: (args, context) => knowledge.search_index(args, context.signal),
+      },
       list_index: { permission: "knowledge:read", modes: ["local"], handler: (args) => knowledge.list_index(args) },
       remember: { permission: "memory:write", modes: ["local"], handler: (args) => memory.remember(args) },
       recall: { permission: "memory:read", modes: ["local"], handler: (args) => memory.recall(args) },
@@ -302,15 +323,25 @@ export class WebSearchServer {
     this.healthTracker = new ProviderHealthTracker();
   }
 
-  async callTool(name: string, args: unknown, context: unknown) {
+  async callTool(name: string, args: unknown, context: unknown): Promise<ToolResult> {
     try {
       return await this.dispatcher.call(name, args, context);
     } catch (error: unknown) {
+      if (error instanceof McpError) {
+        throw error;
+      }
+      if (error instanceof InvocationError && error.code === "unknown_tool") {
+        throw new McpError(ErrorCode.InvalidParams, `Unknown tool: ${name}`);
+      }
+      if (error instanceof z.ZodError) {
+        throw new McpError(
+          ErrorCode.InvalidParams,
+          `Invalid arguments: ${error.issues.map((issue) => issue.message).join("; ")}`,
+        );
+      }
       let text: string;
       if (error instanceof InvocationError) {
-        text = error.code === "unknown_tool" ? `Unknown tool: ${name}` : `Request rejected: ${error.code}`;
-      } else if (error instanceof z.ZodError) {
-        text = `Invalid arguments: ${error.issues.map((issue) => issue.message).join("; ")}`;
+        text = `Request rejected: ${error.code}`;
       } else {
         console.error(`[callTool:${name}]`, error);
         text = "Request failed (internal_error). Details are in the server log.";
@@ -319,8 +350,8 @@ export class WebSearchServer {
     }
   }
 
-  private async handleSearch(args: unknown) {
-    return this.searchTool(args);
+  private async handleSearch(args: unknown, signal?: AbortSignal) {
+    return this.searchTool(args, signal);
   }
 
   private async handleStatus() {

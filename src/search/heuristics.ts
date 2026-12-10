@@ -1,4 +1,4 @@
-import type { SearchIntent } from "./intent.js";
+import type { SearchIntent } from "./types.js";
 
 type HeuristicRule = {
   intent: Exclude<SearchIntent, "general">;

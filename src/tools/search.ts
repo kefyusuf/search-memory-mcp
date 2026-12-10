@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { extractAnswerFromDocuments, formatSearchResults } from "../answer-extraction.js";
 import type { CrossLingualEngine } from "../cache/crosslingual.js";
 import { searchCacheTtlMs } from "../cache/search-ttl.js";
@@ -9,6 +8,7 @@ import { formatTraceSummary, SearchTrace } from "../observability/search-trace.j
 import type { SearchProvider } from "../providers/base.js";
 import type { ProviderHealthTracker } from "../providers/health.js";
 import type { TokenBucket } from "../rate-limiter.js";
+import { throwIfAborted } from "../runtime/request-context.js";
 import { filterResultsByDate } from "../search/date-filter.js";
 import { executeProviderSearch, executeSearchPlan, type ProviderAttempt } from "../search/executor.js";
 import { detectHeuristicIntent } from "../search/heuristics.js";
@@ -19,57 +19,10 @@ import { expandQuery } from "../search/query-rewrite.js";
 import { rerankResults, type CrossEncoderReranker } from "../search/rerank.js";
 import { filterSearchResultsByDomain, normalizeDomainFilter, resolveSearchLocale } from "../search-utils.js";
 import { wrapUntrusted } from "../security/untrusted.js";
+import { SearchSchema } from "./schemas.js";
 import { errorResult, rateLimitError, textResult, type ToolResult } from "./types.js";
 
-export const SearchSchema = z.object({
-  query: z
-    .string()
-    .min(1)
-    .refine((query) => query.trim().length > 0, "Query must not be blank")
-    .describe("The search query to perform"),
-  expand_query: z
-    .boolean()
-    .optional()
-    .describe(
-      "If true, search the original query plus up to two rewritten variants and fuse results. Default false; increases provider requests.",
-    ),
-  deep: z
-    .boolean()
-    .optional()
-    .describe(
-      "If true, fetch the top result pages and extract a direct answer. If false (default), return a ranked list of results quickly without page fetching.",
-    ),
-  max_results: z
-    .number()
-    .int()
-    .min(1)
-    .max(10)
-    .optional()
-    .describe("Maximum number of results to return (1-10, default 5)."),
-  domain: z.string().min(1).optional().describe("Optional domain filter, for example react.dev or github.com."),
-  from_date: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional()
-    .describe("Optional inclusive lower date bound (YYYY-MM-DD). Results without a detectable date are kept."),
-  to_date: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional()
-    .describe("Optional inclusive upper date bound (YYYY-MM-DD). Results without a detectable date are kept."),
-  format: z
-    .enum(["text", "json"])
-    .optional()
-    .describe(
-      "Response format. text (default) for readable Markdown-like output, json for machine-readable structured results.",
-    ),
-  strategy: z
-    .enum(["fallback", "aggregate", "auto"])
-    .optional()
-    .describe(
-      "Search execution strategy. fallback tries providers in order and stops at the first success. aggregate queries all available providers and fuses results with Reciprocal Rank Fusion. auto detects search intent and selects a configured-provider plan before using the existing fallback or aggregate execution path.",
-    ),
-});
+export { SearchSchema };
 
 export type SearchTraceEntry = {
   query: string;
@@ -126,7 +79,7 @@ export type SearchToolDeps = {
   intentDetector: IntentDetector;
   crossLingual: CrossLingualEngine | null;
   reranker: CrossEncoderReranker | null;
-  fetchPage: (url: string) => Promise<FetchedPage | null>;
+  fetchPage: (url: string, signal?: AbortSignal) => Promise<FetchedPage | null>;
   traces: SearchTraceHistory;
 };
 
@@ -147,10 +100,16 @@ export function createSearchHandler(deps: SearchToolDeps) {
     }
   };
 
-  const rankResults = (query: string, results: SearchResultItem[], limit: number, queryVector?: number[] | null) =>
+  const rankResults = (
+    query: string,
+    results: SearchResultItem[],
+    limit: number,
+    queryVector?: number[] | null,
+    signal?: AbortSignal,
+  ) =>
     reranker
       ? rerankResults(query, results, { scorer: reranker.asScorer(), limit })
-      : deps.cache().reRankResults(query, results, limit, queryVector);
+      : deps.cache().reRankResults(query, results, limit, queryVector, signal);
 
   const buildDeepResponse = async (
     query: string,
@@ -158,13 +117,17 @@ export function createSearchHandler(deps: SearchToolDeps) {
     maxResults: number,
     format: OutputFormat,
     queryVector?: number[] | null,
+    signal?: AbortSignal,
   ): Promise<ToolResult> => {
-    const rankedResults = (await rankResults(query, results, maxResults, queryVector)).slice(0, maxResults);
+    throwIfAborted(signal);
+    const rankedResults = (await rankResults(query, results, maxResults, queryVector, signal)).slice(0, maxResults);
+    throwIfAborted(signal);
     const urls = rankedResults
       .slice(0, 2)
       .map((result) => result.url)
       .filter(Boolean);
-    const pages = await Promise.all(urls.map((url) => deps.fetchPage(url)));
+    const pages = await Promise.all(urls.map((url) => deps.fetchPage(url, signal)));
+    throwIfAborted(signal);
     const validPages = pages.filter((page) => page !== null);
 
     if (validPages.length > 0) {
@@ -187,7 +150,8 @@ export function createSearchHandler(deps: SearchToolDeps) {
     );
   };
 
-  return async (args: unknown): Promise<ToolResult> => {
+  return async (args: unknown, signal?: AbortSignal): Promise<ToolResult> => {
+    throwIfAborted(signal);
     const limited = rateLimitError(searchLimiter, "web_search", "RATE_LIMIT_SEARCH_PER_MIN", "10");
     if (limited) return limited;
 
@@ -202,6 +166,7 @@ export function createSearchHandler(deps: SearchToolDeps) {
       format = "text",
       strategy = "fallback",
     } = SearchSchema.parse(args);
+
     const outputFormat: OutputFormat = format;
     const cache = deps.cache();
     // Share one query embedding across cache get/set/re-rank for this request.
@@ -210,7 +175,7 @@ export function createSearchHandler(deps: SearchToolDeps) {
     const embedOnce = (text: string): Promise<number[] | null> => {
       let pending = vectorMemo.get(text);
       if (!pending) {
-        pending = cache.embedQuery(text);
+        pending = cache.embedQuery(text, signal);
         vectorMemo.set(text, pending);
       }
       return pending;
@@ -274,7 +239,7 @@ export function createSearchHandler(deps: SearchToolDeps) {
 
     trace.startStage("cache.lookup");
     const cacheKeyVector = await embedOnce(cacheKey);
-    const cacheCandidates = await cache.get(cacheKey, cacheNamespace, cacheKeyVector);
+    const cacheCandidates = await cache.get(cacheKey, cacheNamespace, cacheKeyVector, signal);
     const cached = cacheCandidates === null ? null : applyFilters(cacheCandidates);
 
     if (cached !== null && cached.length > 0) {
@@ -283,9 +248,9 @@ export function createSearchHandler(deps: SearchToolDeps) {
       finalizeTrace(trace, cached.length);
       console.error(`Semantic cache hit for query: ${query} [${cacheNamespace}]`);
       if (deep) {
-        return buildDeepResponse(query, cached, max_results, outputFormat, await embedOnce(query));
+        return buildDeepResponse(query, cached, max_results, outputFormat, await embedOnce(query), signal);
       }
-      const limitedResults = (await rankResults(query, cached, max_results, await embedOnce(query))).slice(
+      const limitedResults = (await rankResults(query, cached, max_results, await embedOnce(query), signal)).slice(
         0,
         max_results,
       );
@@ -328,6 +293,7 @@ export function createSearchHandler(deps: SearchToolDeps) {
               healthTracker: deps.healthTracker(),
               resultFilter: domainResultFilter,
               onAttempt,
+              signal,
             })
           : executeProviderSearch({
               providers,
@@ -337,9 +303,11 @@ export function createSearchHandler(deps: SearchToolDeps) {
               healthTracker: deps.healthTracker(),
               resultFilter: domainResultFilter,
               onAttempt,
+              signal,
             });
       }),
     );
+    throwIfAborted(signal);
     const rawResults = resultSets.length > 1 ? fuseQueryResults(resultSets) : resultSets[0];
     trace.endStage("providers", {
       status: rawResults.length > 0 ? "ok" : "empty",
@@ -360,12 +328,19 @@ export function createSearchHandler(deps: SearchToolDeps) {
     }
 
     trace.endStage("filters", { status: "ok", resultCount: results.length });
+    throwIfAborted(signal);
     // Preserve provider candidates; reapply filters on every hit before output/fetch.
     const cacheIntent = searchPlan?.intent ?? detectHeuristicIntent(query) ?? "general";
-    await cache.set(cacheKey, rawResults, cacheNamespace, { ttlMs: searchCacheTtlMs(cacheIntent) }, cacheKeyVector);
+    await cache.set(
+      cacheKey,
+      rawResults,
+      cacheNamespace,
+      { ttlMs: searchCacheTtlMs(cacheIntent), signal },
+      cacheKeyVector,
+    );
 
     if (!deep) {
-      const ranked = await rankResults(query, results, max_results, await embedOnce(query));
+      const ranked = await rankResults(query, results, max_results, await embedOnce(query), signal);
       finalizeTrace(trace, ranked.length);
       const limitedResults = ranked.slice(0, max_results);
       const payload = {
@@ -381,6 +356,6 @@ export function createSearchHandler(deps: SearchToolDeps) {
     }
 
     finalizeTrace(trace, results.length);
-    return buildDeepResponse(query, results, max_results, outputFormat, await embedOnce(query));
+    return buildDeepResponse(query, results, max_results, outputFormat, await embedOnce(query), signal);
   };
 }

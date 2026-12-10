@@ -33,7 +33,7 @@ export interface CacheMetadata {
 }
 
 export interface IEmbeddingProvider {
-  getEmbedding(text: string): Promise<number[]>;
+  getEmbedding(text: string, options?: { waitForModel?: boolean; signal?: AbortSignal }): Promise<number[]>;
   isAvailable(): boolean;
 }
 

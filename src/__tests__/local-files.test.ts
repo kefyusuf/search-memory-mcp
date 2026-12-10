@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -130,8 +131,10 @@ describe("ingest_document with a path", () => {
 
   it("requires exactly one of content and path", async () => {
     const { handlers, close } = tools([allowed]);
-    expect((await handlers.ingest_document({})).isError).toBe(true);
-    expect((await handlers.ingest_document({ content: "x", path: join(allowed, "notes.md") })).isError).toBe(true);
+    await expect(handlers.ingest_document({})).rejects.toBeInstanceOf(z.ZodError);
+    await expect(handlers.ingest_document({ content: "x", path: join(allowed, "notes.md") })).rejects.toBeInstanceOf(
+      z.ZodError,
+    );
     expect((await handlers.ingest_document({ content: "plain text still works" })).isError).toBeUndefined();
     close();
   });
