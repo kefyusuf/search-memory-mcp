@@ -425,7 +425,7 @@ Deterministic TR/EN routing fixtures live in `evals/search-routing/queries.jsonl
 
 ## npm Packaging
 
-The npm package includes `build/`, `migrations/`, `README.md`, `LICENSE`, and `SECURITY.md`. `npm pack` runs `npm run build` through `prepack` so the package contains compiled JavaScript instead of local planning files, tests, caches, or source-only artifacts.
+The npm package includes `build/`, `migrations/`, `README.md`, `LICENSE`, `SECURITY.md`, and `THIRD-PARTY-NOTICES.md`. `npm pack` runs `npm run build` through `prepack` so the package contains compiled JavaScript instead of local planning files, tests, caches, or source-only artifacts.
 
 Releases are published by `.github/workflows/release.yml` when a `v*` tag is pushed. The workflow publishes the npm package with provenance and registers the server in the MCP Registry. `docker.yml` publishes the Docker image for the same tag. npm publishing uses trusted publishing (GitHub OIDC), so no npm token is stored. Before tagging, set the version in `package.json` and `server.json` (both entries).
 
@@ -454,4 +454,4 @@ See `SECURITY.md` for reporting instructions and current dependency audit notes.
 
 ## License
 
-ISC
+ISC. See [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) for runtime ML model attributions (including CC-BY-4.0 notices for `opus-mt-ru-en` and `opus-mt-zh-en`) and notable dependency licenses.

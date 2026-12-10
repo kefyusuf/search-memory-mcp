@@ -13,7 +13,8 @@
     "migrations/",
     "README.md",
     "LICENSE",
-    "SECURITY.md"
+    "SECURITY.md",
+    "THIRD-PARTY-NOTICES.md"
   ],
   "keywords": [
     "mcp",
