@@ -227,6 +227,54 @@ describe("knowledge tool handlers", () => {
     expect(indexRes.isError).toBe(true);
     expect(knowledgeIndex.getStats().docCount).toBe(0);
   });
+
+  it("re-checks hosted authorization after outbound fetch before persisting in index_url", async () => {
+    const { createHostedRequestContext } = await import("../runtime/request-context.js");
+    let revoked = false;
+    const context = createHostedRequestContext({
+      authorization: {
+        subject: "alice",
+        audiences: ["https://mcp.example.com"],
+        expiresAt: Date.now() + 60_000,
+        scopes: ["knowledge:write", "knowledge:read"],
+      },
+      membership: {
+        principalId: "alice",
+        tenantId: "tenant-a",
+        workspaceId: "ws-a",
+        permissions: ["knowledge:write", "knowledge:read"],
+      },
+      expectedAudience: "https://mcp.example.com",
+      requestId: "req-midflight-1",
+      deadlineAt: Date.now() + 60_000,
+      signal: new AbortController().signal,
+      revalidateMembership: async () => !revoked,
+    });
+    const knowledgeIndex = track(new KnowledgeIndex(":memory:", { enableEmbeddings: false, context }));
+    const entityGraph = track(new EntityGraph(":memory:", { context }));
+    const ingestSpy = vi.spyOn(knowledgeIndex, "ingest");
+    const tools = createKnowledgeHandlers({
+      knowledgeIndex,
+      entityGraph,
+      embed: async () => [],
+      fetchContent: async () => {
+        // Membership is revoked while the outbound page fetch is in flight.
+        revoked = true;
+        return {
+          kind: "content",
+          text: "Sensitive fetched page content.",
+          source: "http",
+          fetchedAt: "2026-10-09T00:00:00.000Z",
+        };
+      },
+      fetchLimiter: new TokenBucket({ maxTokens: 10, refillRatePerSecond: 0 }),
+      validateUrl: async () => ({ ok: true }),
+      context,
+    });
+
+    await expect(tools.index_url({ url: "https://example.com/midflight" })).rejects.toThrow("forbidden");
+    expect(ingestSpy).not.toHaveBeenCalled();
+  });
 });
 
 describe("fetch_content handler", () => {

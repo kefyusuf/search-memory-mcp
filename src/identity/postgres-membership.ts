@@ -36,8 +36,11 @@ export class PostgresMembershipResolver {
       connectionString: options.connectionString,
       ssl: typeof options.ssl === "object" ? { ...options.ssl } : options.ssl,
       max: this.capacity,
+      idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: this.timeoutMs,
       statement_timeout: this.timeoutMs,
+      query_timeout: this.timeoutMs,
+      keepAlive: true,
       options: "-c default_transaction_read_only=on",
       application_name: "websearch-membership",
     });
@@ -179,7 +182,7 @@ function validIssuer(value: string): boolean {
     return false;
   }
 }
-function validConnection(value: string, ssl: PostgresMembershipOptions["ssl"]): boolean {
+export function validConnection(value: string, ssl: PostgresMembershipOptions["ssl"]): boolean {
   try {
     const url = new URL(value);
     if (

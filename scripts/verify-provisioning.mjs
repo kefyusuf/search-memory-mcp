@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { Pool } from "pg";
-import { generateKeyPair, exportSPKI, exportPKCS8 } from "jose";
+import { generateKeyPair, exportSPKI, exportPKCS8, decodeJwt, decodeProtectedHeader } from "jose";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { request as httpRequest } from "node:http";
@@ -256,6 +256,12 @@ try {
   const mintPayload = JSON.parse(minted.text);
   assert.ok(mintPayload.token?.split(".").length === 3, "minted a compact JWT");
   assert.equal(mintPayload.mcpEndpoint, resource);
+  const mintedHeader = decodeProtectedHeader(mintPayload.token);
+  const mintedClaims = decodeJwt(mintPayload.token);
+  assert.ok(typeof mintedHeader.kid === "string" && mintedHeader.kid.length > 0, "minted token carries kid");
+  assert.ok(typeof mintedClaims.jti === "string" && mintedClaims.jti.length > 0, "minted token carries jti");
+  assert.equal(typeof mintedClaims.iat, "number", "minted token carries iat");
+  assert.equal(mintedClaims.workspace, "ws-pilot", "minted token binds workspace claim");
   checks++;
   await callTool(mainPort, `Bearer ${mintPayload.token}`, "ws-pilot", "remember", {
     text: "Carol pilot note",
@@ -263,6 +269,38 @@ try {
   });
   const carolRecall = await callTool(mainPort, `Bearer ${mintPayload.token}`, "ws-pilot", "recall", { query: "pilot" });
   assert.match(JSON.stringify(carolRecall.content), /Carol pilot note/);
+  checks++;
+
+  // 3b. Cross-workspace token replay denial: even when carol is also a member of
+  // ws-other, a token minted for ws-pilot must be denied on ws-other (403).
+  assert.equal(
+    (
+      await adminSend(adminPort, "/admin/workspaces", adminToken, "POST", {
+        workspaceId: "ws-other",
+        tenantId: "tenant-pilot",
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await adminSend(adminPort, "/admin/memberships", adminToken, "POST", {
+        principalId: "carol",
+        workspaceId: "ws-other",
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await rawSend(mainPort, "/team/mcp", {
+        authorization: `Bearer ${mintPayload.token}`,
+        "x-workspace-id": "ws-other",
+      })
+    ).status,
+    403,
+    "cross-workspace replay of ws-pilot token on ws-other must be denied",
+  );
   checks++;
 
   // 4. Revocation via the admin API propagates to the MCP boundary.
@@ -321,6 +359,30 @@ try {
   assert.equal(rememberUsage.errors, 0);
   const recallUsage = usage.scopes.find((s) => s.workspaceId === "ws-pilot" && s.tool === "recall");
   assert.equal(recallUsage.calls, 1);
+  checks++;
+
+  // 6c. Accurate conflict & reactivation semantics on workspaces and memberships.
+  const dupWs = await adminSend(adminPort, "/admin/workspaces", adminToken, "POST", {
+    workspaceId: "ws-pilot",
+    tenantId: "tenant-pilot",
+  });
+  assert.equal(dupWs.status, 409);
+  assert.equal(JSON.parse(dupWs.text).created, false);
+  checks++;
+  const regranted = await adminSend(adminPort, "/admin/memberships", adminToken, "POST", {
+    principalId: "carol",
+    workspaceId: "ws-pilot",
+  });
+  assert.equal(regranted.status, 200);
+  const regrantPayload = JSON.parse(regranted.text);
+  assert.equal(regrantPayload.created, false);
+  assert.equal(regrantPayload.reactivated, true);
+  checks++;
+  const dupGrant = await adminSend(adminPort, "/admin/memberships", adminToken, "POST", {
+    principalId: "carol",
+    workspaceId: "ws-pilot",
+  });
+  assert.equal(dupGrant.status, 409);
   checks++;
 
   // 7. Faz D operator panel: static HTML shell with strict nonce CSP + security

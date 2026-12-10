@@ -1,5 +1,9 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import type { PoolConfig } from "pg";
 import type { AdminRateLimit } from "./admin-rate-limit.js";
 import type { RateLimits } from "../runtime/invocation-admission.js";
+import { validKid } from "../runtime/jwt-key-ring.js";
 
 /**
  * Hosted bootstrap config resolution (ADR-0002, ADR-0005). Pure helpers so the
@@ -70,4 +74,67 @@ export function resolveAdminRateLimit(env: NodeJS.ProcessEnv): AdminRateLimit {
     limit: positiveInt(env, "HOSTED_ADMIN_RATE_LIMIT"),
     windowMs: positiveInt(env, "HOSTED_ADMIN_RATE_WINDOW_MS"),
   };
+}
+
+/**
+ * Verified TLS configuration for hosted PostgreSQL pools.
+ * Loopback DSNs may omit TLS (returns undefined); remote DSNs must enable
+ * verified TLS via HOSTED_DB_SSL=true|1|require|verify-full (optionally with
+ * HOSTED_DB_SSL_CA_FILE). Disabling certificate verification is always rejected.
+ */
+export function resolvePostgresSsl(env: NodeJS.ProcessEnv): PoolConfig["ssl"] {
+  const raw = (env.HOSTED_DB_SSL ?? "").trim().toLowerCase();
+  const caFile = (env.HOSTED_DB_SSL_CA_FILE ?? "").trim();
+
+  if (!raw && !caFile) return undefined;
+  if (raw === "false" || raw === "0" || raw === "disable") {
+    if (caFile) {
+      throw new Error("HOSTED_DB_SSL_CA_FILE cannot be combined with HOSTED_DB_SSL=false.");
+    }
+    return undefined;
+  }
+
+  const enabled = !raw || raw === "true" || raw === "1" || raw === "require" || raw === "verify-full";
+  if (!enabled) {
+    throw new Error(
+      `HOSTED_DB_SSL must be one of true, 1, require, verify-full, false, 0 (got ${JSON.stringify(env.HOSTED_DB_SSL)}); unverified TLS is never allowed.`,
+    );
+  }
+
+  if (caFile) {
+    return { rejectUnauthorized: true, ca: readFileSync(caFile, "utf8") };
+  }
+  return { rejectUnauthorized: true };
+}
+
+/** Deterministic RFC-safe key ID derived from a SPKI PEM public key. */
+export function deriveKeyId(publicKeyPem: string): string {
+  return createHash("sha256").update(publicKeyPem.trim()).digest("base64url").slice(0, 16);
+}
+
+/**
+ * Parses optional comma-separated `kid=/path/to/public.spki` entries from
+ * HOSTED_ADDITIONAL_PUBLIC_KEYS to support zero-downtime key rotation.
+ */
+export function resolveAdditionalPublicKeySpecs(env: NodeJS.ProcessEnv): Array<{ kid: string; file: string }> {
+  const raw = (env.HOSTED_ADDITIONAL_PUBLIC_KEYS ?? "").trim();
+  if (!raw) return [];
+  return raw
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .map((entry) => {
+      const idx = entry.indexOf("=");
+      if (idx <= 0 || idx === entry.length - 1) {
+        throw new Error(
+          `HOSTED_ADDITIONAL_PUBLIC_KEYS entries must be formatted as kid=/path/to/public.spki (got ${JSON.stringify(entry)}).`,
+        );
+      }
+      const kid = entry.slice(0, idx).trim();
+      const file = entry.slice(idx + 1).trim();
+      if (!validKid(kid) || !file) {
+        throw new Error(`Invalid key entry in HOSTED_ADDITIONAL_PUBLIC_KEYS: ${JSON.stringify(entry)}.`);
+      }
+      return { kid, file };
+    });
 }

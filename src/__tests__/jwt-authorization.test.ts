@@ -95,11 +95,41 @@ describe("verified hosted JWT authorization", () => {
     );
     expect(resolveMembership).not.toHaveBeenCalled();
   });
-  it("rejects a different signed algorithm even with the configured public key", async () => {
+  it("rejects mismatched key/algorithm and weak RSA (<2048-bit) keys at construction time", async () => {
     const rsa = await generateKeyPair("RS256");
-    const { adapter } = setup({ verificationKey: rsa.publicKey });
-    const signed = await token({}, rsa.privateKey, { alg: "RS256" });
-    await expect(adapter.authenticate(`Bearer ${signed}`, request())).rejects.toThrow("unauthenticated");
+    expect(() => setup({ algorithm: "ES256", verificationKey: rsa.publicKey })).toThrow("invalid_auth_configuration");
+
+    const weakRsa = await crypto.subtle.generateKey(
+      {
+        name: "RSASSA-PKCS1-v1_5",
+        modulusLength: 1024,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: "SHA-256",
+      },
+      true,
+      ["sign", "verify"],
+    );
+    expect(() => setup({ algorithm: "RS256", verificationKey: weakRsa.publicKey })).toThrow(
+      "invalid_auth_configuration",
+    );
+  });
+
+  it("enforces workspace-binding claim to block cross-workspace token replay", async () => {
+    const { adapter, resolveMembership } = setup();
+    const boundToA = await token({ workspace: "workspace-a" });
+    const ctx = await adapter.authenticate(`Bearer ${boundToA}`, { ...request(), workspaceId: "workspace-a" });
+    expect(ctx.workspaceId).toBe("workspace-a");
+
+    // Replaying the workspace-a token against workspace-b must fail closed before membership lookup.
+    resolveMembership.mockClear();
+    await expect(
+      adapter.authenticate(`Bearer ${boundToA}`, { ...request(), workspaceId: "workspace-b" }),
+    ).rejects.toThrow("forbidden");
+    expect(resolveMembership).not.toHaveBeenCalled();
+
+    // Malformed workspace claim is rejected as unauthenticated.
+    const malformed = await token({ workspace: 123 as unknown as string });
+    await expect(adapter.authenticate(`Bearer ${malformed}`, request())).rejects.toThrow("unauthenticated");
   });
   it("rejects ID-token type confusion", async () => {
     const { adapter, resolveMembership } = setup();
