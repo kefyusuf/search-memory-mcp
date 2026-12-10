@@ -73,7 +73,7 @@ The named volumes keep your cache, memory, knowledge base and downloaded models 
 **Search & fetch**
 
 - Browser context pooling with a persistent Playwright browser instance.
-- Web search through configurable providers with health tracking and ordered fallback. Supported scrapers: DuckDuckGo, Bing, Brave, Google, Yahoo, Marginalia. Optional SearXNG meta-search provider (self-hosted or trusted public instance) via `SEARXNG_BASE_URL`, optional Brave Search API via `BRAVE_SEARCH_API_KEY`, optional Tavily (news-topic search with publish dates) via `TAVILY_API_KEY`, and optional Exa (neural/semantic discovery) via `EXA_API_KEY`.
+- Web search through configurable providers with health tracking and ordered fallback. Supported scrapers: DuckDuckGo, Bing, Brave, Google, Yahoo, Marginalia. Optional SearXNG meta-search provider (self-hosted or trusted public instance) via `SEARXNG_BASE_URL`, optional Brave Search API via `BRAVE_SEARCH_API_KEY`, optional Tavily (news-topic search with publish dates) via `TAVILY_API_KEY`, optional Exa (neural/semantic discovery) via `EXA_API_KEY`, and optional Webz.io News Search via `WEBZ_API_TOKEN`.
 - Search responses report which providers were tried and why any failed, were empty, or were skipped (`providerAttempts` in structured output, a short "Provider notes" line in text output).
 - Search-result cache lifetime follows the query type: news 15 minutes; shopping, local and general 1 hour; technical, research and navigational 24 hours.
 - `fetch_content` and `index_url` extract text from PDF, DOCX and EPUB responses (detected by content type, or by extension for generic binary responses), up to 25 MB per document, without opening a browser.
@@ -83,7 +83,7 @@ The named volumes keep your cache, memory, knowledge base and downloaded models 
 - Query rewrite for local-index searches and opt-in web multi-query expansion (`expand_query=true`): abbreviation expansion, question normalization, and news year bias.
 - Optional cross-encoder reranking (`ENABLE_RERANKER`).
 - Deep-search answers with paragraph/sentence term scoring, stopword filtering, and per-source citations.
-- Structured JSON output (`format: "json"`) for machine-readable search results and answers. `web_search`, `search_index` and `server_status` also declare an MCP `outputSchema` and return `structuredContent` on every successful call.
+- Structured JSON output (`format: "json"`) for machine-readable search results and answers. Thirteen of the 14 tools (`web_search`, `research`, `search_index`, `server_status`, `remember`, `recall`, `forget`, `ingest_document`, `index_url`, `list_index`, `find_related`, `forget_document`, and `clear_cache`) declare an MCP `outputSchema` and return `structuredContent` on every successful call.
 
 **Local knowledge base (RAG)**
 
@@ -107,7 +107,7 @@ The named volumes keep your cache, memory, knowledge base and downloaded models 
 
 ## Requirements
 
-- Node.js 20.9.0 or newer.
+- Node.js 20.9 to 25 (`>=20.9.0 <26`, matching `package.json`).
 - Node.js 24 is the development baseline (`.nvmrc`); CI uses the same version. After switching Node versions, reinstall dependencies so native modules such as `better-sqlite3` match the active runtime.
 - npm.
 - Network access during installation for npm packages, Playwright Chromium, and first-run model downloads.
@@ -178,6 +178,8 @@ For package-runner based clients, use the `npx` configuration from [Quick start]
 | `remember`        | Stores a short fact or note in session memory.                                                                                                                                                                                                                                                 |
 | `recall`          | Searches or lists session memory notes.                                                                                                                                                                                                                                                        |
 | `forget`          | Deletes a session memory note by id.                                                                                                                                                                                                                                                           |
+| `forget_document` | Deletes an indexed document and its chunks, vectors, and entity-graph links by full id or source.                                                                                                                                                                                              |
+| `clear_cache`     | Clears the semantic search/content cache, session memory, or both (`target`: `cache` \| `memory` \| `all`).                                                                                                                                                                                    |
 | `find_related`    | Explores the entity graph: related documents and co-occurring entities for an entity name.                                                                                                                                                                                                     |
 
 ### Search strategies
@@ -186,7 +188,7 @@ For package-runner based clients, use the `npx` configuration from [Quick start]
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | `fallback` **(default)** | Tries configured providers in order and stops at the first usable result set.                                        | Enabled (namespace: `fallback`)                            |
 | `aggregate`              | Queries all currently available configured providers in parallel, deduplicates URLs, and fuses rankings with RRF.    | Enabled (namespace: `aggregate`)                           |
-| `auto`                   | Detects intent, builds a routing plan from profile `v2`, then delegates to the existing fallback/aggregate executor. | Enabled (namespace: `auto:{profile}:{intent}:{providers}`) |
+| `auto`                   | Detects intent, builds a routing plan from profile `v3`, then delegates to the existing fallback/aggregate executor. | Enabled (namespace: `auto:{profile}:{intent}:{providers}`) |
 
 Semantic query cache keys are namespaced by execution strategy (and by plan fingerprint for `auto`), so a cached `fallback` result is never reused for `aggregate` or a different auto plan. Deep-search page content continues to use the normal content cache.
 
@@ -198,16 +200,16 @@ For aggregate auto profiles, secondary configured providers are contacted only i
 
 Current routing profile: `v3`.
 
-| Intent         | Execution | Preferred order                                       | Primary target |
-| -------------- | --------- | ----------------------------------------------------- | -------------: |
-| `technical`    | aggregate | searxng, brave, duckduckgo, bing, google              |              2 |
-| `research`     | aggregate | exa, tavily, searxng, duckduckgo, brave, bing, google |              3 |
-| `news`         | aggregate | tavily, duckduckgo, searxng, brave, bing, google      |              3 |
-| `commercial`   | aggregate | searxng, brave, duckduckgo, bing, google              |              3 |
-| `shopping`     | aggregate | searxng, duckduckgo, brave, bing, google              |              2 |
-| `local`        | aggregate | searxng, duckduckgo, brave, bing, google              |              2 |
-| `navigational` | fallback  | searxng, duckduckgo, brave, bing, google              | all configured |
-| `general`      | fallback  | existing configured order                             | all configured |
+| Intent         | Execution | Preferred order                                                    | Primary target |
+| -------------- | --------- | ------------------------------------------------------------------ | -------------: |
+| `technical`    | aggregate | searxng, brave, duckduckgo, marginalia, bing, google               |              2 |
+| `research`     | aggregate | exa, tavily, searxng, duckduckgo, brave, marginalia, bing, google  |              3 |
+| `news`         | aggregate | tavily, webz, duckduckgo, searxng, brave, marginalia, bing, google |              3 |
+| `commercial`   | aggregate | searxng, brave, duckduckgo, marginalia, bing, google               |              3 |
+| `shopping`     | aggregate | searxng, duckduckgo, brave, marginalia, bing, google               |              2 |
+| `local`        | aggregate | searxng, duckduckgo, brave, marginalia, bing, google               |              2 |
+| `navigational` | fallback  | searxng, duckduckgo, brave, marginalia, bing, google               | all configured |
+| `general`      | fallback  | existing configured order                                          | all configured |
 
 Profile `v3` places the opt-in official APIs where their capability is measured (P1-04 three-day live matrix, October 2026: 449/450 attempts — see `evals/providers/` and [ADR 0003](docs/adr/0003-routing-profile-v3.md)): Tavily's news topic and provider-reported publish dates lead `news`, and Exa's neural retrieval leads `research`. Every other row keeps the v2 reliability ordering, where self-hosted SearXNG and the Brave Search API answered reliably and DuckDuckGo was the only scraper that answered consistently, while Bing and Google mostly blocked scraping clients. These preferences are not permanent quality claims. They are versioned so later releases can tune them from deterministic and live evaluation evidence without scattering routing conditionals through the server. The planner intersects preferences with `SEARCH_PROVIDERS`, so providers without keys never activate and keyless behavior is unchanged.
 
@@ -418,12 +420,12 @@ Deterministic TR/EN routing fixtures live in `evals/search-routing/queries.jsonl
 - **Hidden-content filtering is best effort.** Elements hidden by the `hidden` attribute, `aria-hidden`, `<template>` or inline styles are removed. Content hidden by external stylesheets or scripts is not. Web content is wrapped in `<untrusted_web_content>` markers, but the client model must still treat it as data.
 - **Scanned PDFs are not read.** PDF text is extracted without OCR, so image-only pages produce no text.
 - **The first run downloads models and a browser.** The embedding model and Playwright Chromium are fetched on first use. Offline machines need them pre-installed, or the Docker image.
-- **Single local user.** The server runs over stdio for one local client. There is no authentication and no shared HTTP endpoint yet.
+- **Local stdio product vs. pre-pilot hosted code.** The default `search-memory-mcp` CLI runs over stdio for one local client with no authentication. Pre-pilot multi-tenant hosted HTTP code (`build/hosted/*`) is developed in the same repository (see `docs/development-status.md`), but public L3 hosting remains NO-GO until operational gates are completed.
 - **Web steps need an open network.** `npm run e2e` reports web steps as SKIP when search engines are unreachable.
 
 ## npm Packaging
 
-The npm package includes only `build/`, `README.md`, `LICENSE`, and `SECURITY.md`. `npm pack` runs `npm run build` through `prepack` so the package contains compiled JavaScript instead of local planning files, tests, caches, or source-only artifacts.
+The npm package includes `build/`, `migrations/`, `README.md`, `LICENSE`, and `SECURITY.md`. `npm pack` runs `npm run build` through `prepack` so the package contains compiled JavaScript instead of local planning files, tests, caches, or source-only artifacts.
 
 Releases are published by `.github/workflows/release.yml` when a `v*` tag is pushed. The workflow publishes the npm package with provenance and registers the server in the MCP Registry. `docker.yml` publishes the Docker image for the same tag. npm publishing uses trusted publishing (GitHub OIDC), so no npm token is stored. Before tagging, set the version in `package.json` and `server.json` (both entries).
 

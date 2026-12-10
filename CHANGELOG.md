@@ -1,5 +1,23 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Tools & Data Retention:** Added `forget_document` and `clear_cache` tools (14 tools total), enabled SQLite `PRAGMA secure_delete = ON`, and added `POST /admin/workspaces/purge` for operator-initiated tenant/workspace erasure.
+- **Webz.io News Search provider:** Added opt-in `webz` provider (`WEBZ_API_TOKEN`) targeting `POST https://api.webz.io/api/news/context` and included it in the `news` routing profile.
+- **Model lifecycle & embedding compatibility:** Pinned all 12 runtime models to immutable 40-char Hugging Face commit SHAs in `src/cache/model-manifest.ts`, isolated persisted semantic-cache and knowledge vectors by `embedding_identity`, and upgraded `npm run check:models` to probe all 36 pinned artifacts.
+- **Observability & Operations:** Added structured JSON logging with URL/query redaction, Prometheus `/metrics` (loopback-only), `/healthz`, `/readyz`, `X-Request-Id` propagation, and bounded graceful shutdown draining.
+- **Hosted HTTP & Migrations:** Aligned stateless Streamable HTTP (`405` for `GET`/`DELETE`), added CORS preflight/response headers for `HOSTED_ALLOWED_ORIGINS`, added `X-Content-Type-Options: nosniff` on all ingress/admin responses, and added idempotent advisory-locked PostgreSQL migrations (`npm run migrate:hosted`) with startup schema verification.
+- **Politeness & Compliance:** Added RFC 9309 `robots.txt` checking (`RESPECT_ROBOTS_TXT`, default-on in hosted mode), `Retry-After` / `429` host cooldowns, and ToS disclosures.
+- **CI, Evals & Hygiene:** Added CodeQL, dependency review, Trivy container CVE scanning, SBOM/provenance on release, cross-platform/Node-matrix CI, `v8` coverage thresholds, 32-case gated retrieval baseline (`npm run eval:retrieval`), split-aware quality reporting (`bySplit`), strict TypeScript (`exactOptionalPropertyTypes`, `noImplicitOverride`, `noImplicitReturns`), and `WebSearchServer.close()` / `[Symbol.asyncDispose]()`.
+
+### Changed
+
+- Threaded `AbortSignal` end-to-end across search providers, `ContentFetcher` (HTTP + Playwright), embeddings, cache, knowledge search, and research loops; standardized JSON-RPC `-32602` (`InvalidParams`) for unknown tools and schema validation errors; derived `TOOL_DEFINITIONS` from centralized Zod schemas and added `outputSchema` / `structuredContent` to 13 of 14 tools.
+- Fixed `precisionAtK` to divide by `k` (standard IR definition) rather than retrieved length.
+- Added SQLite startup integrity checks (`PRAGMA quick_check`) with disposable-cache-only recovery, corrupt vector-row pruning, monotonic rate limiting, per-scope hosted rate limiters and storage quotas, shared 64 MiB byte-bounded page cache, and single-flight request coalescing.
+
 ## 1.2.0 (2026-10-27)
 
 Feature release for the existing local-first stdio MCP server: intent-aware routing places the opt-in official APIs where the P1-04 three-day live matrix measured them, and the recovery/quality verification layer moved into CI. No new hosted services or public L3 launch.
@@ -25,7 +43,7 @@ Feature release for the existing local-first stdio MCP server: two opt-in offici
 - API providers move a trailing `site:domain` query suffix into their native domain parameter instead of degrading the query text.
 - Key-backed providers named in `SEARCH_PROVIDERS` without a key are skipped with a startup note instead of failing per request.
 
-## 1.0.4
+## 1.0.4 (2026-10-17)
 
 Maintenance update for the existing local-first stdio MCP server. No new hosted services or public L3 launch.
 
@@ -94,9 +112,18 @@ First published release.
 
 ### MCP
 
-- Tool annotations and output schemas with structured content for all 12 tools.
+- Tool annotations and output schemas with structured content for `web_search`, `research`, `search_index`, and `server_status`.
 
 ### Operations
 
 - Docker image on GHCR (linux/amd64, linux/arm64) and a SearXNG compose profile.
 - `npm run e2e`, `npm run benchmark:providers` and `scripts/diagnose-document.mjs` for checking a setup.
+
+[Unreleased]: https://github.com/kefyusuf/search-memory-mcp/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/kefyusuf/search-memory-mcp/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/kefyusuf/search-memory-mcp/compare/v1.0.4...v1.1.0
+[1.0.4]: https://github.com/kefyusuf/search-memory-mcp/compare/v1.0.3...v1.0.4
+[1.0.3]: https://github.com/kefyusuf/search-memory-mcp/compare/v1.0.2...v1.0.3
+[1.0.2]: https://github.com/kefyusuf/search-memory-mcp/compare/v1.0.1...v1.0.2
+[1.0.1]: https://github.com/kefyusuf/search-memory-mcp/compare/v1.0.0...v1.0.1
+[1.0.0]: https://github.com/kefyusuf/search-memory-mcp/releases/tag/v1.0.0

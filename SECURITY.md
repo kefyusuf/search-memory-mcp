@@ -6,15 +6,24 @@ Security fixes are handled on the default branch until the project publishes ver
 
 ## Reporting a Vulnerability
 
-Please report vulnerabilities through GitHub Issues if the report does not contain sensitive exploit details. If the report includes sensitive details, contact the maintainer privately before publishing a proof of concept.
+Please report security vulnerabilities privately using GitHub Private Vulnerability Reporting:
 
-Do not include secrets, private tokens, or credentials in reports.
+- **Private Security Advisory:** https://github.com/kefyusuf/search-memory-mcp/security/advisories/new
+- **Non-sensitive security questions:** Open a GitHub Issue only when no exploit details, secrets, or sensitive proof-of-concept payloads are included.
+
+Do not include secrets, private tokens, or credentials in any report.
+
+### Disclosure & Response SLA
+
+- **Acknowledgement:** within 72 hours of submission.
+- **Initial triage & severity assessment:** within 7 days.
+- **Coordinated disclosure:** within 90 days (or earlier once a fix is released).
 
 ## Current Security Notes
 
-The server includes SSRF protection for `fetch_content`, rate limiting for public MCP tools, and no requirement for external API keys.
+The server includes SSRF protection for `fetch_content` and `index_url`, rate limiting for public MCP tools, and no requirement for external API keys.
 
-Fetched web content is treated as untrusted. Before a page is cached or returned, the server removes text a reader cannot see (the `hidden` attribute, `aria-hidden="true"`, `<template>`, and inline `display:none`, `visibility:hidden`, `opacity:0` or `font-size:0`; styles from stylesheets are not evaluated) and strips zero-width, bidi-control and Unicode tag characters, which are common carriers for hidden instructions. Text output from `web_search`, `fetch_content`, `research` and `search_index` is wrapped in an `<untrusted_web_content>` marker with a note that it is data, not instructions, and the content cannot close that marker. Tool descriptions repeat the warning. These measures reduce indirect prompt injection; they do not prevent it, so clients should still confirm sensitive actions.
+Fetched web content is treated as untrusted. Before a page is cached or returned, the server removes text a reader cannot see (the `hidden` attribute, `aria-hidden="true"`, `<template>`, and inline `display:none`, `visibility:hidden`, `opacity:0` or `font-size:0`; styles from stylesheets are not evaluated) and strips zero-width, bidi-control and Unicode tag characters, which are common carriers for hidden instructions. Text output from `web_search`, `fetch_content`, `research`, `index_url`, and `search_index` is wrapped in an `<untrusted_web_content>` marker with a note that it is data, not instructions, and the content cannot close that marker; structured JSON outputs carry an explicit `untrustedContentNotice` field. Tool descriptions repeat the warning. These measures reduce indirect prompt injection; they do not prevent it, so clients should still confirm sensitive actions.
 
 Local file reading in `ingest_document` is disabled by default. It reads only files whose real path (after resolving symlinks) is inside a directory listed in `INGEST_ALLOWED_DIRS`, never hidden files or files inside hidden folders, and nothing above 25 MB. Only list directories whose contents you are willing to put into the knowledge base, because an agent can be instructed by untrusted web content to call this tool.
 
@@ -27,7 +36,13 @@ The project uses the maintained `@huggingface/transformers` package for local mo
 
 Remove these overrides when the corresponding upstream dependency ranges include patched versions and the blocking audit remains clean without local intervention.
 
-On 2026-10-02, the lockfile was updated to `fast-uri` 3.1.8 and `ip-address` 10.7.3 to remediate the URI authority parsing and IP classification advisories reported by npm audit. The audit reported zero vulnerabilities after these updates.
+## Hosted HTTP, JWT & Admin Boundaries (Pre-Pilot)
+
+Compiled hosted-server modules (`build/hosted/*`) ship in the repository and npm package as pre-pilot infrastructure; public multi-tenant L3 remains **NO-GO** (see `docs/development-status.md`). When operated in hosted mode:
+
+- **Ingress authentication:** Strict `Host` verification, HTTPS `Origin` allowlisting with CORS preflight handling, stateless `POST`-only MCP resource enforcement (`GET`/`DELETE` return `405`), `X-Content-Type-Options: nosniff`, `at+jwt` signature verification via `JwtVerificationKeyRing`, and live PostgreSQL membership checks (`PostgresMembershipResolver`).
+- **Tenant isolation:** Every SQLite store (memory, knowledge, entity graph, semantic/content cache), in-memory page cache, and search/fetch rate limiter is scoped by `(execution_mode, tenant_id, workspace_id)`. Local filesystem ingestion (`ingest_document` `path`) is disabled in hosted mode.
+- **Admin provisioning surface:** Runs on a separate operator port protected by a dedicated bearer token (never accepted on the MCP port), strict CSRF/same-origin checks, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, restrictive CSP, and optional sliding-window rate limiting.
 
 ## Outbound network boundary (v1.0.3 scope)
 
