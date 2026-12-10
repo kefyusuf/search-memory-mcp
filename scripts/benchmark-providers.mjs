@@ -8,7 +8,7 @@
  * Usage: node scripts/benchmark-providers.mjs [--limit N] [--delay MS] [--json PATH] [--dump DIR] [cases.jsonl]
  * --dump saves the raw response of every empty or failed attempt, to check whether
  * a provider served a block page or its result markup changed.
- * Providers come from SEARCH_PROVIDERS (default: duckduckgo,bing,brave,google,marginalia).
+ * Providers come from SEARCH_PROVIDERS (default: duckduckgo,marginalia,bing).
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -38,14 +38,12 @@ let queries = readFileSync(casesPath, "utf8")
   .map((line) => JSON.parse(line));
 if (values.limit) queries = queries.slice(0, Number(values.limit));
 
-const providerNames = (process.env.SEARCH_PROVIDERS ?? "duckduckgo,bing,brave,google,marginalia")
+const providerNames = (process.env.SEARCH_PROVIDERS ?? "duckduckgo,marginalia,bing")
   .split(",")
   .map((name) => name.trim().toLowerCase())
   .filter(Boolean);
 const providers = buildProviders(providerNames);
 
-// Provider logs go to stderr; keep them out of the report.
-console.error = () => {};
 // Providers make one request per search, so the last response belongs to the attempt just reported.
 let lastResponse = null;
 if (values.dump) {
@@ -74,7 +72,15 @@ const onAttempt = values.dump
     }
   : undefined;
 
-const attempts = await runProviderBenchmark({ providers, queries, delayMs: Number(values.delay), onAttempt });
+// Suppress noisy provider stderr logs only during live benchmark execution.
+const originalConsoleError = console.error;
+let attempts;
+try {
+  console.error = () => {};
+  attempts = await runProviderBenchmark({ providers, queries, delayMs: Number(values.delay), onAttempt });
+} finally {
+  console.error = originalConsoleError;
+}
 const summary = summarizeProviderBenchmark(attempts);
 const date = new Date().toISOString().slice(0, 10);
 

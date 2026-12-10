@@ -26,5 +26,12 @@ export function fuseQueryResults(resultSets: SearchResultItem[][]): SearchResult
     },
   });
 
-  return ranked.map(({ item, score }) => ({ ...item, fusionScore: score }));
+  return ranked.map(({ item, score }) => {
+    const { providerRanks, ...rest } = item;
+    return {
+      ...rest,
+      ...(providerRanks !== undefined ? { providerRanks } : {}),
+      fusionScore: score,
+    };
+  });
 }

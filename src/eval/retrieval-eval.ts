@@ -38,8 +38,9 @@ function relevantSet(testCase: EvalCase): Set<string> {
   if (testCase.relevantIds && testCase.relevantIds.length > 0) {
     return new Set(testCase.relevantIds);
   }
-  if (testCase.judge) {
-    return new Set(testCase.retrievedIds.filter((id) => testCase.judge!(id)));
+  const judge = testCase.judge;
+  if (judge) {
+    return new Set(testCase.retrievedIds.filter((id) => judge(id)));
   }
   return new Set();
 }

@@ -21,7 +21,7 @@ export class TransformersEmbeddingProvider implements IEmbeddingProvider {
   private readonly highPriorityWaiters: Array<{ resolve: () => void; cleanup: () => void }> = [];
   private readonly lowPriorityWaiters: Array<{ resolve: () => void; cleanup: () => void }> = [];
   /** How long a query waits for the model; undefined waits until it is loaded. */
-  private readonly loadWaitMs?: number;
+  private readonly loadWaitMs: number | undefined;
   private extractorReady = false;
 
   constructor(
@@ -147,7 +147,10 @@ export class TransformersEmbeddingProvider implements IEmbeddingProvider {
     }
   }
 
-  getEmbedding(text: string, options: { waitForModel?: boolean; signal?: AbortSignal } = {}): Promise<number[]> {
+  getEmbedding(
+    text: string,
+    options: { waitForModel?: boolean; signal?: AbortSignal | undefined } = {},
+  ): Promise<number[]> {
     // Retain only the existing bounded model input while waiting for admission.
     return this.embedTruncated(text.slice(0, 512), options.waitForModel ?? false, options.signal);
   }

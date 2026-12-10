@@ -85,7 +85,9 @@ describe("verified hosted JWT authorization", () => {
     { scope: "memory:read\nmemory:write" },
   ])("rejects invalid signed claims without membership lookup: %j", async (payload) => {
     const { adapter, resolveMembership } = setup();
-    await expect(adapter.authenticate(`Bearer ${await token(payload)}`, request())).rejects.toThrow("unauthenticated");
+    await expect(
+      adapter.authenticate(`Bearer ${await token(payload as Record<string, unknown>)}`, request()),
+    ).rejects.toThrow("unauthenticated");
     expect(resolveMembership).not.toHaveBeenCalled();
   });
   it("rejects signatures from an untrusted key", async () => {

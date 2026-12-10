@@ -14,6 +14,21 @@ const TTL_MAP: Record<string, number> = {
   general: 7 * 24 * 60 * 60 * 1000, // 7 Days
 };
 
+export const DEFAULT_SEMANTIC_SIMILARITY_THRESHOLD = 0.75;
+
+/**
+ * Resolves the semantic cache similarity threshold from an optional env value.
+ * Accepts values in (0, 1]; invalid or out-of-range values fall back to 0.75.
+ */
+export function resolveSemanticSimilarityThreshold(raw?: string): number {
+  if (!raw?.trim()) return DEFAULT_SEMANTIC_SIMILARITY_THRESHOLD;
+  const parsed = Number.parseFloat(raw.trim());
+  if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 1) {
+    return DEFAULT_SEMANTIC_SIMILARITY_THRESHOLD;
+  }
+  return parsed;
+}
+
 const SEMANTIC_RANK_WEIGHT = 0.7;
 const FUSION_RANK_WEIGHT = 0.3;
 /** Cap in-flight result embeddings per re-rank so a large candidate set cannot overflow the provider's bounded inference queue. */
@@ -28,7 +43,7 @@ export class SemanticCache {
   constructor(
     embeddingProvider: IEmbeddingProvider,
     vectorStore: IVectorStore,
-    threshold: number = 0.75,
+    threshold: number = DEFAULT_SEMANTIC_SIMILARITY_THRESHOLD,
     intentDetector: IntentDetector = new SearchIntentDetector(),
   ) {
     this.embeddingProvider = embeddingProvider;
@@ -105,7 +120,7 @@ export class SemanticCache {
     query: string,
     results: SearchResultItem[],
     namespace?: string,
-    options: { ttlMs?: number; signal?: AbortSignal } = {},
+    options: { ttlMs?: number; signal?: AbortSignal | undefined } = {},
     queryVector?: number[] | null,
   ): Promise<void> {
     try {

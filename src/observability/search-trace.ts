@@ -52,8 +52,8 @@ export class SearchTrace {
       name,
       status: outcome?.status ?? "ok",
       durationMs,
-      resultCount: outcome?.resultCount,
-      error: outcome?.error,
+      ...(outcome?.resultCount !== undefined ? { resultCount: outcome.resultCount } : {}),
+      ...(outcome?.error !== undefined ? { error: outcome.error } : {}),
     });
   }
 
@@ -62,7 +62,7 @@ export class SearchTrace {
   }
 
   skipStage(name: string, reason?: string): void {
-    this.endStage(name, { status: "skipped", error: reason });
+    this.endStage(name, { status: "skipped", ...(reason !== undefined ? { error: reason } : {}) });
   }
 
   toJSON(): TraceSnapshot {

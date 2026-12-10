@@ -80,7 +80,8 @@ export class JwtAuthorizationAdapter {
           clockTolerance: 0,
         },
       );
-      const expiresAt = payload.exp! * 1000;
+      if (typeof payload.exp !== "number") throw new InvocationError("unauthenticated");
+      const expiresAt = payload.exp * 1000;
       if (
         (lease && !lease.isCurrent()) ||
         typeof payload.sub !== "string" ||
@@ -94,12 +95,13 @@ export class JwtAuthorizationAdapter {
       if (typeof payload.workspace === "string") {
         boundWorkspace = payload.workspace;
       }
+      const audiences = typeof payload.aud === "string" ? [payload.aud] : Array.isArray(payload.aud) ? payload.aud : [];
       authorization = {
         subject: payload.sub,
-        audiences: typeof payload.aud === "string" ? [payload.aud] : payload.aud!,
+        audiences,
         expiresAt,
         scopes: typeof payload.scope === "string" && payload.scope ? payload.scope.split(" ") : [],
-        isCurrent: lease?.isCurrent,
+        ...(lease ? { isCurrent: lease.isCurrent } : {}),
       };
     } catch {
       throw new InvocationError("unauthenticated");

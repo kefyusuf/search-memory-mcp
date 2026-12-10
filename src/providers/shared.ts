@@ -82,7 +82,36 @@ export async function readCapped(response: Response, maxBytes = DEFAULT_PROVIDER
     }
   } finally {
     // Release the connection on overflow/error; a no-op after a clean read.
-    await reader.cancel().catch(() => {});
+    await reader.cancel().catch(() => {
+      /* ignore stream cancel errors after clean read or abort */
+    });
   }
   return Buffer.concat(chunks).toString("utf8");
+}
+
+const DEFAULT_HTML_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+
+/**
+ * Fetches a search provider's HTML results page with shared browser headers,
+ * timeout composition, status error surfacing, and capped body reading.
+ */
+export async function fetchSearchHtml(
+  provider: string,
+  url: string,
+  locale: { acceptLanguage: string },
+  options: { timeoutMs?: number; accept?: string; signal?: AbortSignal | undefined } = {},
+): Promise<string> {
+  const response = await fetchProvider(url, {
+    headers: {
+      "User-Agent": BROWSER_USER_AGENT,
+      Accept: options.accept ?? DEFAULT_HTML_ACCEPT,
+      "Accept-Language": locale.acceptLanguage,
+    },
+    signal: combineTimeoutSignal(options.timeoutMs ?? 10_000, options.signal),
+  });
+  if (!response.ok) {
+    // A block (403/429) or outage must surface as an error, not as "no results".
+    throw new Error(`${provider} returned HTTP ${response.status}`);
+  }
+  return readCapped(response);
 }

@@ -46,10 +46,10 @@ function createFetcher(overrides?: {
       cache,
       getBrowserContext: overrides?.getBrowserContext ?? (async () => defaultContext),
       fetchWaitUntil: "networkidle",
-      forcePlaywright: overrides?.forcePlaywright,
-      maxHtmlBytes: overrides?.maxHtmlBytes,
-      maxTextBytes: overrides?.maxTextBytes,
-      readerFallbackUrl: overrides?.readerFallbackUrl,
+      ...(overrides?.forcePlaywright !== undefined ? { forcePlaywright: overrides.forcePlaywright } : {}),
+      ...(overrides?.maxHtmlBytes !== undefined ? { maxHtmlBytes: overrides.maxHtmlBytes } : {}),
+      ...(overrides?.maxTextBytes !== undefined ? { maxTextBytes: overrides.maxTextBytes } : {}),
+      ...(overrides?.readerFallbackUrl !== undefined ? { readerFallbackUrl: overrides.readerFallbackUrl } : {}),
     }),
   };
 }

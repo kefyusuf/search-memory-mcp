@@ -1,6 +1,6 @@
 import { parseBraveResults, type SearchLocale } from "../search-utils.js";
 import type { SearchResultItem } from "../cache/types.js";
-import { BROWSER_USER_AGENT, combineTimeoutSignal, fetchProvider, readCapped, stripTags } from "./shared.js";
+import { combineTimeoutSignal, fetchProvider, fetchSearchHtml, readCapped, stripTags } from "./shared.js";
 
 type BraveApiResponse = {
   web?: { results?: Array<{ title?: string; url?: string; description?: string }> };
@@ -50,20 +50,6 @@ export async function searchBrave(
   if (apiKey) return searchBraveApi(query, locale, apiKey, signal);
 
   const url = `https://search.brave.com/search?q=${encodeURIComponent(query)}`;
-  const response = await fetchProvider(url, {
-    headers: {
-      "User-Agent": BROWSER_USER_AGENT,
-      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      "Accept-Language": locale.acceptLanguage,
-    },
-    signal: combineTimeoutSignal(10_000, signal),
-  });
-
-  if (!response.ok) {
-    // A block (403/429) or outage must surface as an error, not as "no results".
-    throw new Error(`brave returned HTTP ${response.status}`);
-  }
-
-  const html = await readCapped(response);
+  const html = await fetchSearchHtml("brave", url, locale, { signal });
   return parseBraveResults(html);
 }

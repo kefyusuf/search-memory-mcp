@@ -27,7 +27,11 @@ export class ScopeCache<T> {
     if (!Number.isSafeInteger(options.maxEntries) || options.maxEntries <= 0)
       throw new InvocationError("invalid_scope_cache");
     this.maxEntries = options.maxEntries;
-    this.onClose = options.onClose ?? (() => {});
+    this.onClose =
+      options.onClose ??
+      (() => {
+        /* default no-op close */
+      });
   }
 
   private readonly onClose: (item: T) => void;

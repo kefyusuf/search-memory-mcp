@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { TransformersEmbeddingProvider } from "./cache/embedding.js";
 import { SQLiteVectorStore } from "./cache/sqlite-store.js";
-import { SemanticCache } from "./cache/semantic-cache.js";
+import { resolveSemanticSimilarityThreshold, SemanticCache } from "./cache/semantic-cache.js";
 import { CrossLingualEngine } from "./cache/crosslingual.js";
 import { createSearchRateLimiter, createFetchRateLimiter, type TokenBucket } from "./rate-limiter.js";
 import type { SearchProvider } from "./providers/base.js";
@@ -143,7 +143,8 @@ export class WebSearchServer {
       }
       runLocalSqliteMigrations(this.db);
       const vectorStore = new SQLiteVectorStore(this.cacheDbPath, { db: this.db });
-      this.cache = new SemanticCache(embeddingProvider, vectorStore, 0.75, this.intentDetector);
+      const semanticThreshold = resolveSemanticSimilarityThreshold(process.env.SEMANTIC_CACHE_THRESHOLD);
+      this.cache = new SemanticCache(embeddingProvider, vectorStore, semanticThreshold, this.intentDetector);
       this.knowledgeIndex = new KnowledgeIndex(this.cacheDbPath, { embeddingProvider, db: this.db });
       this.sessionMemory = new SessionMemory(this.cacheDbPath, {
         maxNotes: parseMaxNotes(process.env.MEMORY_MAX_NOTES),
@@ -312,6 +313,9 @@ export class WebSearchServer {
     return isProviderConfigurable(name);
   }
 
+  private shutdownListener: (() => void) | undefined;
+  private closed = false;
+
   /** Finish pending Chromium initialization before closing context, proxy and browser. */
   private async closeBrowserResources(): Promise<void> {
     this.browserShuttingDown = true;
@@ -319,12 +323,52 @@ export class WebSearchServer {
   }
 
   private setupShutdownHandlers() {
-    const shutdown = () => {
+    this.shutdownListener = () => {
       void this.shutdown();
     };
-    process.on("SIGINT", shutdown);
-    process.on("SIGTERM", shutdown);
-    process.on("SIGHUP", shutdown);
+    process.on("SIGINT", this.shutdownListener);
+    process.on("SIGTERM", this.shutdownListener);
+    process.on("SIGHUP", this.shutdownListener);
+  }
+
+  /**
+   * Releases process signal listeners, timers, browser, SQLite handles, and MCP server
+   * without calling process.exit(). Safe to call multiple times (and in test afterEach hooks).
+   */
+  async close(): Promise<void> {
+    if (this.closed) return;
+    this.closed = true;
+    if (this.shutdownListener) {
+      process.off("SIGINT", this.shutdownListener);
+      process.off("SIGTERM", this.shutdownListener);
+      process.off("SIGHUP", this.shutdownListener);
+      this.shutdownListener = undefined;
+    }
+    clearInterval(this.cleanupTimer);
+    await this.closeBrowserResources();
+    try {
+      await this.knowledgeIndex.flush?.();
+    } catch (error) {
+      logEvent("warn", "knowledge_flush_failed", { error });
+    }
+    this.contentFetcher?.close();
+    this.cache?.close();
+    this.knowledgeIndex?.close();
+    this.sessionMemory?.close();
+    this.entityGraph?.close();
+    await closeGuardedHttpAgents();
+    if (this.db) {
+      closeSharedSqlite(this.db);
+    }
+    try {
+      await this.server?.close();
+    } catch (error) {
+      logEvent("warn", "mcp_server_close_failed", { error });
+    }
+  }
+
+  async [Symbol.asyncDispose](): Promise<void> {
+    await this.close();
   }
 
   /** Stdio keeps the event loop alive after cleanup, so exit explicitly. */
@@ -338,23 +382,7 @@ export class WebSearchServer {
     }, 10_000);
     forceTimer.unref();
 
-    clearInterval(this.cleanupTimer);
-    await this.closeBrowserResources();
-    try {
-      await this.knowledgeIndex.flush?.();
-    } catch (error) {
-      logEvent("warn", "knowledge_flush_failed", { error });
-    }
-    this.contentFetcher.close();
-    this.cache.close();
-    this.knowledgeIndex.close();
-    this.sessionMemory.close();
-    this.entityGraph.close();
-    await closeGuardedHttpAgents();
-    closeSharedSqlite(this.db);
-    try {
-      await this.server.close();
-    } catch {}
+    await this.close();
     clearTimeout(forceTimer);
     process.exit(exitCode);
   }

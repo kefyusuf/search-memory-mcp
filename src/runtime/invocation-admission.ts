@@ -72,10 +72,9 @@ export class InMemoryInvocationAdmission implements InvocationAdmission {
         if (retained.length === 0) this.rateHistory.delete(key);
         else this.rateHistory.set(key, retained);
       }
+      const limits = this.rateLimits;
       const dimensions = ["global", "tenant", "workspace", "principal"] as const;
-      if (
-        buckets.some(([key], index) => (this.rateHistory.get(key)?.length ?? 0) >= this.rateLimits![dimensions[index]])
-      ) {
+      if (buckets.some(([key], index) => (this.rateHistory.get(key)?.length ?? 0) >= limits[dimensions[index]])) {
         throw new InvocationError("rate_exceeded");
       }
       for (const [key] of buckets) {
@@ -90,8 +89,8 @@ export class InMemoryInvocationAdmission implements InvocationAdmission {
       if (released) return;
       released = true;
       for (const [key] of buckets) {
-        const remaining = this.counts.get(key)! - 1;
-        if (remaining === 0) this.counts.delete(key);
+        const remaining = (this.counts.get(key) ?? 1) - 1;
+        if (remaining <= 0) this.counts.delete(key);
         else this.counts.set(key, remaining);
       }
     };

@@ -60,7 +60,7 @@ export type HostedContextInput = {
 const issuedContexts = new WeakMap<RequestContext, Readonly<{ expiresAt: number; isCurrent?: () => boolean }>>();
 const membershipCheckpoints = new WeakMap<
   RequestContext,
-  { check: (context: RequestContext) => Promise<boolean>; failure?: string; pending?: Promise<void> }
+  { check: (context: RequestContext) => Promise<boolean>; failure?: string; pending?: Promise<void> | undefined }
 >();
 const nonblank = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
 const stringList = (value: unknown): value is readonly string[] => Array.isArray(value) && value.every(nonblank);
@@ -74,7 +74,10 @@ function issue(context: RequestContext, authorizationExpiresAt: number, isCurren
     throw new InvocationError("invalid_context");
   }
   const snapshot = Object.freeze({ ...context, permissions: Object.freeze([...context.permissions]) });
-  issuedContexts.set(snapshot, Object.freeze({ expiresAt: authorizationExpiresAt, isCurrent }));
+  issuedContexts.set(
+    snapshot,
+    Object.freeze({ expiresAt: authorizationExpiresAt, ...(isCurrent ? { isCurrent } : {}) }),
+  );
   return snapshot;
 }
 
@@ -183,7 +186,8 @@ export function assertRequestContext(input: unknown): asserts input is RequestCo
   const failure = membershipCheckpoints.get(context)?.failure;
   if (failure) throw new InvocationError(failure);
   if (context.mode === "hosted") {
-    const authorization = issuedContexts.get(context)!;
+    const authorization = issuedContexts.get(context);
+    if (!authorization) throw new InvocationError("invalid_context");
     if (authorization.expiresAt <= Date.now()) throw new InvocationError("unauthenticated");
     assertCurrentAuthorization(authorization.isCurrent);
   }

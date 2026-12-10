@@ -51,7 +51,7 @@ export class SessionMemory {
   private db: Database.Database;
   private readonly ownsDb: boolean;
   private maxNotes: number;
-  private readonly context?: RequestContext;
+  private readonly context: RequestContext | undefined;
   private readonly scope: readonly [string, string, string];
   private readonly scopeWhere = "execution_mode = ? AND tenant_id = ? AND workspace_id = ?";
 

@@ -388,7 +388,6 @@ describe("hosted HTTP credential boundary", () => {
           { capabilities: { tools: {} } },
         );
         const transport = new StreamableHTTPServerTransport({
-          sessionIdGenerator: undefined,
           enableJsonResponse: true,
         });
         server.setRequestHandler(CallToolRequestSchema, (request) =>

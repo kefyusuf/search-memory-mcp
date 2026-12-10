@@ -110,6 +110,46 @@ export type BoundedDocumentInterceptor = {
 };
 
 /** Installs response-stage interception before page.goto(). */
+async function failPausedRequest(
+  session: CDPSession,
+  requestId: string,
+  errorReason: "BlockedByClient" | "Failed",
+): Promise<void> {
+  await withDeadline(
+    session.send("Fetch.failRequest", { requestId, errorReason }),
+    "Fetch.failRequest",
+    CDP_SETTLE_TIMEOUT_MS,
+  ).catch(() => {
+    /* best-effort failRequest when CDP target is already closing */
+  });
+}
+
+async function readBoundedCdpStream(
+  session: CDPSession,
+  handle: string,
+  maxBytes: number,
+): Promise<{ kind: "ok"; body: Buffer } | { kind: "oversize" }> {
+  let total = 0;
+  const chunks: Buffer[] = [];
+  let eof = false;
+  for (let reads = 0; reads < MAX_READS; reads++) {
+    const result = await readWithDeadline(session, handle);
+    if (typeof result?.data !== "string") throw new Error("Invalid CDP IO.read result");
+    const chunk = decodeChunk(result);
+    total += chunk.byteLength;
+    if (total > maxBytes) {
+      return { kind: "oversize" };
+    }
+    chunks.push(chunk);
+    if (result.eof) {
+      eof = true;
+      break;
+    }
+  }
+  if (!eof) throw new Error("CDP stream did not reach EOF");
+  return { kind: "ok", body: Buffer.concat(chunks, total) };
+}
+
 export async function interceptBoundedMainDocument(
   context: BrowserContext,
   page: Page,
@@ -125,8 +165,13 @@ export async function interceptBoundedMainDocument(
     // Reclaim that late result rather than leaving an untracked CDP session.
     // A broken browser connection can make detach impossible: best effort.
     void sessionCreation.then(
-      (lateSession) => withDeadline(lateSession.detach(), "late session detach", CDP_SETTLE_TIMEOUT_MS).catch(() => {}),
-      () => {},
+      (lateSession) =>
+        withDeadline(lateSession.detach(), "late session detach", CDP_SETTLE_TIMEOUT_MS).catch(() => {
+          /* best-effort late session detach */
+        }),
+      () => {
+        /* ignore creation rejection already rethrown above */
+      },
     );
     throw error;
   }
@@ -171,34 +216,13 @@ export async function interceptBoundedMainDocument(
           )
         ).stream;
         if (!handle) throw new Error("No CDP response stream");
-        let total = 0;
-        const chunks: Buffer[] = [];
-        let eof = false;
-        for (let reads = 0; reads < MAX_READS; reads++) {
-          const result = await readWithDeadline(session, handle);
-          if (typeof result?.data !== "string") throw new Error("Invalid CDP IO.read result");
-          const chunk = decodeChunk(result);
-          total += chunk.byteLength;
-          if (total > maxBytes) {
-            failure ??= "oversize";
-            await withDeadline(
-              session.send("Fetch.failRequest", {
-                requestId: event.requestId,
-                errorReason: "BlockedByClient",
-              }),
-              "Fetch.failRequest",
-              CDP_SETTLE_TIMEOUT_MS,
-            ).catch(() => {});
-            return;
-          }
-          chunks.push(chunk);
-          if (result.eof) {
-            eof = true;
-            break;
-          }
+        const streamResult = await readBoundedCdpStream(session, handle, maxBytes);
+        if (streamResult.kind === "oversize") {
+          failure ??= "oversize";
+          await failPausedRequest(session, event.requestId, "BlockedByClient");
+          return;
         }
-        if (!eof) throw new Error("CDP stream did not reach EOF");
-        const body = Buffer.concat(chunks, total);
+        const body = streamResult.body;
         const responseHeaders = safeReplayHeaders(event.responseHeaders, body.byteLength);
         await withDeadline(
           session.send("Fetch.fulfillRequest", {
@@ -214,14 +238,7 @@ export async function interceptBoundedMainDocument(
       } catch {
         failure ??= "interception_failed";
         document = null;
-        await withDeadline(
-          session.send("Fetch.failRequest", {
-            requestId: event.requestId,
-            errorReason: "Failed",
-          }),
-          "Fetch.failRequest",
-          CDP_SETTLE_TIMEOUT_MS,
-        ).catch(() => {});
+        await failPausedRequest(session, event.requestId, "Failed");
       } finally {
         if (handle) {
           try {
@@ -288,8 +305,12 @@ export async function interceptBoundedMainDocument(
     };
   } catch (error) {
     if (enabled)
-      await withDeadline(session.send("Fetch.disable"), "Fetch.disable", CDP_SETTLE_TIMEOUT_MS).catch(() => {});
-    await withDeadline(session.detach(), "session detach", CDP_SETTLE_TIMEOUT_MS).catch(() => {});
+      await withDeadline(session.send("Fetch.disable"), "Fetch.disable", CDP_SETTLE_TIMEOUT_MS).catch(() => {
+        /* best-effort disable during setup error unwind */
+      });
+    await withDeadline(session.detach(), "session detach", CDP_SETTLE_TIMEOUT_MS).catch(() => {
+      /* best-effort detach during setup error unwind */
+    });
     throw error;
   }
 }

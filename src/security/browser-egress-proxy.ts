@@ -260,7 +260,9 @@ export async function startBrowserEgressProxy(
     sockets.add(socket);
     if (sockets.size > maxConnections) socket.destroy();
     socket.once("close", () => sockets.delete(socket));
-    socket.on("error", () => {});
+    socket.on("error", () => {
+      /* client socket errors are expected on abrupt browser teardown */
+    });
   });
 
   server.on("connect", async (request: IncomingMessage, client: Socket, head: Buffer) => {

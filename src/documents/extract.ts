@@ -119,7 +119,12 @@ async function extractPdf(data: Uint8Array): Promise<ExtractedDocument> {
     const title = typeof meta.info?.Title === "string" && meta.info.Title.trim() ? meta.info.Title.trim() : undefined;
     const publishedAt =
       typeof meta.info?.CreationDate === "string" ? normalizePublishedDate(meta.info.CreationDate) : undefined;
-    return { format: "pdf", title, publishedAt, text: (text as string[]).join("\n\n") };
+    return {
+      format: "pdf",
+      ...(title !== undefined ? { title } : {}),
+      ...(publishedAt !== undefined ? { publishedAt } : {}),
+      text: (text as string[]).join("\n\n"),
+    };
   } catch (error) {
     throw new DocumentExtractionError(
       "invalid_document",
@@ -127,15 +132,21 @@ async function extractPdf(data: Uint8Array): Promise<ExtractedDocument> {
     );
   } finally {
     if (pdf) {
-      await pdf.cleanup?.().catch(() => {});
+      await pdf.cleanup?.().catch(() => {
+        /* best-effort pdf.js cleanup */
+      });
       const maybeDestroyable = pdf as unknown as {
         destroy?: () => Promise<void>;
         loadingTask?: { destroy?: () => Promise<void> };
       };
       if (typeof maybeDestroyable.destroy === "function") {
-        await maybeDestroyable.destroy().catch(() => {});
+        await maybeDestroyable.destroy().catch(() => {
+          /* best-effort pdf.js destroy */
+        });
       } else {
-        await maybeDestroyable.loadingTask?.destroy?.().catch(() => {});
+        await maybeDestroyable.loadingTask?.destroy?.().catch(() => {
+          /* best-effort pdf.js loadingTask destroy */
+        });
       }
     }
   }
@@ -282,7 +293,7 @@ function extractDocxFromEntries(entries: Record<string, Uint8Array>): ExtractedD
         (core) => core.getElementsByTagNameNS(DC_NS, "title")[0]?.textContent?.trim() || undefined,
       )
     : undefined;
-  return { format: "docx", title, text: paragraphs.join("\n\n") };
+  return { format: "docx", ...(title !== undefined ? { title } : {}), text: paragraphs.join("\n\n") };
 }
 
 function resolvePath(base: string, href: string): string {
@@ -339,7 +350,7 @@ function extractEpubFromEntries(
     totalChars += chapterText.length + 2;
     if (totalChars >= maxChars) break;
   }
-  return { format: "epub", title, text: sections.join("\n\n") };
+  return { format: "epub", ...(title !== undefined ? { title } : {}), text: sections.join("\n\n") };
 }
 
 function htmlToMarkdown(html: string): { title?: string; text: string } {
@@ -352,7 +363,10 @@ function htmlToMarkdown(html: string): { title?: string; text: string } {
     });
     const title = removeInvisibleCharacters(document.title).trim() || undefined;
     const turndown = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced" });
-    return { title, text: removeInvisibleCharacters(turndown.turndown(document.body?.innerHTML ?? "")) };
+    return {
+      ...(title !== undefined ? { title } : {}),
+      text: removeInvisibleCharacters(turndown.turndown(document.body?.innerHTML ?? "")),
+    };
   } finally {
     dom.window.close();
   }

@@ -2,7 +2,7 @@ import { JSDOM } from "jsdom";
 import { parseMarginaliaResults, type SearchLocale } from "../search-utils.js";
 import type { SearchResultItem } from "../cache/types.js";
 import { InvocationError, throwIfAborted } from "../runtime/request-context.js";
-import { BROWSER_USER_AGENT, combineTimeoutSignal, fetchProvider, readCapped } from "./shared.js";
+import { fetchSearchHtml } from "./shared.js";
 
 const MARGINALIA_ORIGIN = "https://marginalia-search.com";
 const MAX_WAIT_MS = 5_000;
@@ -35,19 +35,7 @@ function readWaitPage(html: string): WaitPage | null {
 }
 
 async function fetchPage(url: string, locale: SearchLocale, signal?: AbortSignal): Promise<string> {
-  const response = await fetchProvider(url, {
-    headers: {
-      "User-Agent": BROWSER_USER_AGENT,
-      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      "Accept-Language": locale.acceptLanguage,
-    },
-    signal: combineTimeoutSignal(10_000, signal),
-  });
-
-  if (!response.ok) {
-    throw new Error(`marginalia returned HTTP ${response.status}`);
-  }
-  return readCapped(response);
+  return fetchSearchHtml("marginalia", url, locale, { signal });
 }
 
 function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
