@@ -1,4 +1,5 @@
 import { pipeline } from "@huggingface/transformers";
+import { resolveModelRevision } from "../cache/model-manifest.js";
 import { detectHeuristicIntent } from "./heuristics.js";
 import type { SearchIntent } from "./types.js";
 
@@ -32,7 +33,11 @@ const LABELS = Object.keys(LABEL_TO_INTENT);
 
 type ZeroShotRunner = (query: string, labels: string[]) => Promise<{ labels: string[]; scores: number[] }>;
 
-export type PipelineLoader = (task: "zero-shot-classification", model: string) => Promise<ZeroShotRunner>;
+export type PipelineLoader = (
+  task: "zero-shot-classification",
+  model: string,
+  options?: { revision?: string },
+) => Promise<ZeroShotRunner>;
 
 /** Default intent model; exported so the CI availability check can probe it. */
 export const DEFAULT_INTENT_MODEL = "Xenova/nli-deberta-v3-xsmall";
@@ -62,7 +67,12 @@ export class SearchIntentClassifier implements IntentClassifier {
     if (this.classifier) return this.classifier;
 
     if (!this.classifierLoadPromise) {
-      this.classifierLoadPromise = this.loadPipeline("zero-shot-classification", this.modelName)
+      const revision = resolveModelRevision(this.modelName);
+      this.classifierLoadPromise = (
+        revision
+          ? this.loadPipeline("zero-shot-classification", this.modelName, { revision })
+          : this.loadPipeline("zero-shot-classification", this.modelName)
+      )
         .then((classifier) => {
           this.classifier = classifier;
           this.classifierFailedUntil = 0;

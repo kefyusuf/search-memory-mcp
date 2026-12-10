@@ -1,6 +1,7 @@
 import { pipeline } from "@huggingface/transformers";
-import type { IEmbeddingProvider } from "./types.js";
 import { InvocationError, throwIfAborted } from "../runtime/request-context.js";
+import { computeEmbeddingIdentity, resolveModelRevision } from "./model-manifest.js";
+import type { IEmbeddingProvider } from "./types.js";
 
 type FeatureExtractor = (
   text: string,
@@ -15,6 +16,8 @@ export class TransformersEmbeddingProvider implements IEmbeddingProvider {
   private extractorFailedUntil = 0;
   private readonly retryBackoffMs: number;
   private modelName: string;
+  private readonly revision: string | undefined;
+  readonly embeddingIdentity: string;
   private readonly maxConcurrentInferences: number;
   private readonly maxQueuedInferences: number;
   private activeInferences = 0;
@@ -34,6 +37,8 @@ export class TransformersEmbeddingProvider implements IEmbeddingProvider {
     } = {},
   ) {
     this.modelName = modelName;
+    this.revision = resolveModelRevision(modelName);
+    this.embeddingIdentity = computeEmbeddingIdentity(modelName, this.revision);
     // Loading takes seconds from disk and minutes on the first download. Queries made
     // meanwhile get no vector (keyword-only search) instead of waiting for it;
     // background work passes waitForModel to wait for the model instead.
@@ -61,7 +66,9 @@ export class TransformersEmbeddingProvider implements IEmbeddingProvider {
     if (!this.extractorLoading) {
       // Publish the promise before starting the loader so concurrent callers share it.
       this.extractorLoading = Promise.resolve()
-        .then(() => pipeline("feature-extraction", this.modelName))
+        .then(() =>
+          pipeline("feature-extraction", this.modelName, this.revision ? { revision: this.revision } : undefined),
+        )
         .then((extractor) => {
           this.extractorReady = true;
           this.extractorFailedUntil = 0;

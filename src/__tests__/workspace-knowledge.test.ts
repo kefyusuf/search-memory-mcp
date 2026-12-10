@@ -211,7 +211,9 @@ describe("workspace knowledge isolation", () => {
     const local = open(undefined, true);
     expect(local.getDoc("legacy")?.title).toBe("Legacy");
     expect(local.getStats().vectorCount).toBe(1);
-    expect((await local.search("unmatchedword", 1, { embed: model.embed })).map((h) => h.docId)).toEqual(["legacy"]);
+    // Legacy/unidentified vectors are not silently compared against the active embedding identity (#208);
+    // original documents remain preserved and searchable via FTS5 lexical fallback.
+    expect(await local.search("unmatchedword", 1, { embed: model.embed })).toEqual([]);
     expect((await local.search("pooling")).map((h) => h.docId)).toEqual(["legacy"]);
     expect(open(context("local", "local")).listDocs()).toHaveLength(1);
   });

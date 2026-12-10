@@ -2,6 +2,7 @@ import type Database from "better-sqlite3";
 import { randomUUID } from "node:crypto";
 import { chunkText } from "./chunker.js";
 import type { TransformersEmbeddingProvider } from "../cache/embedding.js";
+import { DEFAULT_EMBEDDING_IDENTITY, LEGACY_EMBEDDING_IDENTITY } from "../cache/model-manifest.js";
 import { deleteGraphDocumentRows } from "../graph/entity-graph.js";
 import { rrfRank } from "../search/rrf.js";
 import {
@@ -76,6 +77,7 @@ export class KnowledgeIndex {
   private readonly docScopeWhere = "d.execution_mode = ? AND d.tenant_id = ? AND d.workspace_id = ?";
   private readonly maxDocsPerScope: number;
   private readonly maxBytesPerScope: number;
+  private readonly embeddingIdentity: string;
 
   constructor(
     dbPath: string = "websearch_cache.db",
@@ -84,6 +86,7 @@ export class KnowledgeIndex {
       context?: RequestContext;
       maxPendingEmbeddingChunks?: number;
       embeddingProvider?: TransformersEmbeddingProvider;
+      embeddingIdentity?: string;
       db?: Database.Database;
       embeddingQueue?: KnowledgeEmbeddingQueue;
       maxDocsPerScope?: number;
@@ -94,6 +97,8 @@ export class KnowledgeIndex {
     if ("context" in options) assertRequestContext(options.context);
     this.queue = options.embeddingQueue ?? new KnowledgeEmbeddingQueue(options.maxPendingEmbeddingChunks ?? 256);
     this.context = options.context;
+    this.embeddingIdentity =
+      options.embeddingIdentity ?? options.embeddingProvider?.embeddingIdentity ?? DEFAULT_EMBEDDING_IDENTITY;
     const envDocs = Number(process.env.KNOWLEDGE_MAX_DOCS_PER_SCOPE ?? "");
     const envBytes = Number(process.env.KNOWLEDGE_MAX_BYTES_PER_SCOPE ?? "");
     this.maxDocsPerScope = options.maxDocsPerScope ?? (Number.isSafeInteger(envDocs) && envDocs > 0 ? envDocs : 10_000);
@@ -177,6 +182,14 @@ export class KnowledgeIndex {
       this.db.exec(
         "CREATE INDEX IF NOT EXISTS idx_knowledge_docs_scope ON knowledge_docs(execution_mode, tenant_id, workspace_id, timestamp)",
       );
+      const chunkColumns = new Set(
+        (this.db.pragma("table_info(knowledge_chunks)") as Array<{ name: string }>).map((column) => column.name),
+      );
+      if (!chunkColumns.has("embedding_identity")) {
+        this.db.exec(
+          `ALTER TABLE knowledge_chunks ADD COLUMN embedding_identity TEXT NOT NULL DEFAULT '${LEGACY_EMBEDDING_IDENTITY}'`,
+        );
+      }
     }
 
     if (initVec && this.isVecEnabled) {
@@ -315,6 +328,9 @@ export class KnowledgeIndex {
             this.db
               .prepare("INSERT INTO knowledge_chunks_vec(id, embedding) VALUES (?, ?)")
               .run(chunk.id, new Float32Array(embedding));
+            this.db
+              .prepare("UPDATE knowledge_chunks SET embedding_identity = ? WHERE id = ?")
+              .run(this.embeddingIdentity, chunk.id);
           })();
         }
       }
@@ -444,11 +460,18 @@ export class KnowledgeIndex {
         FROM knowledge_chunks_vec v
         JOIN knowledge_chunks c ON c.id = v.id
         JOIN knowledge_docs d ON d.id = c.doc_id
-        WHERE ${this.docScopeWhere} AND (? IS NULL OR d.source = ?)
+        WHERE ${this.docScopeWhere} AND c.embedding_identity = ? AND (? IS NULL OR d.source = ?)
         ORDER BY distance ASC
         LIMIT ?
       `)
-        .all(new Float32Array(vector), ...this.scope, sourceFilter, sourceFilter, limit) as Array<{
+        .all(
+          new Float32Array(vector),
+          ...this.scope,
+          this.embeddingIdentity,
+          sourceFilter,
+          sourceFilter,
+          limit,
+        ) as Array<{
         chunkId: string;
         docId: string;
         chunkIndex: number;
