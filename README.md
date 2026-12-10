@@ -54,7 +54,7 @@ Docker brings its own Node 24, SQLite module and Chromium, so it works whatever 
         "-v",
         "search-memory-data:/app/data",
         "-v",
-        "search-memory-models:/root/.cache/huggingface",
+        "search-memory-models:/home/node/.cache/huggingface",
         "ghcr.io/kefyusuf/search-memory-mcp:latest"
       ]
     }
@@ -63,6 +63,8 @@ Docker brings its own Node 24, SQLite module and Chromium, so it works whatever 
 ```
 
 Docker downloads the image on first start. Run `docker pull ghcr.io/kefyusuf/search-memory-mcp:latest` to update, or use a version tag such as `:1.0` to stay on one release. To build the image yourself instead, run `docker build -t search-memory-mcp .` in a clone and use `search-memory-mcp` as the image name.
+
+The container runs as the non-root `node` user (UID 1000). If you are upgrading from an earlier release that mounted `/root/.cache/huggingface` or created root-owned files inside `search-memory-data`, update your mount target to `/home/node/.cache/huggingface` and fix volume ownership (`docker run --rm -u root -v search-memory-data:/app/data -v search-memory-models:/home/node/.cache/huggingface --entrypoint chown ghcr.io/kefyusuf/search-memory-mcp:latest -R node:node /app/data /home/node/.cache/huggingface`).
 
 The named volumes keep your cache, memory, knowledge base and downloaded models between runs. To let `ingest_document` read local files, mount the folder and allow it, for example `"-v", "/home/me/notes:/notes:ro", "-e", "INGEST_ALLOWED_DIRS=/notes"`.
 

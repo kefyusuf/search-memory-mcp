@@ -4,26 +4,42 @@ services:
     image: search-memory-mcp:latest
     container_name: search-memory-mcp
     stdin_open: true
-    tty: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2g
+    pids_limit: 256
     environment:
       RATE_LIMIT_SEARCH_PER_MIN: "10"
       RATE_LIMIT_FETCH_PER_MIN: "20"
-      SEARCH_PROVIDERS: "${SEARCH_PROVIDERS:-duckduckgo,bing}"
+      SEARCH_PROVIDERS: "${SEARCH_PROVIDERS:-duckduckgo,marginalia,bing}"
       SEARXNG_BASE_URL: "${SEARXNG_BASE_URL:-}"
       ENABLE_CROSSLINGUAL: "false"
       FETCH_WAIT_UNTIL: "domcontentloaded"
       CACHE_DB_PATH: "/app/data/websearch_cache.db"
+      HF_HOME: "/home/node/.cache/huggingface"
     volumes:
       - websearch-data:/app/data
-      - websearch-models:/root/.cache/huggingface
+      - websearch-models:/home/node/.cache/huggingface
 
   # Optional self-hosted meta-search. Start with:
-  #   SEARCH_PROVIDERS=searxng,duckduckgo SEARXNG_BASE_URL=http://searxng:8080 docker compose --profile searxng up
+  #   SEARXNG_SECRET=$(openssl rand -hex 32) SEARCH_PROVIDERS=searxng,duckduckgo SEARXNG_BASE_URL=http://searxng:8080 docker compose --profile searxng up
   searxng:
-    image: searxng/searxng:2026.10.4-d48c4b555
+    image: searxng/searxng:2026.10.4-d48c4b555@sha256:76b0bf285aca014c7191fc4d9234c4bfb358624ac33d8883833d496c059ec072
     profiles: ["searxng"]
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 128
     environment:
-      SEARXNG_SECRET: "${SEARXNG_SECRET:-change-me}"
+      SEARXNG_SECRET: "${SEARXNG_SECRET:?SEARXNG_SECRET must be set (e.g. openssl rand -hex 32)}"
     volumes:
       - ./docker/searxng/settings.yml:/etc/searxng/settings.yml:ro
     restart: unless-stopped

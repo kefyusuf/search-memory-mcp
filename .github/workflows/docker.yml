@@ -61,6 +61,13 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Verify image runs as non-root user
+        if: steps.changes.outputs.docker == 'true'
+        run: |
+          uid="$(docker run --rm --entrypoint id search-memory-mcp:smoke -u)"
+          echo "Container UID: $uid"
+          test "$uid" != "0"
+
       - name: Smoke-test the image over stdio
         if: steps.changes.outputs.docker == 'true'
         env:
@@ -87,6 +94,8 @@ jobs:
 
       - name: Clean up SearXNG
         if: always() && steps.changes.outputs.docker == 'true'
+        env:
+          SEARXNG_SECRET: ci-only-secret
         run: docker compose --profile searxng down --volumes
 
       - name: Image tags

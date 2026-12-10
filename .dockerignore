@@ -6,6 +6,9 @@ coverage/
 .github/
 .ai/
 .claude/
+.mimosa/
+.zcode/
+.worktrees/
 *.db
 *.db-journal
 *.db-wal
@@ -13,7 +16,13 @@ coverage/
 .env
 .env.local
 AGENTS.md
-docs/handoff.md
+docs/
+evals/
+scripts/
+src/__tests__/
+tsconfig.test.json
+dump/
+dumps/
 PLAN.md
 REVIEW.md
 REVIEW-FIX.md

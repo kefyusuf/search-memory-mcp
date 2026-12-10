@@ -32,10 +32,11 @@ export function checkSqliteBinding({
       lines.push(`Node ${nodeVersion} is not supported. Use Node 24 (supported: 20.9 to 25), then reinstall.`, "");
     }
     lines.push(
+      "better-sqlite3 v13+ bundles prebuilt N-API binaries for supported Node versions (no install scripts needed).",
       "Fix it in the project folder:",
       "  1. Use Node 24 (for example: nvm install 24 && nvm use 24).",
-      "  2. If npm skipped install scripts, allow them: npm install-scripts approve better-sqlite3",
-      "  3. Rebuild the native module: npm rebuild better-sqlite3",
+      "  2. Reinstall clean dependencies: npm ci",
+      "  3. On an uncommon architecture without a bundled N-API prebuild, install C++ build tools and run: npm rebuild better-sqlite3",
       "",
       "Or run it in Docker with nothing to install on the host:",
       `  docker run -i --rm -v search-memory-data:/app/data ${DOCKER_IMAGE}`,
