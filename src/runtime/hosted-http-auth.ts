@@ -23,7 +23,15 @@ export type HostedHttpAuthOptions = {
   scopesSupported: readonly Permission[];
   onAuthorized: (request: IncomingMessage, response: ServerResponse, context: RequestContext) => Promise<void>;
   probes?: HostedProbeHandlers;
+  /**
+   * When true, the transport is stateless (no server-initiated SSE stream or session termination),
+   * so GET and DELETE on the MCP resource endpoint return 405 Method Not Allowed per MCP Streamable HTTP spec.
+   */
+  stateless?: boolean;
 };
+
+const CORS_ALLOW_HEADERS = "Authorization, Content-Type, Accept, X-Workspace-Id, MCP-Protocol-Version, Mcp-Session-Id";
+const CORS_EXPOSE_HEADERS = "Mcp-Session-Id, X-Request-Id";
 
 /** Authentication ingress only. Bootstrap must explicitly supply a safe transport callback. */
 export function createHostedHttpAuthHandler(options: HostedHttpAuthOptions) {
@@ -45,6 +53,10 @@ export function createHostedHttpAuthHandler(options: HostedHttpAuthOptions) {
   const timeoutMs = options.requestTimeoutMs;
   const onAuthorized = options.onAuthorized;
   const probes = options.probes;
+  const stateless = options.stateless === true;
+  const allowedMcpMethods: readonly string[] = stateless ? ["POST"] : ["POST", "GET", "DELETE"];
+  const mcpAllowHeader = origins.size > 0 ? [...allowedMcpMethods, "OPTIONS"].join(", ") : allowedMcpMethods.join(", ");
+  const metadataAllowHeader = origins.size > 0 ? "GET, HEAD, OPTIONS" : "GET, HEAD";
   const metadataUrl = getOAuthProtectedResourceMetadataUrl(resource);
   const metadataPath = new URL(metadataUrl).pathname;
   const metadata = JSON.stringify({
@@ -123,24 +135,58 @@ export function createHostedHttpAuthHandler(options: HostedHttpAuthOptions) {
       fail(403, "forbidden");
       return;
     }
+    const allowedOrigin =
+      typeof request.headers.origin === "string" && origins.has(request.headers.origin)
+        ? request.headers.origin
+        : undefined;
+    const corsHeaders: Record<string, string> = allowedOrigin
+      ? {
+          "access-control-allow-origin": allowedOrigin,
+          vary: "Origin",
+          "access-control-expose-headers": CORS_EXPOSE_HEADERS,
+        }
+      : {};
+    const failWithCors = (status: number, code: string, headers: Record<string, string> = {}) =>
+      fail(status, code, { ...corsHeaders, ...headers });
+
     if (path === metadataPath) {
-      if (request.method !== "GET" && request.method !== "HEAD") {
-        fail(405, "method_not_allowed", { allow: "GET, HEAD" });
+      if (request.method === "OPTIONS" && allowedOrigin) {
+        replyNoContent(response, {
+          ...baseHeaders,
+          ...corsHeaders,
+          "access-control-allow-methods": metadataAllowHeader,
+          "access-control-allow-headers": "Accept",
+          "access-control-max-age": "600",
+        });
         return;
       }
-      reply(response, 200, request.method === "HEAD" ? "" : metadata, baseHeaders);
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        failWithCors(405, "method_not_allowed", { allow: metadataAllowHeader });
+        return;
+      }
+      reply(response, 200, request.method === "HEAD" ? "" : metadata, { ...baseHeaders, ...corsHeaders });
       return;
     }
     if (path !== resource.pathname) {
-      fail(404, "not_found");
+      failWithCors(404, "not_found");
       return;
     }
-    if (!["POST", "GET", "DELETE"].includes(request.method ?? "")) {
-      fail(405, "method_not_allowed", { allow: "POST, GET, DELETE" });
+    if (request.method === "OPTIONS" && allowedOrigin) {
+      replyNoContent(response, {
+        ...baseHeaders,
+        ...corsHeaders,
+        "access-control-allow-methods": mcpAllowHeader,
+        "access-control-allow-headers": CORS_ALLOW_HEADERS,
+        "access-control-max-age": "600",
+      });
+      return;
+    }
+    if (!allowedMcpMethods.includes(request.method ?? "")) {
+      failWithCors(405, "method_not_allowed", { allow: mcpAllowHeader });
       return;
     }
     if (headerCount(request, "authorization") !== 1 || !request.headers.authorization) {
-      fail(401, "unauthenticated", { "www-authenticate": challenge });
+      failWithCors(401, "unauthenticated", { "www-authenticate": challenge });
       return;
     }
     const workspace = request.headers["x-workspace-id"];
@@ -150,7 +196,7 @@ export function createHostedHttpAuthHandler(options: HostedHttpAuthOptions) {
       !workspace.trim() ||
       workspace.length > 256
     ) {
-      fail(400, "invalid_request");
+      failWithCors(400, "invalid_request");
       return;
     }
 
@@ -172,7 +218,7 @@ export function createHostedHttpAuthHandler(options: HostedHttpAuthOptions) {
     const deadlineAt = Date.now() + timeoutMs;
     const timer = setTimeout(() => {
       controller.abort();
-      fail(504, "deadline_exceeded");
+      failWithCors(504, "deadline_exceeded");
       if (!request.destroyed) request.destroy();
     }, timeoutMs);
     timer.unref();
@@ -186,6 +232,12 @@ export function createHostedHttpAuthHandler(options: HostedHttpAuthOptions) {
       assertRequestContext(context);
       if (!response.headersSent) {
         response.setHeader("x-request-id", requestId);
+        response.setHeader("x-content-type-options", "nosniff");
+        if (allowedOrigin) {
+          response.setHeader("access-control-allow-origin", allowedOrigin);
+          response.setHeader("vary", "Origin");
+          response.setHeader("access-control-expose-headers", CORS_EXPOSE_HEADERS);
+        }
       }
       if (!response.destroyed && !response.writableEnded) await onAuthorized(request, response, context);
     } catch (error) {
@@ -207,7 +259,11 @@ export function createHostedHttpAuthHandler(options: HostedHttpAuthOptions) {
       if (status >= 500) {
         logEvent("error", "hosted_http_error", { requestId, status, errorCode: code, error });
       }
-      fail(status, status === 500 ? "internal_error" : code, status === 401 ? { "www-authenticate": challenge } : {});
+      failWithCors(
+        status,
+        status === 500 ? "internal_error" : code,
+        status === 401 ? { "www-authenticate": challenge } : {},
+      );
     } finally {
       // SDK streaming handlers can return while the response is still open.
       if (response.destroyed || response.writableEnded) cleanup();
@@ -230,7 +286,25 @@ function reply(response: ServerResponse, status: number, body: string, headers: 
     response.destroy();
     return;
   }
-  response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", ...headers }).end(body);
+  response
+    .writeHead(status, {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      ...headers,
+    })
+    .end(body);
+}
+
+function replyNoContent(response: ServerResponse, headers: Record<string, string> = {}): void {
+  if (response.destroyed || response.writableEnded || response.headersSent) return;
+  response
+    .writeHead(204, {
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      ...headers,
+    })
+    .end();
 }
 
 function isLoopbackPeer(address: string | undefined): boolean {
