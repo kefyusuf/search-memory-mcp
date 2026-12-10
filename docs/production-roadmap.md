@@ -1,5 +1,7 @@
 # Üretime geçiş roadmap'i
 
+> **10 Aralık 2026 güncel kapı matrisi:** [L1 vs. Hosted L3 release-gate backlog ve karar sırası](release-gates.md) (#209).
+>
 > **13 Ekim 2026 durum uzlaştırması:** [P0 kanıt matrisi ve kalan public-hosted kabul kapıları](research/2026-10-13-p0-evidence-reconciliation.md). Aşağıdaki 2 Ekim planı ve risk gözlemleri tarihsel başlangıçtır; tamamlanan P0-03 byte-cap ve yerel SQLite/Docker alt kapsamlarını yeniden açık iş saymayın. Bu bağlantı L3 yayına hazır onayı değildir.
 
 Tarih: 2 Ekim 2026. Durum: araştırma ve kod incelemesine dayalı öneri; bu dosyadaki işler uygulanmış sayılmaz. Kaynaklı sektör karşılaştırması: [araştırma notu](research/2026-10-02-production-benchmark.md).
