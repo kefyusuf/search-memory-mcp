@@ -1,3 +1,5 @@
+import { serializeScopeKey } from "../storage/sqlite-handle.js";
+
 export type UsageSnapshot = {
   /** ISO timestamp of when counting started (server start). */
   since: string;
@@ -31,7 +33,7 @@ export class UsageCounters {
   }
 
   record(tenantId: string, workspaceId: string, tool: string, ok: boolean): void {
-    const key = `${tenantId}|${workspaceId}|${tool}`;
+    const key = serializeScopeKey(tenantId, workspaceId, tool);
     const entry = this.entries.get(key);
     if (!entry && this.entries.size >= this.maxEntries) {
       // Keep totals truthful without tracking an unbounded number of keys.

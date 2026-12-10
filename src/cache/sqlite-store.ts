@@ -1,5 +1,4 @@
-import Database from "better-sqlite3";
-import * as sqlite_vec from "sqlite-vec";
+import type Database from "better-sqlite3";
 import { createHash } from "node:crypto";
 import type { IVectorStore, VectorMatch, CacheMetadata, ContentEntry } from "./types.js";
 import { cosineSimilarity } from "./utils.js";
@@ -9,82 +8,97 @@ import {
   type Permission,
   type RequestContext,
 } from "../runtime/request-context.js";
+import {
+  closeSharedSqlite,
+  ensureSqliteVecLoaded,
+  openSharedSqlite,
+  purgeExpiredCacheRows,
+} from "../storage/sqlite-handle.js";
+
+const initializedVectorHandles = new WeakSet<Database.Database>();
+const initializedNativeVecHandles = new WeakSet<Database.Database>();
 
 export class SQLiteVectorStore implements IVectorStore {
   private db: Database.Database;
+  private readonly ownsDb: boolean;
   private isVecEnabled = false;
-  private vecLoaded = false;
   private readonly context?: RequestContext;
   private readonly scope: readonly [string, string, string];
   private readonly scopeWhere = "execution_mode = ? AND tenant_id = ? AND workspace_id = ?";
 
-  constructor(dbPath: string = "cache.db", options: { context?: RequestContext; useNativeVectors?: boolean } = {}) {
+  constructor(
+    dbPath: string = "cache.db",
+    options: { context?: RequestContext; useNativeVectors?: boolean; db?: Database.Database } = {},
+  ) {
     if ("context" in options) assertRequestContext(options.context);
     this.context = options.context;
     this.scope = this.context
       ? [this.context.mode, this.context.tenantId, this.context.workspaceId]
       : ["local", "local", "local"];
-    this.db = new Database(dbPath);
-    // All stores share this file; keep rollback data durable across process crashes.
-    this.db.pragma("journal_mode = WAL");
-    this.db.pragma("synchronous = FULL");
-    this.db.pragma("temp_store = MEMORY");
+    this.ownsDb = !options.db;
+    this.db = options.db ?? openSharedSqlite(dbPath);
     if (options.useNativeVectors !== false) this.tryEnableVec();
-    try {
-      this.db.transaction(() => this.init())();
-    } catch (error) {
-      this.db.close();
-      throw error;
+    const needsBaseInit = !initializedVectorHandles.has(this.db);
+    const needsVecInit = this.isVecEnabled && !initializedNativeVecHandles.has(this.db);
+    if (needsBaseInit || needsVecInit) {
+      try {
+        this.db.transaction(() => this.init(needsBaseInit, needsVecInit))();
+        if (needsBaseInit) initializedVectorHandles.add(this.db);
+        if (this.isVecEnabled) initializedNativeVecHandles.add(this.db);
+      } catch (error) {
+        if (this.ownsDb) closeSharedSqlite(this.db);
+        throw error;
+      }
     }
   }
 
   private tryEnableVec() {
-    try {
-      sqlite_vec.load(this.db);
-      this.vecLoaded = true;
+    if (ensureSqliteVecLoaded(this.db)) {
       this.isVecEnabled = true;
-    } catch (error) {
-      console.error("Failed to load sqlite-vec, falling back to JS-based search:", error);
+    } else {
+      console.error("Failed to load sqlite-vec, falling back to JS-based search");
     }
   }
 
-  private init() {
-    const columns = this.db.pragma("table_info(content_cache)") as Array<{ name: string }>;
-    const legacy = columns.length > 0 && !columns.some((column) => column.name === "execution_mode");
-    if (legacy) this.db.exec("ALTER TABLE content_cache RENAME TO content_cache_legacy");
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS content_cache (
-        execution_mode TEXT NOT NULL, tenant_id TEXT NOT NULL, workspace_id TEXT NOT NULL,
-        url TEXT NOT NULL, content TEXT NOT NULL, category TEXT NOT NULL, timestamp INTEGER NOT NULL,
-        published_at TEXT,
-        PRIMARY KEY (execution_mode, tenant_id, workspace_id, url)
-      );
-      CREATE TABLE IF NOT EXISTS semantic_cache_metadata (id TEXT PRIMARY KEY, metadata TEXT NOT NULL, timestamp INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS vector_cache_fallback (id TEXT PRIMARY KEY, vector TEXT NOT NULL, metadata TEXT NOT NULL, timestamp INTEGER NOT NULL);
-    `);
-    if (legacy) {
-      this.db.exec(`INSERT INTO content_cache (execution_mode, tenant_id, workspace_id, url, content, category, timestamp)
-        SELECT 'local', 'local', 'local', url, content, category, timestamp FROM content_cache_legacy;
-        DROP TABLE content_cache_legacy;`);
-    }
-    // Additive: caches created before publication dates were stored keep their rows.
-    const contentColumns = new Set(
-      (this.db.pragma("table_info(content_cache)") as Array<{ name: string }>).map((column) => column.name),
-    );
-    if (!contentColumns.has("published_at")) this.db.exec("ALTER TABLE content_cache ADD COLUMN published_at TEXT");
-    for (const table of ["semantic_cache_metadata", "vector_cache_fallback"]) {
-      const names = new Set(
-        (this.db.pragma(`table_info(${table})`) as Array<{ name: string }>).map((column) => column.name),
-      );
-      for (const name of ["execution_mode", "tenant_id", "workspace_id"]) {
-        if (!names.has(name)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} TEXT NOT NULL DEFAULT 'local'`);
+  private init(initBase: boolean, initVec: boolean) {
+    if (initBase) {
+      const columns = this.db.pragma("table_info(content_cache)") as Array<{ name: string }>;
+      const legacy = columns.length > 0 && !columns.some((column) => column.name === "execution_mode");
+      if (legacy) this.db.exec("ALTER TABLE content_cache RENAME TO content_cache_legacy");
+      this.db.exec(`
+        CREATE TABLE IF NOT EXISTS content_cache (
+          execution_mode TEXT NOT NULL, tenant_id TEXT NOT NULL, workspace_id TEXT NOT NULL,
+          url TEXT NOT NULL, content TEXT NOT NULL, category TEXT NOT NULL, timestamp INTEGER NOT NULL,
+          published_at TEXT,
+          PRIMARY KEY (execution_mode, tenant_id, workspace_id, url)
+        );
+        CREATE TABLE IF NOT EXISTS semantic_cache_metadata (id TEXT PRIMARY KEY, metadata TEXT NOT NULL, timestamp INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS vector_cache_fallback (id TEXT PRIMARY KEY, vector TEXT NOT NULL, metadata TEXT NOT NULL, timestamp INTEGER NOT NULL);
+      `);
+      if (legacy) {
+        this.db.exec(`INSERT INTO content_cache (execution_mode, tenant_id, workspace_id, url, content, category, timestamp)
+          SELECT 'local', 'local', 'local', url, content, category, timestamp FROM content_cache_legacy;
+          DROP TABLE content_cache_legacy;`);
       }
-      if (!names.has("entry_id")) this.db.exec(`ALTER TABLE ${table} ADD COLUMN entry_id TEXT`);
-      this.db.exec(
-        `CREATE INDEX IF NOT EXISTS idx_${table}_scope ON ${table}(execution_mode, tenant_id, workspace_id)`,
+      // Additive: caches created before publication dates were stored keep their rows.
+      const contentColumns = new Set(
+        (this.db.pragma("table_info(content_cache)") as Array<{ name: string }>).map((column) => column.name),
       );
+      if (!contentColumns.has("published_at")) this.db.exec("ALTER TABLE content_cache ADD COLUMN published_at TEXT");
+      for (const table of ["semantic_cache_metadata", "vector_cache_fallback"]) {
+        const names = new Set(
+          (this.db.pragma(`table_info(${table})`) as Array<{ name: string }>).map((column) => column.name),
+        );
+        for (const name of ["execution_mode", "tenant_id", "workspace_id"]) {
+          if (!names.has(name)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} TEXT NOT NULL DEFAULT 'local'`);
+        }
+        if (!names.has("entry_id")) this.db.exec(`ALTER TABLE ${table} ADD COLUMN entry_id TEXT`);
+        this.db.exec(
+          `CREATE INDEX IF NOT EXISTS idx_${table}_scope ON ${table}(execution_mode, tenant_id, workspace_id)`,
+        );
+      }
     }
-    if (this.isVecEnabled) {
+    if (initVec && this.isVecEnabled) {
       try {
         this.db.exec(
           "CREATE VIRTUAL TABLE IF NOT EXISTS semantic_cache_vec USING vec0(id TEXT PRIMARY KEY, embedding float[384])",
@@ -114,11 +128,7 @@ export class SQLiteVectorStore implements IVectorStore {
   private hasNativeTable(): boolean {
     if (!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'semantic_cache_vec'").get())
       return false;
-    if (!this.vecLoaded) {
-      sqlite_vec.load(this.db);
-      this.vecLoaded = true;
-    }
-    return true;
+    return ensureSqliteVecLoaded(this.db);
   }
 
   async add(id: string, vector: number[], metadata: CacheMetadata): Promise<void> {
@@ -248,12 +258,15 @@ export class SQLiteVectorStore implements IVectorStore {
 
   deleteExpiredContent(maxAgeMs: number): number {
     this.assertAccess("cache:manage");
-    return this.db
-      .prepare(`DELETE FROM content_cache WHERE ${this.scopeWhere} AND timestamp < ?`)
-      .run(...this.scope, Date.now() - maxAgeMs).changes;
+    return purgeExpiredCacheRows(this.db, { contentMaxAgeMs: maxAgeMs, scope: this.scope }).content;
+  }
+
+  deleteExpiredSemantic(defaultTtlMs: number): number {
+    this.assertAccess("cache:manage");
+    return purgeExpiredCacheRows(this.db, { defaultSearchTtlMs: defaultTtlMs, scope: this.scope }).semantic;
   }
 
   close(): void {
-    this.db.close();
+    if (this.ownsDb) closeSharedSqlite(this.db);
   }
 }

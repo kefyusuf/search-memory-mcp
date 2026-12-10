@@ -1,5 +1,6 @@
-import Database from "better-sqlite3";
+import type Database from "better-sqlite3";
 import { createHash } from "node:crypto";
+import { closeSharedSqlite, openSharedSqlite } from "../storage/sqlite-handle.js";
 import {
   assertRequestContext,
   InvocationError,
@@ -39,12 +40,16 @@ export type SessionMemoryOptions = {
   maxNotes?: number;
   /** Trusted request context; omission is reserved for the legacy local adapter. */
   context?: RequestContext;
+  /** Optional shared SQLite handle owned by the caller; close() will not close it. */
+  db?: Database.Database;
 };
 
 const DEFAULT_MAX_NOTES = 500;
+const initializedHandles = new WeakSet<Database.Database>();
 
 export class SessionMemory {
   private db: Database.Database;
+  private readonly ownsDb: boolean;
   private maxNotes: number;
   private readonly context?: RequestContext;
   private readonly scope: readonly [string, string, string];
@@ -63,16 +68,17 @@ export class SessionMemory {
     this.scope = this.context
       ? [this.context.mode, this.context.tenantId, this.context.workspaceId]
       : ["local", "local", "local"];
-    this.db = new Database(dbPath);
-    this.db.pragma("journal_mode = WAL");
-    this.db.pragma("synchronous = FULL");
-    this.db.pragma("temp_store = MEMORY");
+    this.ownsDb = !options?.db;
+    this.db = options?.db ?? openSharedSqlite(dbPath);
     this.maxNotes = maxNotes;
-    try {
-      this.init();
-    } catch (error) {
-      this.db.close();
-      throw error;
+    if (!initializedHandles.has(this.db)) {
+      try {
+        this.init();
+        initializedHandles.add(this.db);
+      } catch (error) {
+        if (this.ownsDb) closeSharedSqlite(this.db);
+        throw error;
+      }
     }
   }
 
@@ -288,6 +294,6 @@ export class SessionMemory {
   }
 
   close(): void {
-    this.db.close();
+    if (this.ownsDb) closeSharedSqlite(this.db);
   }
 }

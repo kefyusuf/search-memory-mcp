@@ -52,9 +52,10 @@ describe("TenantStoreCache", () => {
         .list()
         .map((n) => n.text),
     ).toEqual(["B1 note"]);
-    expect(cache.memoryFor(context("tenant-a", "workspace-a1"))).toBe(
-      cache.memoryFor(context("tenant-a", "workspace-a1")),
-    );
+    const secondA = cache.memoryFor(context("tenant-a", "workspace-a1"));
+    const thirdA = cache.memoryFor(context("tenant-a", "workspace-a1"));
+    // Each call returns a fresh per-request facade bound to its own RequestContext.
+    expect(secondA).not.toBe(thirdA);
     expect(cache.size).toBe(2);
     cache.close();
   });
@@ -66,19 +67,22 @@ describe("TenantStoreCache", () => {
     cache.close();
   });
 
-  it("evicts the least recently used store beyond the cap and closes it", () => {
+  it("evicts the least recently used scope beyond the cap without closing the shared handle", () => {
     dir = mkdtempSync(join(tmpdir(), "tenant-cache-"));
     const cache = new TenantStoreCache({ appDbPath: join(dir, "app.db"), maxStores: 2 });
     const first = cache.memoryFor(context("tenant-a", "workspace-a1"));
     first.remember("A1 note", { session: "s" });
     cache.memoryFor(context("tenant-a", "workspace-a2"));
-    cache.memoryFor(context("tenant-b", "workspace-b1")); // evicts workspace-a1
+    cache.memoryFor(context("tenant-b", "workspace-b1")); // evicts workspace-a1 from scope tracker
     expect(cache.size).toBe(2);
-    expect(() => first.getStats()).toThrow(); // closed on eviction
-    // Reopening after eviction restores the persisted notes (same file).
+    // Shared handle stays open so an in-flight facade is never torn down mid-request.
+    expect(first.getStats()).toEqual({ count: 1, sessions: 1 });
+    // Subsequent requests to workspace-a1 continue seeing persisted notes.
     const reopened = cache.memoryFor(context("tenant-a", "workspace-a1"));
     expect(reopened.list().map((n) => n.text)).toEqual(["A1 note"]);
     cache.close();
+    // Closing the cache closes its owned shared handle.
+    expect(() => first.getStats()).toThrow();
   });
 
   it("rejects an invalid cap at construction", () => {

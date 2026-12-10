@@ -1,5 +1,6 @@
-import Database from "better-sqlite3";
+import type Database from "better-sqlite3";
 import { createHash } from "node:crypto";
+import { closeSharedSqlite, openSharedSqlite } from "../storage/sqlite-handle.js";
 import {
   assertRequestContext,
   InvocationError,
@@ -199,28 +200,77 @@ function entityId(name: string): string {
   return createHash("sha1").update(name.toLowerCase()).digest("hex");
 }
 
+const initializedGraphHandles = new WeakSet<Database.Database>();
+
+/**
+ * Remove a document's graph rows within `scope`, decrementing `mention_count`
+ * on linked entities and pruning entities whose count reaches zero.
+ * Must be called inside a transaction (or standalone) against the SQLite DB.
+ * Safe to invoke even when graph tables have not been created yet.
+ */
+export function deleteGraphDocumentRows(
+  db: Database.Database,
+  scope: readonly [string, string, string],
+  docId: string,
+): boolean {
+  const hasTables = db
+    .prepare(
+      "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('graph_docs', 'graph_doc_entities', 'graph_entities')",
+    )
+    .get() as { n: number };
+  if (hasTables.n < 3) return false;
+
+  const scopeWhere = "execution_mode = ? AND tenant_id = ? AND workspace_id = ?";
+  const existingLinks = db
+    .prepare(`SELECT entity_id AS entityId, count FROM graph_doc_entities WHERE ${scopeWhere} AND doc_id = ?`)
+    .all(...scope, docId) as Array<{ entityId: string; count: number }>;
+
+  if (existingLinks.length > 0) {
+    const decrement = db.prepare(
+      `UPDATE graph_entities SET mention_count = mention_count - ? WHERE ${scopeWhere} AND id = ?`,
+    );
+    for (const link of existingLinks) {
+      decrement.run(link.count, ...scope, link.entityId);
+    }
+    db.prepare(`DELETE FROM graph_entities WHERE ${scopeWhere} AND mention_count <= 0`).run(...scope);
+  }
+
+  const deletedLinks = db
+    .prepare(`DELETE FROM graph_doc_entities WHERE ${scopeWhere} AND doc_id = ?`)
+    .run(...scope, docId).changes;
+  const deletedDocs = db
+    .prepare(`DELETE FROM graph_docs WHERE ${scopeWhere} AND doc_id = ?`)
+    .run(...scope, docId).changes;
+  return deletedDocs > 0 || deletedLinks > 0;
+}
+
 export class EntityGraph {
   private db: Database.Database;
+  private readonly ownsDb: boolean;
   private readonly context?: RequestContext;
   private readonly scope: readonly [string, string, string];
   private readonly scopeWhere = "execution_mode = ? AND tenant_id = ? AND workspace_id = ?";
 
-  constructor(dbPath: string = "websearch_cache.db", options: { context?: RequestContext } = {}) {
+  constructor(
+    dbPath: string = "websearch_cache.db",
+    options: { context?: RequestContext; db?: Database.Database } = {},
+  ) {
     // Context omission is reserved for legacy local callers, never hosted fallback.
     if ("context" in options) assertRequestContext(options.context);
     this.context = options.context;
     this.scope = this.context
       ? [this.context.mode, this.context.tenantId, this.context.workspaceId]
       : ["local", "local", "local"];
-    this.db = new Database(dbPath);
-    this.db.pragma("journal_mode = WAL");
-    this.db.pragma("synchronous = FULL");
-    this.db.pragma("temp_store = MEMORY");
-    try {
-      this.init();
-    } catch (error) {
-      this.db.close();
-      throw error;
+    this.ownsDb = !options.db;
+    this.db = options.db ?? openSharedSqlite(dbPath);
+    if (!initializedGraphHandles.has(this.db)) {
+      try {
+        this.init();
+        initializedGraphHandles.add(this.db);
+      } catch (error) {
+        if (this.ownsDb) closeSharedSqlite(this.db);
+        throw error;
+      }
     }
   }
 
@@ -300,11 +350,8 @@ export class EntityGraph {
     const timestamp = Date.now();
 
     const run = this.db.transaction(() => {
-      // Replace any previous index for this doc.
-      this.db
-        .prepare(`DELETE FROM graph_doc_entities WHERE ${this.scopeWhere} AND doc_id = ?`)
-        .run(...this.scope, input.docId);
-      this.db.prepare(`DELETE FROM graph_docs WHERE ${this.scopeWhere} AND doc_id = ?`).run(...this.scope, input.docId);
+      // Replace any previous index for this doc and reconcile entity mention_count.
+      deleteGraphDocumentRows(this.db, this.scope, input.docId);
 
       this.db
         .prepare(
@@ -329,6 +376,11 @@ export class EntityGraph {
     run();
 
     return entities.length;
+  }
+
+  deleteDocument(docId: string): boolean {
+    this.authorize("knowledge:write");
+    return this.db.transaction(() => deleteGraphDocumentRows(this.db, this.scope, docId))();
   }
 
   entitiesForDoc(docId: string): ExtractedEntity[] {
@@ -403,6 +455,6 @@ export class EntityGraph {
   }
 
   close(): void {
-    this.db.close();
+    if (this.ownsDb) closeSharedSqlite(this.db);
   }
 }

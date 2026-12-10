@@ -56,6 +56,7 @@ export interface IVectorStore {
   getContent(url: string): Promise<ContentEntry | null>;
   setContent(url: string, content: string, category: string, publishedAt?: string): Promise<void>;
   deleteExpiredContent(maxAgeMs: number): number;
+  deleteExpiredSemantic?(defaultTtlMs: number): number;
 }
 
 export interface ContentEntry {

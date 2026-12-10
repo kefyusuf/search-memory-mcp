@@ -13,6 +13,7 @@
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { importSPKI, importPKCS8, jwtVerify, SignJWT } from "jose";
+import { LRUCache } from "lru-cache";
 import { chromium, type Browser, type BrowserContext } from "playwright";
 import { Server as McpServer } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -23,10 +24,17 @@ import { createHostedHttpAuthHandler } from "../runtime/hosted-http-auth.js";
 import { ToolDispatcher } from "../runtime/tool-dispatcher.js";
 import { InMemoryInvocationAdmission, type RateLimits } from "../runtime/invocation-admission.js";
 import { TransformersEmbeddingProvider } from "../cache/embedding.js";
+import { DEFAULT_SEARCH_CACHE_TTL_MS } from "../cache/search-ttl.js";
 import { SQLiteVectorStore } from "../cache/sqlite-store.js";
 import { SemanticCache } from "../cache/semantic-cache.js";
 import { EntityGraph } from "../graph/entity-graph.js";
-import { KnowledgeIndex } from "../knowledge/index-store.js";
+import { KnowledgeEmbeddingQueue, KnowledgeIndex } from "../knowledge/index-store.js";
+import {
+  closeSharedSqlite,
+  openSharedSqlite,
+  purgeExpiredCacheRows,
+  serializeScopeKey,
+} from "../storage/sqlite-handle.js";
 import { createFetchRateLimiter, createSearchRateLimiter } from "../rate-limiter.js";
 import type { SearchProvider } from "../providers/base.js";
 import { buildProviders } from "../providers/registry.js";
@@ -45,7 +53,7 @@ import { TenantStoreCache, ScopeCache } from "./tenant-stores.js";
 import { UsageCounters } from "./usage.js";
 import { isValidAdminToken, resolveAdminBind, resolveAdminRateLimit, resolveRateLimits } from "./config.js";
 import { startProvisioningServer } from "./provisioning.js";
-import { ContentFetcher } from "../fetch-module.js";
+import { ContentFetcher, type FetchArticle } from "../fetch-module.js";
 
 function requireEnv(name: string, validate?: (value: string) => boolean): string {
   const value = (process.env[name] ?? "").trim();
@@ -184,38 +192,56 @@ const resolver = new PostgresMembershipResolver({
   maxConcurrentLookups: lookupConcurrency,
   lookupTimeoutMs,
 });
-const storeCache = new TenantStoreCache({ appDbPath: appDb, maxStores: maxTenantStores });
+const sharedDb = openSharedSqlite(appDb);
+const embeddingQueue = new KnowledgeEmbeddingQueue();
+const storeCache = new TenantStoreCache({ appDbPath: appDb, maxStores: maxTenantStores, db: sharedDb });
 const admission = new InMemoryInvocationAdmission(admit, rateLimits ? { rateLimits } : {});
 const usage = new UsageCounters();
 
-// Per-scope (tenant|workspace) search caches and content fetchers. The
-// semantic cache and its vector store bind tenancy at construction; the
-// browser, providers, health tracker and traces are process-wide by design.
-const scopeCaches = new ScopeCache<SemanticCache>({
+const cleanupIntervalHours = Number.parseInt(process.env.CACHE_CLEANUP_INTERVAL_HOURS ?? "24", 10);
+const cleanupIntervalMs =
+  (Number.isNaN(cleanupIntervalHours) || cleanupIntervalHours <= 0 ? 24 : cleanupIntervalHours) * 60 * 60 * 1000;
+const CONTENT_MAX_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const cleanupTimer = setInterval(() => {
+  try {
+    const purged = purgeExpiredCacheRows(sharedDb, {
+      contentMaxAgeMs: CONTENT_MAX_TTL_MS,
+      defaultSearchTtlMs: DEFAULT_SEARCH_CACHE_TTL_MS,
+    });
+    if (purged.content > 0 || purged.semantic > 0) {
+      console.error(
+        `Hosted cache cleanup: removed ${purged.content} expired content and ${purged.semantic} expired semantic entries`,
+      );
+    }
+  } catch (error) {
+    console.error("Hosted cache cleanup error:", error);
+  }
+}, cleanupIntervalMs);
+cleanupTimer.unref();
+
+// Context-free in-memory page caches per (tenant, workspace). No RequestContext
+// or SQLite handle is ever stored in a cross-request cache; each request gets
+// lightweight facades bound to its active RequestContext over `sharedDb`.
+const scopePageCaches = new ScopeCache<LRUCache<string, FetchArticle>>({
   maxEntries: maxScopeCaches,
-  onClose: (cache) => cache.close(),
+  onClose: (cache) => cache.clear(),
 });
-const scopeFetchers = new ScopeCache<ContentFetcher>({
-  maxEntries: maxScopeCaches,
-  onClose: (fetcher) => fetcher.close(),
-});
+const pageCacheFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
+  scopePageCaches.get(
+    serializeScopeKey(context.tenantId, context.workspaceId),
+    () => new LRUCache<string, FetchArticle>({ max: 100, ttl: 10 * 60 * 1000 }),
+  );
 const searchCacheFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
-  scopeCaches.get(
-    `${context.tenantId}|${context.workspaceId}`,
-    () => new SemanticCache(embeddingProvider, new SQLiteVectorStore(appDb, { context }), 0.75, intentDetector),
-  );
+  new SemanticCache(embeddingProvider, new SQLiteVectorStore(appDb, { context, db: sharedDb }), 0.75, intentDetector);
 const fetcherFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
-  scopeFetchers.get(
-    `${context.tenantId}|${context.workspaceId}`,
-    () =>
-      new ContentFetcher({
-        cache: searchCacheFor(context),
-        getBrowserContext,
-        fetchWaitUntil,
-        readerFallbackUrl,
-        detectIntent: null,
-      }),
-  );
+  new ContentFetcher({
+    cache: searchCacheFor(context),
+    getBrowserContext,
+    fetchWaitUntil,
+    readerFallbackUrl,
+    detectIntent: null,
+    pageCache: pageCacheFor(context),
+  });
 
 const memoryHandlers = {
   async remember(args: unknown, context: Parameters<TenantStoreCache["memoryFor"]>[0]): Promise<ToolResult> {
@@ -247,87 +273,59 @@ const memoryHandlers = {
   },
 };
 
-// Hosted rollout slice 2: web_search and fetch_content join the memory
-// slice. Per-request handlers resolve the caller's own per-scope cache and
-// fetcher; provider health, rate buckets, traces, models and the browser
-// stay process-wide by design (ADR-0005 split). server_status and the
-// knowledge tools remain fenced until their hosted slices.
-const searchTools = new ScopeCache<(args: unknown) => Promise<ToolResult>>({
-  maxEntries: maxScopeCaches,
-});
-const searchToolFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
-  searchTools.get(`${context.tenantId}|${context.workspaceId}`, () =>
-    createSearchHandler({
-      searchLimiter,
-      cache: () => searchCacheFor(context),
-      providers: () => sharedProviders,
-      healthTracker: () => healthTracker,
-      intentDetector,
-      crossLingual: null,
-      reranker: null,
-      fetchPage: (url: string) => fetcherFor(context).fetchPage(url),
-      traces,
-    }),
-  );
-const fetchTools = new ScopeCache<(args: unknown) => Promise<ToolResult>>({
-  maxEntries: maxScopeCaches,
-});
-const fetchToolFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
-  fetchTools.get(`${context.tenantId}|${context.workspaceId}`, () =>
-    createFetchHandler({
-      fetchLimiter,
-      fetchContent: (url: string, forceRefresh: boolean) => fetcherFor(context).fetchContent(url, forceRefresh),
-    }),
-  );
-
-// Hosted rollout slice 3: the knowledge tools and research. Each scope gets
-// its own KnowledgeIndex + EntityGraph (tenant-bound at construction); the
-// filesystem branch of ingest_document is disabled (allowedDirs is empty),
-// so hosted callers can only ingest inline content. Research reuses the
-// caller's per-scope web_search and fetch pipeline.
-const knowledgeScopes = new ScopeCache<{
-  knowledgeIndex: KnowledgeIndex;
-  entityGraph: EntityGraph;
-  handlers: ReturnType<typeof createKnowledgeHandlers>;
-  research: (args: unknown) => Promise<ToolResult>;
-}>({
-  maxEntries: maxScopeCaches,
-  onClose: (bundle) => {
-    try {
-      bundle.knowledgeIndex.close();
-    } catch {
-      /* already closed */
-    }
-    try {
-      bundle.entityGraph.close();
-    } catch {
-      /* already closed */
-    }
-  },
-});
-const knowledgeFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) =>
-  knowledgeScopes.get(`${context.tenantId}|${context.workspaceId}`, () => {
-    const knowledgeIndex = new KnowledgeIndex(appDb, { context, embeddingProvider });
-    const entityGraph = new EntityGraph(appDb, { context });
-    const embed = (text: string) => embeddingProvider.getEmbedding(text);
-    const handlers = createKnowledgeHandlers({
-      knowledgeIndex,
-      entityGraph,
-      embed,
-      fetchContent: (url: string, forceRefresh: boolean) => fetcherFor(context).fetchContent(url, forceRefresh),
-      fetchLimiter,
-      allowedDirs: () => [],
-    });
-    const research = createResearchHandler({
-      search: async (innerArgs: unknown) => searchToolFor(context)(innerArgs),
-      fetchContent: (url: string, forceRefresh: boolean) => fetcherFor(context).fetchContent(url, forceRefresh),
-      fetchLimiter,
-      knowledgeIndex,
-      entityGraph,
-      embed,
-    });
-    return { knowledgeIndex, entityGraph, handlers, research };
+// Per-request tool facades: each request creates lightweight handlers bound to
+// its own RequestContext over the shared SQLite handle and shared search/browser
+// infrastructure, preventing deadline/signal/principal pinning across requests.
+const searchToolFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) => {
+  const cache = searchCacheFor(context);
+  const fetcher = fetcherFor(context);
+  return createSearchHandler({
+    searchLimiter,
+    cache: () => cache,
+    providers: () => sharedProviders,
+    healthTracker: () => healthTracker,
+    intentDetector,
+    crossLingual: null,
+    reranker: null,
+    fetchPage: (url: string) => fetcher.fetchPage(url),
+    traces,
   });
+};
+const fetchToolFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) => {
+  const fetcher = fetcherFor(context);
+  return createFetchHandler({
+    fetchLimiter,
+    fetchContent: (url: string, forceRefresh: boolean) => fetcher.fetchContent(url, forceRefresh),
+  });
+};
+const knowledgeFor = (context: Parameters<TenantStoreCache["memoryFor"]>[0]) => {
+  const knowledgeIndex = new KnowledgeIndex(appDb, {
+    context,
+    embeddingProvider,
+    db: sharedDb,
+    embeddingQueue,
+  });
+  const entityGraph = new EntityGraph(appDb, { context, db: sharedDb });
+  const fetcher = fetcherFor(context);
+  const embed = (text: string) => embeddingProvider.getEmbedding(text);
+  const handlers = createKnowledgeHandlers({
+    knowledgeIndex,
+    entityGraph,
+    embed,
+    fetchContent: (url: string, forceRefresh: boolean) => fetcher.fetchContent(url, forceRefresh),
+    fetchLimiter,
+    allowedDirs: () => [],
+  });
+  const research = createResearchHandler({
+    search: async (innerArgs: unknown) => searchToolFor(context)(innerArgs),
+    fetchContent: (url: string, forceRefresh: boolean) => fetcher.fetchContent(url, forceRefresh),
+    fetchLimiter,
+    knowledgeIndex,
+    entityGraph,
+    embed,
+  });
+  return { knowledgeIndex, entityGraph, handlers, research };
+};
 
 const hostedHandlers = {
   remember: { permission: "memory:write" as const, modes: ["hosted"] as const, handler: memoryHandlers.remember },
@@ -508,8 +506,13 @@ const shuttingDown = async () => {
     }
     browser = null;
   }
-  scopeFetchers.closeAll();
-  scopeCaches.closeAll();
+  clearInterval(cleanupTimer);
+  scopePageCaches.closeAll();
+  try {
+    await embeddingQueue.flush();
+  } catch {
+    /* pending embeddings failed */
+  }
   for (const hook of shuttingDownHooks.splice(0)) {
     try {
       await hook();
@@ -519,6 +522,7 @@ const shuttingDown = async () => {
   }
   await resolver.close();
   storeCache.close();
+  closeSharedSqlite(sharedDb);
   process.exit(0);
 };
 process.on("SIGINT", () => {

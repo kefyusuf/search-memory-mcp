@@ -12,6 +12,7 @@ type ShutdownFixture = {
   knowledgeIndex: { close(): void };
   sessionMemory: { close(): void };
   entityGraph: { close(): void };
+  db: { open: boolean; pragma(sql: string): unknown; close(): void };
   server: { close(): Promise<void> };
 };
 
@@ -54,6 +55,16 @@ describe("WebSearchServer shutdown", () => {
         order.push("graph");
       }),
     };
+    subject.db = {
+      open: true,
+      pragma: vi.fn(() => {
+        order.push("wal_checkpoint");
+      }),
+      close: vi.fn(() => {
+        subject.db.open = false;
+        order.push("db");
+      }),
+    };
     subject.server = {
       close: vi.fn(async () => {
         order.push("server");
@@ -66,7 +77,17 @@ describe("WebSearchServer shutdown", () => {
   it("closes every resource, then exits so stdio cannot keep the process alive", async () => {
     const { subject, order, exit } = fixture();
     await subject.shutdown();
-    expect(order).toEqual(["browser", "fetcher", "cache", "knowledge", "memory", "graph", "server"]);
+    expect(order).toEqual([
+      "browser",
+      "fetcher",
+      "cache",
+      "knowledge",
+      "memory",
+      "graph",
+      "wal_checkpoint",
+      "db",
+      "server",
+    ]);
     expect(exit).toHaveBeenCalledWith(0);
   });
 

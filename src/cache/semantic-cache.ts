@@ -140,6 +140,17 @@ export class SemanticCache {
     return this.vectorStore.deleteExpiredContent(MAX_TTL_MS);
   }
 
+  deleteExpiredSemantic(): number {
+    return this.vectorStore.deleteExpiredSemantic?.(DEFAULT_SEARCH_CACHE_TTL_MS) ?? 0;
+  }
+
+  deleteExpired(): { content: number; semantic: number } {
+    return {
+      content: this.deleteExpiredContent(),
+      semantic: this.deleteExpiredSemantic(),
+    };
+  }
+
   // --- Full Content Cache with TTL ---
 
   private intentToContentCategory(intent: SearchIntent): string {
