@@ -42,7 +42,7 @@ export const MODEL_MANIFEST: readonly ModelArtifactSpec[] = Object.freeze([
     role: "intent",
     task: "zero-shot-classification",
     requiredArtifacts: ["config.json", "tokenizer.json", "onnx/model.onnx"],
-    license: "MIT",
+    license: "Apache-2.0",
   },
   {
     repo: "Xenova/ms-marco-MiniLM-L-6-v2",
@@ -65,7 +65,7 @@ export const MODEL_MANIFEST: readonly ModelArtifactSpec[] = Object.freeze([
     revision: "78247f41f354af036d24e6f0f8a3d02c6806f96e",
     role: "translation",
     task: "translation",
-    requiredArtifacts: ["config.json", "tokenizer.json", "onnx/decoder_model.onnx"],
+    requiredArtifacts: ["config.json", "tokenizer.json", "onnx/encoder_model.onnx", "onnx/decoder_model_merged.onnx"],
     license: "Apache-2.0",
   },
   {
@@ -73,7 +73,7 @@ export const MODEL_MANIFEST: readonly ModelArtifactSpec[] = Object.freeze([
     revision: "399dfd68706739fffd503f876093e455ae268a06",
     role: "translation",
     task: "translation",
-    requiredArtifacts: ["config.json", "tokenizer.json", "onnx/decoder_model.onnx"],
+    requiredArtifacts: ["config.json", "tokenizer.json", "onnx/encoder_model.onnx", "onnx/decoder_model_merged.onnx"],
     license: "Apache-2.0",
   },
   {
@@ -81,7 +81,7 @@ export const MODEL_MANIFEST: readonly ModelArtifactSpec[] = Object.freeze([
     revision: "6b166a182780e118c997879d0ad5be4b53671644",
     role: "translation",
     task: "translation",
-    requiredArtifacts: ["config.json", "tokenizer.json", "onnx/decoder_model.onnx"],
+    requiredArtifacts: ["config.json", "tokenizer.json", "onnx/encoder_model.onnx", "onnx/decoder_model_merged.onnx"],
     license: "Apache-2.0",
   },
   {
@@ -89,7 +89,23 @@ export const MODEL_MANIFEST: readonly ModelArtifactSpec[] = Object.freeze([
     revision: "eadfd7c658a9d8929ac3b8e996b68a68e2c7d480",
     role: "translation",
     task: "translation",
-    requiredArtifacts: ["config.json", "tokenizer.json", "onnx/decoder_model.onnx"],
+    requiredArtifacts: ["config.json", "tokenizer.json", "onnx/encoder_model.onnx", "onnx/decoder_model_merged.onnx"],
+    license: "Apache-2.0",
+  },
+  {
+    repo: "Xenova/opus-mt-it-en",
+    revision: "fd0b89b9c052adc1f2f64152f555aa17353728be",
+    role: "translation",
+    task: "translation",
+    requiredArtifacts: ["config.json", "tokenizer.json", "onnx/encoder_model.onnx", "onnx/decoder_model_merged.onnx"],
+    license: "Apache-2.0",
+  },
+  {
+    repo: "Xenova/opus-mt-nl-en",
+    revision: "82c42d95d1508037cbe7172d85fd4e940a2f3584",
+    role: "translation",
+    task: "translation",
+    requiredArtifacts: ["config.json", "tokenizer.json", "onnx/encoder_model.onnx", "onnx/decoder_model_merged.onnx"],
     license: "Apache-2.0",
   },
   {
@@ -97,7 +113,7 @@ export const MODEL_MANIFEST: readonly ModelArtifactSpec[] = Object.freeze([
     revision: "afe8c6c738ec81b6d033fd8f44f9678a639a7c67",
     role: "translation",
     task: "translation",
-    requiredArtifacts: ["config.json", "tokenizer.json", "onnx/decoder_model.onnx"],
+    requiredArtifacts: ["config.json", "tokenizer.json", "onnx/encoder_model.onnx", "onnx/decoder_model_merged.onnx"],
     license: "CC-BY-4.0",
   },
   {
@@ -105,7 +121,7 @@ export const MODEL_MANIFEST: readonly ModelArtifactSpec[] = Object.freeze([
     revision: "39d480d52a9ea3065a1f117adfe4dbc55de10e6f",
     role: "translation",
     task: "translation",
-    requiredArtifacts: ["config.json", "tokenizer.json", "onnx/decoder_model.onnx"],
+    requiredArtifacts: ["config.json", "tokenizer.json", "onnx/encoder_model.onnx", "onnx/decoder_model_merged.onnx"],
     license: "CC-BY-4.0",
   },
   {
@@ -113,7 +129,7 @@ export const MODEL_MANIFEST: readonly ModelArtifactSpec[] = Object.freeze([
     revision: "1a906cfaaf7c8f4193f67f5885c082aa6dbd9d16",
     role: "translation",
     task: "translation",
-    requiredArtifacts: ["config.json", "tokenizer.json", "onnx/decoder_model.onnx"],
+    requiredArtifacts: ["config.json", "tokenizer.json", "onnx/encoder_model.onnx", "onnx/decoder_model_merged.onnx"],
     license: "Apache-2.0",
   },
   {
@@ -121,7 +137,7 @@ export const MODEL_MANIFEST: readonly ModelArtifactSpec[] = Object.freeze([
     revision: "09c7556866400dcc53562ba8d7035119e7d9a2c1",
     role: "translation",
     task: "translation",
-    requiredArtifacts: ["config.json", "tokenizer.json", "onnx/decoder_model.onnx"],
+    requiredArtifacts: ["config.json", "tokenizer.json", "onnx/encoder_model.onnx", "onnx/decoder_model_merged.onnx"],
     license: "Apache-2.0",
   },
 ]);

@@ -1,5 +1,6 @@
 import { pipeline } from "@huggingface/transformers";
 import { resolveModelRevision } from "./model-manifest.js";
+import { resolvePinnedModelPath, modelPipelineOptions } from "./pinned-model-path.js";
 import { LRUCache } from "lru-cache";
 import type { TranslationResult, ClassificationResult } from "./types.js";
 
@@ -51,8 +52,8 @@ class TranslationProvider {
             const revision = resolveModelRevision(modelName);
             return pipeline(
               "translation",
-              modelName,
-              revision ? { revision } : undefined,
+              resolvePinnedModelPath(modelName, revision),
+              modelPipelineOptions(revision),
             ) as unknown as Promise<TextPipeline>;
           })
           .then((loaded) => {
@@ -99,8 +100,8 @@ export class CrossLingualEngine {
           const revision = resolveModelRevision(LANG_DETECT_MODEL);
           return pipeline(
             "text-classification",
-            LANG_DETECT_MODEL,
-            revision ? { revision } : undefined,
+            resolvePinnedModelPath(LANG_DETECT_MODEL, revision),
+            modelPipelineOptions(revision),
           ) as unknown as Promise<TextPipeline>;
         })
         .then((detector) => {

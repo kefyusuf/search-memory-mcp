@@ -1,6 +1,6 @@
 # Standalone qualification — issue #259
 
-This is the first evidence increment for #259. It does not complete real-model or desktop-client qualification. Existing hosted HOLD/NO-GO requirements are unchanged.
+This directory records #259 qualification evidence. Real-model download, inference and network-isolated restart have been measured; actual application tests distinguish successful discovery from blocked tool-call phases. Existing hosted HOLD/NO-GO requirements are unchanged. See [the measured real-model report](model-results.v1.md) and [machine-readable evidence](model-evidence.v1.json).
 
 ## Reproducible offline baseline
 
@@ -31,10 +31,60 @@ The automated cancellation assertion only verifies that an unknown-request cance
 
 Sources: [MCP lifecycle/version negotiation and stdio shutdown](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle), [MCP cancellation](https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/cancellation). These rules define the specific protocol assertions, not a blanket product certification.
 
-## Remaining explicit qualification runs
+## Explicit real-model qualification
+
+These commands run only when requested and are not added to ordinary PR CI:
+
+```sh
+npm run build
+npm run qualify:model -- --stage online --cache-dir .cache/259-models
+npm run qualify:model -- --stage offline --cache-dir .cache/259-models
+```
+
+The default repository is the pinned multilingual embedding model. Pass `--repo <repo-from-MODEL_MANIFEST>` for each optional model. `online` can download full weights, records pinned repository metadata and upstream license provenance, exercises actual inference and hashes the files it loaded. `offline` restarts in a separate process with loader/direct fetch disabled and requires the saved receipt and complete cache. It is an application-level network block; the recorded Linux runs additionally used Docker `--network none` with a read-only cache.
+
+To reproduce the container run from a source checkout, build the normal project Dockerfile as `search-memory-mcp-259-qualification:local`. In PowerShell, with `$root = (Get-Location).Path`, use:
+
+```powershell
+docker run --rm --name search-memory-mcp-259-offline --network none `
+  --mount "type=bind,source=$root/.cache/259-models,target=/qualification-cache,readonly" `
+  --mount "type=bind,source=$root/scripts,target=/app/scripts,readonly" `
+  --mount "type=bind,source=$root/evals,target=/app/evals,readonly" `
+  --mount "type=bind,source=$root/build,target=/app/build,readonly" `
+  -e HF_HOME=/qualification-cache search-memory-mcp-259-qualification:local `
+  node scripts/qualify-model.mjs --stage offline --cache-dir /qualification-cache
+```
+
+Repeat with `--repo` for each manifest entry, using a fresh container per model. Keep stdout as JSON and stderr separately. To combine paired reports, name them `259-model-<repo-with-slashes-replaced-by-double-hyphens>-final-online.json` and `...-final-offline.json`, then run `node scripts/summarize-model-qualification.mjs --reports-dir <directory> --output <new-json-file>`. The combiner refuses changed code/artifact identities between a pair, missing manifest files, unverified ONNX LFS checksums, changed embedding rankings or an offline network attempt.
+
+The cache-path correction uses the registered repository and immutable revision, keeps the persisted embedding identity unchanged, and resolves a complete local snapshot directly so Transformers.js 4 does not discover tokenizer files under floating `main` on offline restart. Explicit `HF_HOME` is also passed as `cache_dir` for initial downloads. A missing/incomplete snapshot keeps the existing loading/retry behavior. This does not verify cache checksums on every application request; checksums are qualification evidence.
+
+## Explicit actual-application qualification
+
+Prepare new isolated configurations without replacing an existing directory:
+
+```sh
+npm run prepare:client-qualification -- --directory .cache/new-client-run --cache-dir .cache/259-models
+```
+
+This writes separate `claude-code`, `cursor` and `cursor-cli` folders. Each uses its own synthetic SQLite database, a cache-only model preload and a transparent JSON-RPC observer. The observer records methods, IDs, client/protocol versions, tool names/schema shape, error flags and shutdown events. It omits tool arguments and result text; no account credential is part of a receipt. Configuration preparation is not a passing application test.
+
+For Claude Code, run from its prepared folder with an authenticated installed CLI:
+
+```sh
+claude --restricted --strict-mcp-config --mcp-config mcp.json --setting-sources "" --tools "" --disable-slash-commands --no-session-persistence --max-budget-usd 0.35 --effort low --output-format stream-json --verbose --allowedTools "mcp__qualification__server_status,mcp__qualification__remember,mcp__qualification__recall,mcp__qualification__forget" -p "Use only qualification server_status, then remember a synthetic note in qualification-259, recall it and forget its returned id."
+```
+
+Do not use `--safe-mode` for this test: it disables even the explicitly supplied MCP server. The observed Claude Code run connected and discovered fourteen tools, then stopped on `429 usage_limit_reached`; no tool-call success is claimed.
+
+For the installed Cursor CLI, run from the prepared `cursor-cli` folder. Initialize that disposable folder as a Git repository if the CLI otherwise selects a parent checkout, then use `cursor-agent mcp enable qualification` and `cursor-agent mcp list-tools qualification`. This approves only the task's known local server. A model-driven call can be attempted with `cursor-agent --print --mode ask --output-format stream-json "Call only qualification server_status once."`. The observed CLI discovered fourteen tools but required its own authentication for the model-driven call. Its executable version differs from the generic `clientInfo.version` it sends on the wire; both are recorded.
+
+For desktop Cursor, open the separate prepared `cursor` folder and use that application's MCP controls to enable this server. Exercise status and synthetic remember/recall/forget, then cancellation of a pending operation, restart and shutdown while the observer captures evidence. Verify actual RPC calls rather than relying on assistant prose. Installed Claude Desktop and Windsurf remain unqualified until equivalent application evidence exists; version inventory alone is insufficient.
+
+## Qualification limits
 
 Reuse [the model manifest and Stage 2–4 plan](../../docs/model-lifecycle.md). For each runtime role, record pinned repo/revision, license/attribution, actual loaded artifacts (including tokenizer/config and every ONNX shard), sizes and checksums, successful finite inference and a separate-process offline restart with egress disabled. Availability probes alone do not satisfy this requirement. A cache hit or mocked vector is not inference evidence.
 
 Compare FTS and actual hybrid retrieval on this identical versioned corpus and selected split. Fail the real run if embedding/native-vector initialization silently falls back to FTS. Record model/embedding identity, per-query source correctness, ranking metrics, cold model initialization/first-query and warm latency, process peak RSS, cache size and the offline restart result. Clarify that a process-cold start is not proof of an empty OS file cache. Include the already documented 512-character embedding input truncation in interpretation. Keep full model downloads and actual-client runs explicit; they are not part of this PR's deterministic CI commands.
 
-Until these runs and actual client versions are evidenced, #259 remains open. This increment must not be described as real hybrid, model qualification or desktop compatibility success.
+The measured model stages are recorded in the report; classifier/translation inference shape is not a gold-language quality evaluation. Actual client tool calls and in-flight cancellation remain blocked/unverified as stated in the matrix. #259 stays open until its required evidence is complete; raw protocol success and installed application versions must not be substituted for actual application tool-call success.

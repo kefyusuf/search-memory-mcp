@@ -12,6 +12,7 @@ import { SemanticCache } from "../cache/semantic-cache.js";
 import { SQLiteVectorStore } from "../cache/sqlite-store.js";
 import type { IEmbeddingProvider } from "../cache/types.js";
 import { KnowledgeIndex } from "../knowledge/index-store.js";
+import { OPUS_MT_REGISTRY } from "../cache/crosslingual.js";
 import { openSharedSqlite, closeSharedSqlite } from "../storage/sqlite-handle.js";
 
 function syntheticProvider(identity: string, vector: number[]): IEmbeddingProvider {
@@ -29,6 +30,11 @@ function unitVector(dim: number, hotIndex: number): number[] {
 }
 
 describe("model artifact manifest (#208)", () => {
+  it("pins every model advertised by the existing translation registry", () => {
+    for (const repo of Object.values(OPUS_MT_REGISTRY)) {
+      expect(resolveModelRevision(repo), `Missing immutable revision for ${repo}`).toMatch(/^[0-9a-f]{40}$/);
+    }
+  });
   it("pins every runtime model to an immutable 40-char commit SHA with required artifacts", () => {
     expect(MODEL_MANIFEST.length).toBeGreaterThanOrEqual(12);
     for (const entry of MODEL_MANIFEST) {

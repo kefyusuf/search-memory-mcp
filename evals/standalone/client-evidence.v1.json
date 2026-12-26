@@ -1,0 +1,77 @@
+{
+  "evidenceVersion": 1,
+  "measuredDate": "2026-12-26",
+  "scope": "Actual installed CLI applications; initialization/discovery only, not successful model-driven tool calls",
+  "applications": [
+    {
+      "product": "Claude Code",
+      "executableVersion": "2.1.358",
+      "wireClient": {
+        "name": "claude-code",
+        "version": "2.1.358"
+      },
+      "requestedProtocolVersions": ["2025-11-25"],
+      "discoveredTools": [
+        "web_search",
+        "research",
+        "fetch_content",
+        "server_status",
+        "ingest_document",
+        "index_url",
+        "search_index",
+        "list_index",
+        "remember",
+        "recall",
+        "forget",
+        "find_related",
+        "forget_document",
+        "clear_cache"
+      ],
+      "allDiscoveredSchemasAreObjects": true,
+      "observedToolCallCount": 0,
+      "observedCancellationCount": 0,
+      "clientEofObserved": true,
+      "serverExitObserved": false,
+      "blocker": "HTTP 429 usage_limit_reached after successful discovery",
+      "rawTraceSha256": "8a976d81ebef358e7036325a2b1bcfe67729a3f9672f7df280c79a1889a4340a"
+    },
+    {
+      "product": "Cursor CLI",
+      "executableVersion": "2026.09.10-fd3934a",
+      "wireClient": {
+        "name": "Cursor",
+        "version": "1.0.0"
+      },
+      "requestedProtocolVersions": ["2025-11-25"],
+      "discoveredTools": [
+        "web_search",
+        "research",
+        "fetch_content",
+        "server_status",
+        "ingest_document",
+        "index_url",
+        "search_index",
+        "list_index",
+        "remember",
+        "recall",
+        "forget",
+        "find_related",
+        "forget_document",
+        "clear_cache"
+      ],
+      "allDiscoveredSchemasAreObjects": true,
+      "observedToolCallCount": 0,
+      "observedCancellationCount": 0,
+      "clientEofObserved": true,
+      "serverExitObserved": false,
+      "blocker": "Model-driven call requires separate CLI authentication",
+      "rawTraceSha256": "8e504b4ac04ab48212ac1c06e5fb5c33f1bb560ade439f23ba829e2628493475"
+    }
+  ],
+  "limitations": [
+    "Raw custom stdio tests are a separate evidence category",
+    "No application credentials, tool arguments or result text are published",
+    "Client EOF is not evidence of successful server exit",
+    "Desktop Cursor/Claude and Windsurf operations remain unverified"
+  ]
+}

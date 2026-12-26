@@ -1,6 +1,7 @@
 import { pipeline } from "@huggingface/transformers";
 import { InvocationError, throwIfAborted } from "../runtime/request-context.js";
 import { computeEmbeddingIdentity, resolveModelRevision } from "./model-manifest.js";
+import { resolvePinnedModelPath, modelPipelineOptions } from "./pinned-model-path.js";
 import type { IEmbeddingProvider } from "./types.js";
 
 type FeatureExtractor = (
@@ -67,7 +68,11 @@ export class TransformersEmbeddingProvider implements IEmbeddingProvider {
       // Publish the promise before starting the loader so concurrent callers share it.
       this.extractorLoading = Promise.resolve()
         .then(() =>
-          pipeline("feature-extraction", this.modelName, this.revision ? { revision: this.revision } : undefined),
+          pipeline(
+            "feature-extraction",
+            resolvePinnedModelPath(this.modelName, this.revision),
+            modelPipelineOptions(this.revision),
+          ),
         )
         .then((extractor) => {
           this.extractorReady = true;

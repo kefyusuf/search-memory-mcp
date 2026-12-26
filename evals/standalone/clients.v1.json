@@ -3,9 +3,28 @@
   "protocolVersions": ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"],
   "automatedClient": { "name": "search-memory-raw-stdio-qualification", "version": "1.0.0" },
   "targetClients": [
-    { "name": "Claude Desktop", "version": null, "status": "unverified" },
-    { "name": "Cursor", "version": null, "status": "unverified" },
-    { "name": "Claude Code", "version": null, "status": "unverified" },
+    {
+      "name": "Claude Desktop",
+      "version": "20.3155.1",
+      "packageVersion": "20.3155.1.0",
+      "status": "inventory-only; GUI automation unavailable"
+    },
+    { "name": "Cursor", "version": "3.36.4", "status": "inventory-only; operator test pending" },
+    {
+      "name": "Claude Code",
+      "version": "2.1.358",
+      "protocolVersion": "2025-11-25",
+      "discoveredTools": 14,
+      "status": "initialize/discovery passed; tool call blocked by weekly API quota"
+    },
+    {
+      "name": "Cursor CLI",
+      "version": "2026.09.10-fd3934a",
+      "wireClientVersion": "1.0.0",
+      "protocolVersion": "2025-11-25",
+      "discoveredTools": 14,
+      "status": "initialize/discovery passed; tool call blocked by missing CLI authentication"
+    },
     { "name": "Windsurf", "version": null, "status": "unverified" }
   ]
 }

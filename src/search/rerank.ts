@@ -1,4 +1,5 @@
 import { resolveModelRevision } from "../cache/model-manifest.js";
+import { resolvePinnedModelPath, modelPipelineOptions } from "../cache/pinned-model-path.js";
 import type { SearchResultItem } from "../cache/types.js";
 
 export type RerankScorer = (query: string, texts: string[]) => Promise<number[]>;
@@ -89,7 +90,11 @@ export class CrossEncoderReranker {
       (async (task: string, model: string) => {
         const { pipeline } = await import("@huggingface/transformers");
         const revision = resolveModelRevision(model);
-        return pipeline(task as never, model, revision ? { revision } : undefined) as unknown as CrossEncoderPipeline;
+        return pipeline(
+          task as never,
+          resolvePinnedModelPath(model, revision),
+          modelPipelineOptions(revision),
+        ) as unknown as CrossEncoderPipeline;
       });
   }
 
