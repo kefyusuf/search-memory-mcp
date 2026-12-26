@@ -17,6 +17,7 @@ const REQUIRED_FILES = [
   "build/runtime/main-module.js",
   "build/runtime/node-version.js",
   "build/runtime/recovery-cli.js",
+  "build/cache/pinned-model-path.js",
   "build/storage/sqlite-recovery.js",
   "build/storage/recovery-error.js",
   "build/hosted/server.js",

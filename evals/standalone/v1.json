@@ -1,0 +1,194 @@
+{
+  "version": "standalone-v1",
+  "labelOrigin": "project-authored diagnostic labels; not an independently reviewed benchmark",
+  "documents": [
+    {
+      "source": "fixture:pool",
+      "title": "PgBouncer pooling",
+      "content": "PgBouncer transaction pooling returns the PostgreSQL server connection to the pool after each transaction. Session pooling keeps it assigned until the client disconnects."
+    },
+    {
+      "source": "fixture:wal",
+      "title": "SQLite checkpoint",
+      "content": "SQLite WAL checkpoints copy committed records from the write-ahead log into the main database file. Copying only the main file while a WAL exists can miss committed data."
+    },
+    {
+      "source": "fixture:ttl",
+      "title": "Önbellek yaşam süresi",
+      "content": "Redis önbelleğinde TTL, bir anahtarın yaşam süresini sınırlar. Süresi dolan anahtar otomatik silinir. Geçersizleştirme ise eski veriyi süre dolmadan kaldırır."
+    },
+    {
+      "source": "fixture:queue",
+      "title": "Çıkarım kuyruğu",
+      "content": "Model çıkarım kuyruğunun kapasitesi bekleyen istek sayısını sınırlar. İptal sinyali kuyrukta bekleyen işi kaldırır ve geç yazmaları engeller."
+    }
+  ],
+  "queries": [
+    {
+      "id": "t-pool",
+      "split": "tuning",
+      "language": "en",
+      "group": "positive",
+      "query": "PgBouncer transaction pooling",
+      "relevantSources": ["fixture:pool"],
+      "evidence": [
+        {
+          "source": "fixture:pool",
+          "quote": "returns the PostgreSQL server connection to the pool after each transaction"
+        }
+      ]
+    },
+    {
+      "id": "t-wal-paraphrase",
+      "split": "tuning",
+      "language": "en",
+      "group": "paraphrase",
+      "query": "move durable log entries back into the database",
+      "relevantSources": ["fixture:wal"],
+      "evidence": [
+        {
+          "source": "fixture:wal",
+          "quote": "checkpoints copy committed records from the write-ahead log into the main database file"
+        }
+      ]
+    },
+    {
+      "id": "t-ttl",
+      "split": "tuning",
+      "language": "tr",
+      "group": "positive",
+      "query": "Redis TTL anahtar yaşam süresi",
+      "relevantSources": ["fixture:ttl"],
+      "evidence": [{ "source": "fixture:ttl", "quote": "TTL, bir anahtarın yaşam süresini sınırlar" }]
+    },
+    {
+      "id": "t-queue-cross",
+      "split": "tuning",
+      "language": "en",
+      "group": "cross-language",
+      "query": "cancel waiting model inference work",
+      "relevantSources": ["fixture:queue"],
+      "evidence": [{ "source": "fixture:queue", "quote": "İptal sinyali kuyrukta bekleyen işi kaldırır" }]
+    },
+    {
+      "id": "t-wal-cross",
+      "split": "tuning",
+      "language": "tr",
+      "group": "cross-language",
+      "query": "günlükte tamamlanan kayıtları ana dosyaya taşıma",
+      "relevantSources": ["fixture:wal"],
+      "evidence": [{ "source": "fixture:wal", "quote": "checkpoints copy committed records" }]
+    },
+    {
+      "id": "t-queue",
+      "split": "tuning",
+      "language": "tr",
+      "group": "positive",
+      "query": "çıkarım kuyruğu kapasitesi",
+      "relevantSources": ["fixture:queue"],
+      "evidence": [{ "source": "fixture:queue", "quote": "kapasitesi bekleyen istek sayısını sınırlar" }]
+    },
+    {
+      "id": "t-negative-overlap",
+      "split": "tuning",
+      "language": "en",
+      "group": "answerless",
+      "query": "Redis certification exam registration price",
+      "relevantSources": [],
+      "evidence": []
+    },
+    {
+      "id": "t-negative-tr",
+      "split": "tuning",
+      "language": "tr",
+      "group": "answerless",
+      "query": "Ay yüzeyindeki hava durumu",
+      "relevantSources": [],
+      "evidence": []
+    },
+    {
+      "id": "h-wal",
+      "split": "held-out",
+      "language": "en",
+      "group": "positive",
+      "query": "SQLite WAL checkpoint committed records",
+      "relevantSources": ["fixture:wal"],
+      "evidence": [{ "source": "fixture:wal", "quote": "SQLite WAL checkpoints copy committed records" }]
+    },
+    {
+      "id": "h-pool-paraphrase",
+      "split": "held-out",
+      "language": "en",
+      "group": "paraphrase",
+      "query": "reuse a backend socket when a unit of work finishes",
+      "relevantSources": ["fixture:pool"],
+      "evidence": [
+        {
+          "source": "fixture:pool",
+          "quote": "returns the PostgreSQL server connection to the pool after each transaction"
+        }
+      ]
+    },
+    {
+      "id": "h-queue",
+      "split": "held-out",
+      "language": "tr",
+      "group": "positive",
+      "query": "İptal sinyali geç yazmaları engeller",
+      "relevantSources": ["fixture:queue"],
+      "evidence": [
+        { "source": "fixture:queue", "quote": "İptal sinyali kuyrukta bekleyen işi kaldırır ve geç yazmaları engeller" }
+      ]
+    },
+    {
+      "id": "h-ttl-cross",
+      "split": "held-out",
+      "language": "en",
+      "group": "cross-language",
+      "query": "automatically remove expired cache keys",
+      "relevantSources": ["fixture:ttl"],
+      "evidence": [{ "source": "fixture:ttl", "quote": "Süresi dolan anahtar otomatik silinir" }]
+    },
+    {
+      "id": "h-pool-cross",
+      "split": "held-out",
+      "language": "tr",
+      "group": "cross-language",
+      "query": "işlem bitince arka uç bağlantısını yeniden kullan",
+      "relevantSources": ["fixture:pool"],
+      "evidence": [
+        {
+          "source": "fixture:pool",
+          "quote": "returns the PostgreSQL server connection to the pool after each transaction"
+        }
+      ]
+    },
+    {
+      "id": "h-ttl-paraphrase",
+      "split": "held-out",
+      "language": "tr",
+      "group": "paraphrase",
+      "query": "eski veriyi süresi bitmeden temizlemek",
+      "relevantSources": ["fixture:ttl"],
+      "evidence": [{ "source": "fixture:ttl", "quote": "Geçersizleştirme ise eski veriyi süre dolmadan kaldırır" }]
+    },
+    {
+      "id": "h-negative-overlap",
+      "split": "held-out",
+      "language": "tr",
+      "group": "answerless",
+      "query": "Model kuyruğu için bulut abonelik fiyatı",
+      "relevantSources": [],
+      "evidence": []
+    },
+    {
+      "id": "h-negative-en",
+      "split": "held-out",
+      "language": "en",
+      "group": "answerless",
+      "query": "volcano eruption forecast",
+      "relevantSources": [],
+      "evidence": []
+    }
+  ]
+}

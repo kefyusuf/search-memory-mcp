@@ -1,0 +1,3092 @@
+{
+  "evidenceVersion": 1,
+  "recordedAt": "2026-12-26T19:00:14.631Z",
+  "models": [
+    {
+      "model": {
+        "repo": "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+        "revision": "2c4055b12046f11709e9df2c122e59ffbdc2f900",
+        "role": "embedding",
+        "license": "apache-2.0",
+        "licenseEvidence": {
+          "source": "declared-upstream-model-card",
+          "repo": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          "revision": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42"
+        }
+      },
+      "artifacts": [
+        {
+          "name": "config.json",
+          "bytes": 673,
+          "sha256": "05b570bff786faa5c4604152aa16f19f77ed6dfc31e47dd0f3dd987078693ac7",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "onnx/model.onnx",
+          "bytes": 470268510,
+          "sha256": "185ae63f47e17a7e8d30d0e6a3cde6a6e4b79bc5b81666ecffc279a6856ca113",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "tokenizer.json",
+          "bytes": 17082913,
+          "sha256": "b60b6b43406a48bf3638526314f3d232d97058bc93472ff2de930d43686fa441",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "tokenizer_config.json",
+          "bytes": 496,
+          "sha256": "3f5961b9ac86288cccdb97f32fb848d6187c78e1603958c53f3ea1f296b7d8a2",
+          "remoteLfsChecksumVerified": false
+        }
+      ],
+      "implementation": {
+        "runnerSha256": "648762a85c206c83e28b56f18ca3340b7f0227c6b459dc4d2811ff23731e618b",
+        "embeddingModuleSha256": "a6708ef646487313f8c7f9471473ab20be42ff0dd765d20a88159cb2545170f7",
+        "manifestModuleSha256": "311d396738d289974153428882935d4e3a9f455511a9e73f59329bd3dd222d36",
+        "loaderModuleSha256": "3d824d636dd555afebe12fbcd03a41f1fda2ec76d0ab5df744e803f79cfd1eaf"
+      },
+      "online": {
+        "runtime": {
+          "node": "v24.22.0",
+          "platform": "win32",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "dimensions": 384,
+          "norm": 1.0000001269233771,
+          "modelLoadAndFirstInferenceMs": 4118.9961,
+          "embeddingIdentity": "Xenova/paraphrase-multilingual-MiniLM-L12-v2@2c4055b12046f11709e9df2c122e59ffbdc2f900:mean:norm:384"
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 84267008,
+          "rssAfterBytes": 1390174208,
+          "processPeakRssKiB": 1357600,
+          "cacheBytes": 487352592
+        },
+        "loaderNetworkRequests": 0
+      },
+      "offline": {
+        "runtime": {
+          "node": "v24.24.0",
+          "platform": "linux",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "dimensions": 384,
+          "norm": 1.0000001269233771,
+          "modelLoadAndFirstInferenceMs": 39534.369939,
+          "embeddingIdentity": "Xenova/paraphrase-multilingual-MiniLM-L12-v2@2c4055b12046f11709e9df2c122e59ffbdc2f900:mean:norm:384"
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 92430336,
+          "rssAfterBytes": 1432354816,
+          "processPeakRssKiB": 1398784,
+          "cacheBytes": 487352592
+        },
+        "loaderNetworkRequests": 0,
+        "isolation": "Docker --network none; read-only model cache; fresh container per model"
+      },
+      "retrieval": {
+        "online": {
+          "fixtureVersion": "standalone-v1",
+          "fixtureSha256": "9c1231e65f882830cd6619c4b5453d5e57e946993d79ddf71cda6fd26032292a",
+          "modes": {
+            "fts": {
+              "stats": {
+                "docCount": 4,
+                "chunkCount": 4,
+                "vectorCount": 0
+              },
+              "ingestMs": 4.826000000000022,
+              "splits": {
+                "tuning": {
+                  "summary": {
+                    "positive": {
+                      "count": 6,
+                      "precisionAt1": 0.8333333333333334,
+                      "recallAt5": 0.8333333333333334,
+                      "mrr": 0.8333333333333334
+                    },
+                    "answerless": {
+                      "count": 2,
+                      "emptyResults": 1
+                    },
+                    "attributionErrors": 0
+                  },
+                  "cases": [
+                    {
+                      "id": "t-pool",
+                      "split": "tuning",
+                      "language": "en",
+                      "group": "positive",
+                      "query": "PgBouncer transaction pooling",
+                      "relevantSources": ["fixture:pool"],
+                      "evidence": [
+                        {
+                          "source": "fixture:pool",
+                          "quote": "returns the PostgreSQL server connection to the pool after each transaction"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:pool"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["fts"],
+                      "firstQueryMs": 1.8375000000005457,
+                      "warmMedianMs": 0.41419999999925494
+                    },
+                    {
+                      "id": "t-wal-paraphrase",
+                      "split": "tuning",
+                      "language": "en",
+                      "group": "paraphrase",
+                      "query": "move durable log entries back into the database",
+                      "relevantSources": ["fixture:wal"],
+                      "evidence": [
+                        {
+                          "source": "fixture:wal",
+                          "quote": "checkpoints copy committed records from the write-ahead log into the main database file"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:wal", "fixture:pool"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["fts", "fts"],
+                      "firstQueryMs": 0.7791999999999462,
+                      "warmMedianMs": 0.8229000000001179
+                    },
+                    {
+                      "id": "t-ttl",
+                      "split": "tuning",
+                      "language": "tr",
+                      "group": "positive",
+                      "query": "Redis TTL anahtar yaşam süresi",
+                      "relevantSources": ["fixture:ttl"],
+                      "evidence": [
+                        {
+                          "source": "fixture:ttl",
+                          "quote": "TTL, bir anahtarın yaşam süresini sınırlar"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:ttl"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["fts"],
+                      "firstQueryMs": 0.7273999999997613,
+                      "warmMedianMs": 0.39320000000043365
+                    },
+                    {
+                      "id": "t-queue-cross",
+                      "split": "tuning",
+                      "language": "en",
+                      "group": "cross-language",
+                      "query": "cancel waiting model inference work",
+                      "relevantSources": ["fixture:queue"],
+                      "evidence": [
+                        {
+                          "source": "fixture:queue",
+                          "quote": "İptal sinyali kuyrukta bekleyen işi kaldırır"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:queue"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["fts"],
+                      "firstQueryMs": 0.27070000000003347,
+                      "warmMedianMs": 0.24470000000019354
+                    },
+                    {
+                      "id": "t-wal-cross",
+                      "split": "tuning",
+                      "language": "tr",
+                      "group": "cross-language",
+                      "query": "günlükte tamamlanan kayıtları ana dosyaya taşıma",
+                      "relevantSources": ["fixture:wal"],
+                      "evidence": [
+                        {
+                          "source": "fixture:wal",
+                          "quote": "checkpoints copy committed records"
+                        }
+                      ],
+                      "retrievedSources": [],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": ["fixture:wal"],
+                      "matchedBy": [],
+                      "firstQueryMs": 0.19500000000061846,
+                      "warmMedianMs": 0.2287000000005719
+                    },
+                    {
+                      "id": "t-queue",
+                      "split": "tuning",
+                      "language": "tr",
+                      "group": "positive",
+                      "query": "çıkarım kuyruğu kapasitesi",
+                      "relevantSources": ["fixture:queue"],
+                      "evidence": [
+                        {
+                          "source": "fixture:queue",
+                          "quote": "kapasitesi bekleyen istek sayısını sınırlar"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:queue"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["fts"],
+                      "firstQueryMs": 0.24510000000009313,
+                      "warmMedianMs": 0.24620000000049913
+                    },
+                    {
+                      "id": "t-negative-overlap",
+                      "split": "tuning",
+                      "language": "en",
+                      "group": "answerless",
+                      "query": "Redis certification exam registration price",
+                      "relevantSources": [],
+                      "evidence": [],
+                      "retrievedSources": ["fixture:ttl"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["fts"],
+                      "firstQueryMs": 0.7032000000008338,
+                      "warmMedianMs": 0.3367000000007465
+                    },
+                    {
+                      "id": "t-negative-tr",
+                      "split": "tuning",
+                      "language": "tr",
+                      "group": "answerless",
+                      "query": "Ay yüzeyindeki hava durumu",
+                      "relevantSources": [],
+                      "evidence": [],
+                      "retrievedSources": [],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": [],
+                      "firstQueryMs": 0.2070000000003347,
+                      "warmMedianMs": 0.18189999999958673
+                    }
+                  ]
+                },
+                "held-out": {
+                  "summary": {
+                    "positive": {
+                      "count": 6,
+                      "precisionAt1": 0.5,
+                      "recallAt5": 0.5,
+                      "mrr": 0.5
+                    },
+                    "answerless": {
+                      "count": 2,
+                      "emptyResults": 1
+                    },
+                    "attributionErrors": 0
+                  },
+                  "cases": [
+                    {
+                      "id": "h-wal",
+                      "split": "held-out",
+                      "language": "en",
+                      "group": "positive",
+                      "query": "SQLite WAL checkpoint committed records",
+                      "relevantSources": ["fixture:wal"],
+                      "evidence": [
+                        {
+                          "source": "fixture:wal",
+                          "quote": "SQLite WAL checkpoints copy committed records"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:wal"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["fts"],
+                      "firstQueryMs": 0.3187000000007174,
+                      "warmMedianMs": 0.33470000000033906
+                    },
+                    {
+                      "id": "h-pool-paraphrase",
+                      "split": "held-out",
+                      "language": "en",
+                      "group": "paraphrase",
+                      "query": "reuse a backend socket when a unit of work finishes",
+                      "relevantSources": ["fixture:pool"],
+                      "evidence": [
+                        {
+                          "source": "fixture:pool",
+                          "quote": "returns the PostgreSQL server connection to the pool after each transaction"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:wal"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": ["fixture:pool"],
+                      "matchedBy": ["fts"],
+                      "firstQueryMs": 0.5653000000002066,
+                      "warmMedianMs": 0.48359999999956926
+                    },
+                    {
+                      "id": "h-queue",
+                      "split": "held-out",
+                      "language": "tr",
+                      "group": "positive",
+                      "query": "İptal sinyali geç yazmaları engeller",
+                      "relevantSources": ["fixture:queue"],
+                      "evidence": [
+                        {
+                          "source": "fixture:queue",
+                          "quote": "İptal sinyali kuyrukta bekleyen işi kaldırır ve geç yazmaları engeller"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:queue"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["fts"],
+                      "firstQueryMs": 0.3301000000001295,
+                      "warmMedianMs": 0.31739999999990687
+                    },
+                    {
+                      "id": "h-ttl-cross",
+                      "split": "held-out",
+                      "language": "en",
+                      "group": "cross-language",
+                      "query": "automatically remove expired cache keys",
+                      "relevantSources": ["fixture:ttl"],
+                      "evidence": [
+                        {
+                          "source": "fixture:ttl",
+                          "quote": "Süresi dolan anahtar otomatik silinir"
+                        }
+                      ],
+                      "retrievedSources": [],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": ["fixture:ttl"],
+                      "matchedBy": [],
+                      "firstQueryMs": 0.22469999999975698,
+                      "warmMedianMs": 0.20010000000002037
+                    },
+                    {
+                      "id": "h-pool-cross",
+                      "split": "held-out",
+                      "language": "tr",
+                      "group": "cross-language",
+                      "query": "işlem bitince arka uç bağlantısını yeniden kullan",
+                      "relevantSources": ["fixture:pool"],
+                      "evidence": [
+                        {
+                          "source": "fixture:pool",
+                          "quote": "returns the PostgreSQL server connection to the pool after each transaction"
+                        }
+                      ],
+                      "retrievedSources": [],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": ["fixture:pool"],
+                      "matchedBy": [],
+                      "firstQueryMs": 0.31529999999929714,
+                      "warmMedianMs": 0.3019000000003871
+                    },
+                    {
+                      "id": "h-ttl-paraphrase",
+                      "split": "held-out",
+                      "language": "tr",
+                      "group": "paraphrase",
+                      "query": "eski veriyi süresi bitmeden temizlemek",
+                      "relevantSources": ["fixture:ttl"],
+                      "evidence": [
+                        {
+                          "source": "fixture:ttl",
+                          "quote": "Geçersizleştirme ise eski veriyi süre dolmadan kaldırır"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:ttl"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["fts"],
+                      "firstQueryMs": 0.3177000000005137,
+                      "warmMedianMs": 0.32080000000041764
+                    },
+                    {
+                      "id": "h-negative-overlap",
+                      "split": "held-out",
+                      "language": "tr",
+                      "group": "answerless",
+                      "query": "Model kuyruğu için bulut abonelik fiyatı",
+                      "relevantSources": [],
+                      "evidence": [],
+                      "retrievedSources": ["fixture:queue"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["fts"],
+                      "firstQueryMs": 0.30529999999998836,
+                      "warmMedianMs": 0.34020000000055006
+                    },
+                    {
+                      "id": "h-negative-en",
+                      "split": "held-out",
+                      "language": "en",
+                      "group": "answerless",
+                      "query": "volcano eruption forecast",
+                      "relevantSources": [],
+                      "evidence": [],
+                      "retrievedSources": [],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": [],
+                      "firstQueryMs": 0.14000000000032742,
+                      "warmMedianMs": 0.1224000000001979
+                    }
+                  ]
+                }
+              }
+            },
+            "hybrid": {
+              "stats": {
+                "docCount": 4,
+                "chunkCount": 4,
+                "vectorCount": 4
+              },
+              "ingestMs": 73.6860999999999,
+              "splits": {
+                "tuning": {
+                  "summary": {
+                    "positive": {
+                      "count": 6,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "mrr": 1
+                    },
+                    "answerless": {
+                      "count": 2,
+                      "emptyResults": 0
+                    },
+                    "attributionErrors": 0
+                  },
+                  "cases": [
+                    {
+                      "id": "t-pool",
+                      "split": "tuning",
+                      "language": "en",
+                      "group": "positive",
+                      "query": "PgBouncer transaction pooling",
+                      "relevantSources": ["fixture:pool"],
+                      "evidence": [
+                        {
+                          "source": "fixture:pool",
+                          "quote": "returns the PostgreSQL server connection to the pool after each transaction"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:pool", "fixture:wal", "fixture:queue", "fixture:ttl"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "vector", "vector", "vector"],
+                      "firstQueryMs": 16.92290000000048,
+                      "warmMedianMs": 4.116899999999987
+                    },
+                    {
+                      "id": "t-wal-paraphrase",
+                      "split": "tuning",
+                      "language": "en",
+                      "group": "paraphrase",
+                      "query": "move durable log entries back into the database",
+                      "relevantSources": ["fixture:wal"],
+                      "evidence": [
+                        {
+                          "source": "fixture:wal",
+                          "quote": "checkpoints copy committed records from the write-ahead log into the main database file"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:wal", "fixture:pool", "fixture:ttl", "fixture:queue"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "hybrid", "vector", "vector"],
+                      "firstQueryMs": 4.868000000000393,
+                      "warmMedianMs": 4.596400000000358
+                    },
+                    {
+                      "id": "t-ttl",
+                      "split": "tuning",
+                      "language": "tr",
+                      "group": "positive",
+                      "query": "Redis TTL anahtar yaşam süresi",
+                      "relevantSources": ["fixture:ttl"],
+                      "evidence": [
+                        {
+                          "source": "fixture:ttl",
+                          "quote": "TTL, bir anahtarın yaşam süresini sınırlar"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:ttl", "fixture:queue", "fixture:wal", "fixture:pool"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "vector", "vector", "vector"],
+                      "firstQueryMs": 5.048200000000179,
+                      "warmMedianMs": 6.145999999999731
+                    },
+                    {
+                      "id": "t-queue-cross",
+                      "split": "tuning",
+                      "language": "en",
+                      "group": "cross-language",
+                      "query": "cancel waiting model inference work",
+                      "relevantSources": ["fixture:queue"],
+                      "evidence": [
+                        {
+                          "source": "fixture:queue",
+                          "quote": "İptal sinyali kuyrukta bekleyen işi kaldırır"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:queue", "fixture:wal", "fixture:ttl", "fixture:pool"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "vector", "vector", "vector"],
+                      "firstQueryMs": 4.248799999999392,
+                      "warmMedianMs": 3.612699999999677
+                    },
+                    {
+                      "id": "t-wal-cross",
+                      "split": "tuning",
+                      "language": "tr",
+                      "group": "cross-language",
+                      "query": "günlükte tamamlanan kayıtları ana dosyaya taşıma",
+                      "relevantSources": ["fixture:wal"],
+                      "evidence": [
+                        {
+                          "source": "fixture:wal",
+                          "quote": "checkpoints copy committed records"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:wal", "fixture:ttl", "fixture:queue", "fixture:pool"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["vector", "vector", "vector", "vector"],
+                      "firstQueryMs": 5.349299999999857,
+                      "warmMedianMs": 5.293599999999969
+                    },
+                    {
+                      "id": "t-queue",
+                      "split": "tuning",
+                      "language": "tr",
+                      "group": "positive",
+                      "query": "çıkarım kuyruğu kapasitesi",
+                      "relevantSources": ["fixture:queue"],
+                      "evidence": [
+                        {
+                          "source": "fixture:queue",
+                          "quote": "kapasitesi bekleyen istek sayısını sınırlar"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:queue", "fixture:ttl", "fixture:pool", "fixture:wal"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "vector", "vector", "vector"],
+                      "firstQueryMs": 3.9450999999999112,
+                      "warmMedianMs": 4.690400000000409
+                    },
+                    {
+                      "id": "t-negative-overlap",
+                      "split": "tuning",
+                      "language": "en",
+                      "group": "answerless",
+                      "query": "Redis certification exam registration price",
+                      "relevantSources": [],
+                      "evidence": [],
+                      "retrievedSources": ["fixture:ttl", "fixture:wal", "fixture:queue", "fixture:pool"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "vector", "vector", "vector"],
+                      "firstQueryMs": 5.104000000000269,
+                      "warmMedianMs": 4.366100000000188
+                    },
+                    {
+                      "id": "t-negative-tr",
+                      "split": "tuning",
+                      "language": "tr",
+                      "group": "answerless",
+                      "query": "Ay yüzeyindeki hava durumu",
+                      "relevantSources": [],
+                      "evidence": [],
+                      "retrievedSources": ["fixture:queue", "fixture:wal", "fixture:pool", "fixture:ttl"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["vector", "vector", "vector", "vector"],
+                      "firstQueryMs": 4.336099999999533,
+                      "warmMedianMs": 3.535399999999754
+                    }
+                  ]
+                },
+                "held-out": {
+                  "summary": {
+                    "positive": {
+                      "count": 6,
+                      "precisionAt1": 0.6666666666666666,
+                      "recallAt5": 1,
+                      "mrr": 0.8333333333333334
+                    },
+                    "answerless": {
+                      "count": 2,
+                      "emptyResults": 0
+                    },
+                    "attributionErrors": 0
+                  },
+                  "cases": [
+                    {
+                      "id": "h-wal",
+                      "split": "held-out",
+                      "language": "en",
+                      "group": "positive",
+                      "query": "SQLite WAL checkpoint committed records",
+                      "relevantSources": ["fixture:wal"],
+                      "evidence": [
+                        {
+                          "source": "fixture:wal",
+                          "quote": "SQLite WAL checkpoints copy committed records"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:wal", "fixture:ttl", "fixture:pool", "fixture:queue"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "vector", "vector", "vector"],
+                      "firstQueryMs": 3.9618000000000393,
+                      "warmMedianMs": 3.7997999999997774
+                    },
+                    {
+                      "id": "h-pool-paraphrase",
+                      "split": "held-out",
+                      "language": "en",
+                      "group": "paraphrase",
+                      "query": "reuse a backend socket when a unit of work finishes",
+                      "relevantSources": ["fixture:pool"],
+                      "evidence": [
+                        {
+                          "source": "fixture:pool",
+                          "quote": "returns the PostgreSQL server connection to the pool after each transaction"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:wal", "fixture:pool", "fixture:queue", "fixture:ttl"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 1,
+                      "reciprocalRank": 0.5,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "vector", "vector", "vector"],
+                      "firstQueryMs": 5.043499999999767,
+                      "warmMedianMs": 5.490399999999681
+                    },
+                    {
+                      "id": "h-queue",
+                      "split": "held-out",
+                      "language": "tr",
+                      "group": "positive",
+                      "query": "İptal sinyali geç yazmaları engeller",
+                      "relevantSources": ["fixture:queue"],
+                      "evidence": [
+                        {
+                          "source": "fixture:queue",
+                          "quote": "İptal sinyali kuyrukta bekleyen işi kaldırır ve geç yazmaları engeller"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:queue", "fixture:ttl", "fixture:wal", "fixture:pool"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "vector", "vector", "vector"],
+                      "firstQueryMs": 4.100699999999961,
+                      "warmMedianMs": 4.748999999999796
+                    },
+                    {
+                      "id": "h-ttl-cross",
+                      "split": "held-out",
+                      "language": "en",
+                      "group": "cross-language",
+                      "query": "automatically remove expired cache keys",
+                      "relevantSources": ["fixture:ttl"],
+                      "evidence": [
+                        {
+                          "source": "fixture:ttl",
+                          "quote": "Süresi dolan anahtar otomatik silinir"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:ttl", "fixture:queue", "fixture:pool", "fixture:wal"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["vector", "vector", "vector", "vector"],
+                      "firstQueryMs": 4.142399999999725,
+                      "warmMedianMs": 4.359400000000278
+                    },
+                    {
+                      "id": "h-pool-cross",
+                      "split": "held-out",
+                      "language": "tr",
+                      "group": "cross-language",
+                      "query": "işlem bitince arka uç bağlantısını yeniden kullan",
+                      "relevantSources": ["fixture:pool"],
+                      "evidence": [
+                        {
+                          "source": "fixture:pool",
+                          "quote": "returns the PostgreSQL server connection to the pool after each transaction"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:ttl", "fixture:pool", "fixture:queue", "fixture:wal"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 1,
+                      "reciprocalRank": 0.5,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["vector", "vector", "vector", "vector"],
+                      "firstQueryMs": 4.554199999999582,
+                      "warmMedianMs": 5.975100000000566
+                    },
+                    {
+                      "id": "h-ttl-paraphrase",
+                      "split": "held-out",
+                      "language": "tr",
+                      "group": "paraphrase",
+                      "query": "eski veriyi süresi bitmeden temizlemek",
+                      "relevantSources": ["fixture:ttl"],
+                      "evidence": [
+                        {
+                          "source": "fixture:ttl",
+                          "quote": "Geçersizleştirme ise eski veriyi süre dolmadan kaldırır"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:ttl", "fixture:wal", "fixture:queue", "fixture:pool"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "vector", "vector", "vector"],
+                      "firstQueryMs": 4.719900000000052,
+                      "warmMedianMs": 4.037500000000364
+                    },
+                    {
+                      "id": "h-negative-overlap",
+                      "split": "held-out",
+                      "language": "tr",
+                      "group": "answerless",
+                      "query": "Model kuyruğu için bulut abonelik fiyatı",
+                      "relevantSources": [],
+                      "evidence": [],
+                      "retrievedSources": ["fixture:queue", "fixture:pool", "fixture:wal", "fixture:ttl"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "vector", "vector", "vector"],
+                      "firstQueryMs": 4.461199999999735,
+                      "warmMedianMs": 4.23660000000018
+                    },
+                    {
+                      "id": "h-negative-en",
+                      "split": "held-out",
+                      "language": "en",
+                      "group": "answerless",
+                      "query": "volcano eruption forecast",
+                      "relevantSources": [],
+                      "evidence": [],
+                      "retrievedSources": ["fixture:ttl", "fixture:wal", "fixture:queue", "fixture:pool"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["vector", "vector", "vector", "vector"],
+                      "firstQueryMs": 3.7362999999995736,
+                      "warmMedianMs": 3.3677000000006956
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "offline": {
+          "fixtureVersion": "standalone-v1",
+          "fixtureSha256": "9c1231e65f882830cd6619c4b5453d5e57e946993d79ddf71cda6fd26032292a",
+          "modes": {
+            "fts": {
+              "stats": {
+                "docCount": 4,
+                "chunkCount": 4,
+                "vectorCount": 0
+              },
+              "ingestMs": 1.3264900000067428,
+              "splits": {
+                "tuning": {
+                  "summary": {
+                    "positive": {
+                      "count": 6,
+                      "precisionAt1": 0.8333333333333334,
+                      "recallAt5": 0.8333333333333334,
+                      "mrr": 0.8333333333333334
+                    },
+                    "answerless": {
+                      "count": 2,
+                      "emptyResults": 1
+                    },
+                    "attributionErrors": 0
+                  },
+                  "cases": [
+                    {
+                      "id": "t-pool",
+                      "split": "tuning",
+                      "language": "en",
+                      "group": "positive",
+                      "query": "PgBouncer transaction pooling",
+                      "relevantSources": ["fixture:pool"],
+                      "evidence": [
+                        {
+                          "source": "fixture:pool",
+                          "quote": "returns the PostgreSQL server connection to the pool after each transaction"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:pool"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["fts"],
+                      "firstQueryMs": 0.8927100000000792,
+                      "warmMedianMs": 0.20583399999304675
+                    },
+                    {
+                      "id": "t-wal-paraphrase",
+                      "split": "tuning",
+                      "language": "en",
+                      "group": "paraphrase",
+                      "query": "move durable log entries back into the database",
+                      "relevantSources": ["fixture:wal"],
+                      "evidence": [
+                        {
+                          "source": "fixture:wal",
+                          "quote": "checkpoints copy committed records from the write-ahead log into the main database file"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:wal", "fixture:pool"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["fts", "fts"],
+                      "firstQueryMs": 0.27945599999657134,
+                      "warmMedianMs": 0.261716000000888
+                    },
+                    {
+                      "id": "t-ttl",
+                      "split": "tuning",
+                      "language": "tr",
+                      "group": "positive",
+                      "query": "Redis TTL anahtar yaşam süresi",
+                      "relevantSources": ["fixture:ttl"],
+                      "evidence": [
+                        {
+                          "source": "fixture:ttl",
+                          "quote": "TTL, bir anahtarın yaşam süresini sınırlar"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:ttl"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["fts"],
+                      "firstQueryMs": 0.40065899999899557,
+                      "warmMedianMs": 0.18260400000144728
+                    },
+                    {
+                      "id": "t-queue-cross",
+                      "split": "tuning",
+                      "language": "en",
+                      "group": "cross-language",
+                      "query": "cancel waiting model inference work",
+                      "relevantSources": ["fixture:queue"],
+                      "evidence": [
+                        {
+                          "source": "fixture:queue",
+                          "quote": "İptal sinyali kuyrukta bekleyen işi kaldırır"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:queue"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["fts"],
+                      "firstQueryMs": 0.21909500000037951,
+                      "warmMedianMs": 0.1552129999981844
+                    },
+                    {
+                      "id": "t-wal-cross",
+                      "split": "tuning",
+                      "language": "tr",
+                      "group": "cross-language",
+                      "query": "günlükte tamamlanan kayıtları ana dosyaya taşıma",
+                      "relevantSources": ["fixture:wal"],
+                      "evidence": [
+                        {
+                          "source": "fixture:wal",
+                          "quote": "checkpoints copy committed records"
+                        }
+                      ],
+                      "retrievedSources": [],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": ["fixture:wal"],
+                      "matchedBy": [],
+                      "firstQueryMs": 0.1477840000006836,
+                      "warmMedianMs": 0.10736199999519158
+                    },
+                    {
+                      "id": "t-queue",
+                      "split": "tuning",
+                      "language": "tr",
+                      "group": "positive",
+                      "query": "çıkarım kuyruğu kapasitesi",
+                      "relevantSources": ["fixture:queue"],
+                      "evidence": [
+                        {
+                          "source": "fixture:queue",
+                          "quote": "kapasitesi bekleyen istek sayısını sınırlar"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:queue"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["fts"],
+                      "firstQueryMs": 0.1894140000003972,
+                      "warmMedianMs": 0.12853299999551382
+                    },
+                    {
+                      "id": "t-negative-overlap",
+                      "split": "tuning",
+                      "language": "en",
+                      "group": "answerless",
+                      "query": "Redis certification exam registration price",
+                      "relevantSources": [],
+                      "evidence": [],
+                      "retrievedSources": ["fixture:ttl"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["fts"],
+                      "firstQueryMs": 0.15644299999985378,
+                      "warmMedianMs": 0.16858399999910034
+                    },
+                    {
+                      "id": "t-negative-tr",
+                      "split": "tuning",
+                      "language": "tr",
+                      "group": "answerless",
+                      "query": "Ay yüzeyindeki hava durumu",
+                      "relevantSources": [],
+                      "evidence": [],
+                      "retrievedSources": [],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": [],
+                      "firstQueryMs": 0.10493200000200886,
+                      "warmMedianMs": 0.08624199999758275
+                    }
+                  ]
+                },
+                "held-out": {
+                  "summary": {
+                    "positive": {
+                      "count": 6,
+                      "precisionAt1": 0.5,
+                      "recallAt5": 0.5,
+                      "mrr": 0.5
+                    },
+                    "answerless": {
+                      "count": 2,
+                      "emptyResults": 1
+                    },
+                    "attributionErrors": 0
+                  },
+                  "cases": [
+                    {
+                      "id": "h-wal",
+                      "split": "held-out",
+                      "language": "en",
+                      "group": "positive",
+                      "query": "SQLite WAL checkpoint committed records",
+                      "relevantSources": ["fixture:wal"],
+                      "evidence": [
+                        {
+                          "source": "fixture:wal",
+                          "quote": "SQLite WAL checkpoints copy committed records"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:wal"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["fts"],
+                      "firstQueryMs": 0.14132300000346731,
+                      "warmMedianMs": 0.14064299999881769
+                    },
+                    {
+                      "id": "h-pool-paraphrase",
+                      "split": "held-out",
+                      "language": "en",
+                      "group": "paraphrase",
+                      "query": "reuse a backend socket when a unit of work finishes",
+                      "relevantSources": ["fixture:pool"],
+                      "evidence": [
+                        {
+                          "source": "fixture:pool",
+                          "quote": "returns the PostgreSQL server connection to the pool after each transaction"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:wal"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": ["fixture:pool"],
+                      "matchedBy": ["fts"],
+                      "firstQueryMs": 0.21650500000396278,
+                      "warmMedianMs": 0.20193400000425754
+                    },
+                    {
+                      "id": "h-queue",
+                      "split": "held-out",
+                      "language": "tr",
+                      "group": "positive",
+                      "query": "İptal sinyali geç yazmaları engeller",
+                      "relevantSources": ["fixture:queue"],
+                      "evidence": [
+                        {
+                          "source": "fixture:queue",
+                          "quote": "İptal sinyali kuyrukta bekleyen işi kaldırır ve geç yazmaları engeller"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:queue"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["fts"],
+                      "firstQueryMs": 0.1634829999966314,
+                      "warmMedianMs": 0.14900399999896763
+                    },
+                    {
+                      "id": "h-ttl-cross",
+                      "split": "held-out",
+                      "language": "en",
+                      "group": "cross-language",
+                      "query": "automatically remove expired cache keys",
+                      "relevantSources": ["fixture:ttl"],
+                      "evidence": [
+                        {
+                          "source": "fixture:ttl",
+                          "quote": "Süresi dolan anahtar otomatik silinir"
+                        }
+                      ],
+                      "retrievedSources": [],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": ["fixture:ttl"],
+                      "matchedBy": [],
+                      "firstQueryMs": 0.1318729999984498,
+                      "warmMedianMs": 0.09690300000511343
+                    },
+                    {
+                      "id": "h-pool-cross",
+                      "split": "held-out",
+                      "language": "tr",
+                      "group": "cross-language",
+                      "query": "işlem bitince arka uç bağlantısını yeniden kullan",
+                      "relevantSources": ["fixture:pool"],
+                      "evidence": [
+                        {
+                          "source": "fixture:pool",
+                          "quote": "returns the PostgreSQL server connection to the pool after each transaction"
+                        }
+                      ],
+                      "retrievedSources": [],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": ["fixture:pool"],
+                      "matchedBy": [],
+                      "firstQueryMs": 0.11290200000075856,
+                      "warmMedianMs": 0.10182199999690056
+                    },
+                    {
+                      "id": "h-ttl-paraphrase",
+                      "split": "held-out",
+                      "language": "tr",
+                      "group": "paraphrase",
+                      "query": "eski veriyi süresi bitmeden temizlemek",
+                      "relevantSources": ["fixture:ttl"],
+                      "evidence": [
+                        {
+                          "source": "fixture:ttl",
+                          "quote": "Geçersizleştirme ise eski veriyi süre dolmadan kaldırır"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:ttl"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["fts"],
+                      "firstQueryMs": 0.1606339999998454,
+                      "warmMedianMs": 0.14883299999928568
+                    },
+                    {
+                      "id": "h-negative-overlap",
+                      "split": "held-out",
+                      "language": "tr",
+                      "group": "answerless",
+                      "query": "Model kuyruğu için bulut abonelik fiyatı",
+                      "relevantSources": [],
+                      "evidence": [],
+                      "retrievedSources": ["fixture:queue"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["fts"],
+                      "firstQueryMs": 0.18013400000199908,
+                      "warmMedianMs": 0.18777399999817135
+                    },
+                    {
+                      "id": "h-negative-en",
+                      "split": "held-out",
+                      "language": "en",
+                      "group": "answerless",
+                      "query": "volcano eruption forecast",
+                      "relevantSources": [],
+                      "evidence": [],
+                      "retrievedSources": [],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": [],
+                      "firstQueryMs": 0.08822199999849545,
+                      "warmMedianMs": 0.07398200000170618
+                    }
+                  ]
+                }
+              }
+            },
+            "hybrid": {
+              "stats": {
+                "docCount": 4,
+                "chunkCount": 4,
+                "vectorCount": 4
+              },
+              "ingestMs": 55.55178699999669,
+              "splits": {
+                "tuning": {
+                  "summary": {
+                    "positive": {
+                      "count": 6,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "mrr": 1
+                    },
+                    "answerless": {
+                      "count": 2,
+                      "emptyResults": 0
+                    },
+                    "attributionErrors": 0
+                  },
+                  "cases": [
+                    {
+                      "id": "t-pool",
+                      "split": "tuning",
+                      "language": "en",
+                      "group": "positive",
+                      "query": "PgBouncer transaction pooling",
+                      "relevantSources": ["fixture:pool"],
+                      "evidence": [
+                        {
+                          "source": "fixture:pool",
+                          "quote": "returns the PostgreSQL server connection to the pool after each transaction"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:pool", "fixture:wal", "fixture:queue", "fixture:ttl"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "vector", "vector", "vector"],
+                      "firstQueryMs": 6.988698000001023,
+                      "warmMedianMs": 6.9291359999988344
+                    },
+                    {
+                      "id": "t-wal-paraphrase",
+                      "split": "tuning",
+                      "language": "en",
+                      "group": "paraphrase",
+                      "query": "move durable log entries back into the database",
+                      "relevantSources": ["fixture:wal"],
+                      "evidence": [
+                        {
+                          "source": "fixture:wal",
+                          "quote": "checkpoints copy committed records from the write-ahead log into the main database file"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:wal", "fixture:pool", "fixture:ttl", "fixture:queue"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "hybrid", "vector", "vector"],
+                      "firstQueryMs": 8.298258000002534,
+                      "warmMedianMs": 5.613127999997232
+                    },
+                    {
+                      "id": "t-ttl",
+                      "split": "tuning",
+                      "language": "tr",
+                      "group": "positive",
+                      "query": "Redis TTL anahtar yaşam süresi",
+                      "relevantSources": ["fixture:ttl"],
+                      "evidence": [
+                        {
+                          "source": "fixture:ttl",
+                          "quote": "TTL, bir anahtarın yaşam süresini sınırlar"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:ttl", "fixture:queue", "fixture:wal", "fixture:pool"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "vector", "vector", "vector"],
+                      "firstQueryMs": 6.574219000001904,
+                      "warmMedianMs": 5.850884999999835
+                    },
+                    {
+                      "id": "t-queue-cross",
+                      "split": "tuning",
+                      "language": "en",
+                      "group": "cross-language",
+                      "query": "cancel waiting model inference work",
+                      "relevantSources": ["fixture:queue"],
+                      "evidence": [
+                        {
+                          "source": "fixture:queue",
+                          "quote": "İptal sinyali kuyrukta bekleyen işi kaldırır"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:queue", "fixture:wal", "fixture:ttl", "fixture:pool"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "vector", "vector", "vector"],
+                      "firstQueryMs": 5.280128999998851,
+                      "warmMedianMs": 4.615342999997665
+                    },
+                    {
+                      "id": "t-wal-cross",
+                      "split": "tuning",
+                      "language": "tr",
+                      "group": "cross-language",
+                      "query": "günlükte tamamlanan kayıtları ana dosyaya taşıma",
+                      "relevantSources": ["fixture:wal"],
+                      "evidence": [
+                        {
+                          "source": "fixture:wal",
+                          "quote": "checkpoints copy committed records"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:wal", "fixture:ttl", "fixture:queue", "fixture:pool"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["vector", "vector", "vector", "vector"],
+                      "firstQueryMs": 5.333331000001635,
+                      "warmMedianMs": 5.882837000004656
+                    },
+                    {
+                      "id": "t-queue",
+                      "split": "tuning",
+                      "language": "tr",
+                      "group": "positive",
+                      "query": "çıkarım kuyruğu kapasitesi",
+                      "relevantSources": ["fixture:queue"],
+                      "evidence": [
+                        {
+                          "source": "fixture:queue",
+                          "quote": "kapasitesi bekleyen istek sayısını sınırlar"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:queue", "fixture:ttl", "fixture:pool", "fixture:wal"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "vector", "vector", "vector"],
+                      "firstQueryMs": 64.49238799999875,
+                      "warmMedianMs": 12.80789999999979
+                    },
+                    {
+                      "id": "t-negative-overlap",
+                      "split": "tuning",
+                      "language": "en",
+                      "group": "answerless",
+                      "query": "Redis certification exam registration price",
+                      "relevantSources": [],
+                      "evidence": [],
+                      "retrievedSources": ["fixture:ttl", "fixture:wal", "fixture:queue", "fixture:pool"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "vector", "vector", "vector"],
+                      "firstQueryMs": 13.395008999999845,
+                      "warmMedianMs": 9.099608999997145
+                    },
+                    {
+                      "id": "t-negative-tr",
+                      "split": "tuning",
+                      "language": "tr",
+                      "group": "answerless",
+                      "query": "Ay yüzeyindeki hava durumu",
+                      "relevantSources": [],
+                      "evidence": [],
+                      "retrievedSources": ["fixture:queue", "fixture:wal", "fixture:pool", "fixture:ttl"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["vector", "vector", "vector", "vector"],
+                      "firstQueryMs": 12.245601000002353,
+                      "warmMedianMs": 12.18268099999841
+                    }
+                  ]
+                },
+                "held-out": {
+                  "summary": {
+                    "positive": {
+                      "count": 6,
+                      "precisionAt1": 0.6666666666666666,
+                      "recallAt5": 1,
+                      "mrr": 0.8333333333333334
+                    },
+                    "answerless": {
+                      "count": 2,
+                      "emptyResults": 0
+                    },
+                    "attributionErrors": 0
+                  },
+                  "cases": [
+                    {
+                      "id": "h-wal",
+                      "split": "held-out",
+                      "language": "en",
+                      "group": "positive",
+                      "query": "SQLite WAL checkpoint committed records",
+                      "relevantSources": ["fixture:wal"],
+                      "evidence": [
+                        {
+                          "source": "fixture:wal",
+                          "quote": "SQLite WAL checkpoints copy committed records"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:wal", "fixture:ttl", "fixture:pool", "fixture:queue"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "vector", "vector", "vector"],
+                      "firstQueryMs": 4.87948999999935,
+                      "warmMedianMs": 5.156997999998566
+                    },
+                    {
+                      "id": "h-pool-paraphrase",
+                      "split": "held-out",
+                      "language": "en",
+                      "group": "paraphrase",
+                      "query": "reuse a backend socket when a unit of work finishes",
+                      "relevantSources": ["fixture:pool"],
+                      "evidence": [
+                        {
+                          "source": "fixture:pool",
+                          "quote": "returns the PostgreSQL server connection to the pool after each transaction"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:wal", "fixture:pool", "fixture:queue", "fixture:ttl"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 1,
+                      "reciprocalRank": 0.5,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "vector", "vector", "vector"],
+                      "firstQueryMs": 8.895141000000876,
+                      "warmMedianMs": 5.499093999998877
+                    },
+                    {
+                      "id": "h-queue",
+                      "split": "held-out",
+                      "language": "tr",
+                      "group": "positive",
+                      "query": "İptal sinyali geç yazmaları engeller",
+                      "relevantSources": ["fixture:queue"],
+                      "evidence": [
+                        {
+                          "source": "fixture:queue",
+                          "quote": "İptal sinyali kuyrukta bekleyen işi kaldırır ve geç yazmaları engeller"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:queue", "fixture:ttl", "fixture:wal", "fixture:pool"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "vector", "vector", "vector"],
+                      "firstQueryMs": 4.852441000002727,
+                      "warmMedianMs": 5.07076500000403
+                    },
+                    {
+                      "id": "h-ttl-cross",
+                      "split": "held-out",
+                      "language": "en",
+                      "group": "cross-language",
+                      "query": "automatically remove expired cache keys",
+                      "relevantSources": ["fixture:ttl"],
+                      "evidence": [
+                        {
+                          "source": "fixture:ttl",
+                          "quote": "Süresi dolan anahtar otomatik silinir"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:ttl", "fixture:queue", "fixture:pool", "fixture:wal"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["vector", "vector", "vector", "vector"],
+                      "firstQueryMs": 5.036434000001464,
+                      "warmMedianMs": 4.392829999997048
+                    },
+                    {
+                      "id": "h-pool-cross",
+                      "split": "held-out",
+                      "language": "tr",
+                      "group": "cross-language",
+                      "query": "işlem bitince arka uç bağlantısını yeniden kullan",
+                      "relevantSources": ["fixture:pool"],
+                      "evidence": [
+                        {
+                          "source": "fixture:pool",
+                          "quote": "returns the PostgreSQL server connection to the pool after each transaction"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:ttl", "fixture:pool", "fixture:queue", "fixture:wal"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 1,
+                      "reciprocalRank": 0.5,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["vector", "vector", "vector", "vector"],
+                      "firstQueryMs": 4.262775999995938,
+                      "warmMedianMs": 4.834640000000945
+                    },
+                    {
+                      "id": "h-ttl-paraphrase",
+                      "split": "held-out",
+                      "language": "tr",
+                      "group": "paraphrase",
+                      "query": "eski veriyi süresi bitmeden temizlemek",
+                      "relevantSources": ["fixture:ttl"],
+                      "evidence": [
+                        {
+                          "source": "fixture:ttl",
+                          "quote": "Geçersizleştirme ise eski veriyi süre dolmadan kaldırır"
+                        }
+                      ],
+                      "retrievedSources": ["fixture:ttl", "fixture:wal", "fixture:queue", "fixture:pool"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 1,
+                      "recallAt5": 1,
+                      "reciprocalRank": 1,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "vector", "vector", "vector"],
+                      "firstQueryMs": 4.457220000003872,
+                      "warmMedianMs": 4.675940000000992
+                    },
+                    {
+                      "id": "h-negative-overlap",
+                      "split": "held-out",
+                      "language": "tr",
+                      "group": "answerless",
+                      "query": "Model kuyruğu için bulut abonelik fiyatı",
+                      "relevantSources": [],
+                      "evidence": [],
+                      "retrievedSources": ["fixture:queue", "fixture:pool", "fixture:wal", "fixture:ttl"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["hybrid", "vector", "vector", "vector"],
+                      "firstQueryMs": 4.574093000002904,
+                      "warmMedianMs": 5.243219000003592
+                    },
+                    {
+                      "id": "h-negative-en",
+                      "split": "held-out",
+                      "language": "en",
+                      "group": "answerless",
+                      "query": "volcano eruption forecast",
+                      "relevantSources": [],
+                      "evidence": [],
+                      "retrievedSources": ["fixture:ttl", "fixture:wal", "fixture:queue", "fixture:pool"],
+                      "duplicateSourceChunks": 0,
+                      "precisionAt1": 0,
+                      "recallAt5": 0,
+                      "reciprocalRank": 0,
+                      "attributionErrors": [],
+                      "missingSources": [],
+                      "matchedBy": ["vector", "vector", "vector", "vector"],
+                      "firstQueryMs": 8.713667000003625,
+                      "warmMedianMs": 9.109487000001536
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "model": {
+        "repo": "Xenova/nli-deberta-v3-xsmall",
+        "revision": "2a4f614a701367a02d51389039afc998faeda637",
+        "role": "intent",
+        "license": "apache-2.0",
+        "licenseEvidence": {
+          "source": "declared-upstream-model-card",
+          "repo": "cross-encoder/nli-deberta-v3-xsmall",
+          "revision": "a150876415327c80daeff35ca6f68f5ed8cf5c24"
+        }
+      },
+      "artifacts": [
+        {
+          "name": "config.json",
+          "bytes": 1038,
+          "sha256": "ec0bd14cc28640326474399cd61d38ccd52b64900228799d0f81debda8c4bc53",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "onnx/model.onnx",
+          "bytes": 284192788,
+          "sha256": "2fd05dda1dd5a078b85857dfa23b751a680d8cc621e2450ea6d50d028eaaf104",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "tokenizer.json",
+          "bytes": 8656551,
+          "sha256": "a86f883318afa11c8c10466f1bf4efaeb6ded28a52cbe57217a8fa0d0a2a87df",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "tokenizer_config.json",
+          "bytes": 384,
+          "sha256": "d8d3bb123b99317634d5ee3d1d2d8b2ddb01510a0654687fc2639a5347a7291f",
+          "remoteLfsChecksumVerified": false
+        }
+      ],
+      "implementation": {
+        "runnerSha256": "648762a85c206c83e28b56f18ca3340b7f0227c6b459dc4d2811ff23731e618b",
+        "embeddingModuleSha256": "a6708ef646487313f8c7f9471473ab20be42ff0dd765d20a88159cb2545170f7",
+        "manifestModuleSha256": "311d396738d289974153428882935d4e3a9f455511a9e73f59329bd3dd222d36",
+        "loaderModuleSha256": "3d824d636dd555afebe12fbcd03a41f1fda2ec76d0ab5df744e803f79cfd1eaf"
+      },
+      "online": {
+        "runtime": {
+          "node": "v24.22.0",
+          "platform": "win32",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "Database connection pooling reuses connections.",
+          "output": {
+            "sequence": "Database connection pooling reuses connections.",
+            "labels": ["database", "sports"],
+            "scores": [0.9904668371132144, 0.009533162886785634]
+          },
+          "modelLoadAndFirstInferenceMs": 1710.8883
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 83955712,
+          "rssAfterBytes": 556666880,
+          "processPeakRssKiB": 588104,
+          "cacheBytes": 292850761
+        },
+        "loaderNetworkRequests": 0
+      },
+      "offline": {
+        "runtime": {
+          "node": "v24.24.0",
+          "platform": "linux",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "Database connection pooling reuses connections.",
+          "output": {
+            "sequence": "Database connection pooling reuses connections.",
+            "labels": ["database", "sports"],
+            "scores": [0.9904668371132144, 0.009533162886785634]
+          },
+          "modelLoadAndFirstInferenceMs": 9017.360953
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 93155328,
+          "rssAfterBytes": 583548928,
+          "processPeakRssKiB": 692172,
+          "cacheBytes": 292850761
+        },
+        "loaderNetworkRequests": 0,
+        "isolation": "Docker --network none; read-only model cache; fresh container per model"
+      }
+    },
+    {
+      "model": {
+        "repo": "Xenova/ms-marco-MiniLM-L-6-v2",
+        "revision": "a09144355adeed5f58c8ed011d209bf8ee5a1fec",
+        "role": "rerank",
+        "license": "apache-2.0",
+        "licenseEvidence": {
+          "source": "declared-upstream-model-card",
+          "repo": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+          "revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a"
+        }
+      },
+      "artifacts": [
+        {
+          "name": "config.json",
+          "bytes": 824,
+          "sha256": "d827779a72d27ae68cf878a6fc2e954542663fe21ca515d9f4783fc96be2d37e",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "onnx/model.onnx",
+          "bytes": 90992115,
+          "sha256": "c623d0bcb99f4622beb413eaef00cfbe5db20df9f1dd982da4b4f26022881870",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "tokenizer.json",
+          "bytes": 711396,
+          "sha256": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "tokenizer_config.json",
+          "bytes": 1242,
+          "sha256": "0b29c7bfc889e53b36d9dd3e686dd4300f6525110eaa98c76a5dafceb2029f53",
+          "remoteLfsChecksumVerified": false
+        }
+      ],
+      "implementation": {
+        "runnerSha256": "648762a85c206c83e28b56f18ca3340b7f0227c6b459dc4d2811ff23731e618b",
+        "embeddingModuleSha256": "a6708ef646487313f8c7f9471473ab20be42ff0dd765d20a88159cb2545170f7",
+        "manifestModuleSha256": "311d396738d289974153428882935d4e3a9f455511a9e73f59329bd3dd222d36",
+        "loaderModuleSha256": "3d824d636dd555afebe12fbcd03a41f1fda2ec76d0ab5df744e803f79cfd1eaf"
+      },
+      "online": {
+        "runtime": {
+          "node": "v24.22.0",
+          "platform": "win32",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "Database connection pooling reuses connections.",
+          "output": [
+            {
+              "label": "LABEL_0",
+              "score": 1
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 310.1717
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 84066304,
+          "rssAfterBytes": 235896832,
+          "processPeakRssKiB": 240216,
+          "cacheBytes": 91705577
+        },
+        "loaderNetworkRequests": 0
+      },
+      "offline": {
+        "runtime": {
+          "node": "v24.24.0",
+          "platform": "linux",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "Database connection pooling reuses connections.",
+          "output": [
+            {
+              "label": "LABEL_0",
+              "score": 1
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 4754.371573
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 92999680,
+          "rssAfterBytes": 207486976,
+          "processPeakRssKiB": 261720,
+          "cacheBytes": 91705577
+        },
+        "loaderNetworkRequests": 0,
+        "isolation": "Docker --network none; read-only model cache; fresh container per model"
+      }
+    },
+    {
+      "model": {
+        "repo": "onnx-community/language_detection-ONNX",
+        "revision": "859bc93be10a6f8ad4a070911a4caaa092cdcd2e",
+        "role": "lang-detect",
+        "license": "mit",
+        "licenseEvidence": {
+          "source": "declared-upstream-model-card",
+          "repo": "alexneakameni/language_detection",
+          "revision": "41e397970e2e598b90837a3e2000d885e59414f3"
+        }
+      },
+      "artifacts": [
+        {
+          "name": "config.json",
+          "bytes": 9415,
+          "sha256": "eb8da40fd3e28f487ff3cfa65b180f1b78aadbc09b488d1ba580097b62b886a2",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "onnx/model.onnx",
+          "bytes": 97941500,
+          "sha256": "b3d61c44c4df6f8d1f58be081264f97a89fcd5627323d2fd07035f80d6581823",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "tokenizer.json",
+          "bytes": 1109464,
+          "sha256": "ad313cb966420a8b21180d04071e84e49ab4c48005866131b7fec0672dfac935",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "tokenizer_config.json",
+          "bytes": 1213,
+          "sha256": "5210eb2637a55ad5a32ded12fb42e4b174ef8c1b4d2dad1cbd9fdfd7def15202",
+          "remoteLfsChecksumVerified": false
+        }
+      ],
+      "implementation": {
+        "runnerSha256": "648762a85c206c83e28b56f18ca3340b7f0227c6b459dc4d2811ff23731e618b",
+        "embeddingModuleSha256": "a6708ef646487313f8c7f9471473ab20be42ff0dd765d20a88159cb2545170f7",
+        "manifestModuleSha256": "311d396738d289974153428882935d4e3a9f455511a9e73f59329bd3dd222d36",
+        "loaderModuleSha256": "3d824d636dd555afebe12fbcd03a41f1fda2ec76d0ab5df744e803f79cfd1eaf"
+      },
+      "online": {
+        "runtime": {
+          "node": "v24.22.0",
+          "platform": "win32",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "Database connection pooling reuses connections.",
+          "output": [
+            {
+              "label": "eng_Latn",
+              "score": 0.7265647053718567
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 6990.8753
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 84000768,
+          "rssAfterBytes": 255741952,
+          "processPeakRssKiB": 275608,
+          "cacheBytes": 99061592
+        },
+        "loaderNetworkRequests": 0
+      },
+      "offline": {
+        "runtime": {
+          "node": "v24.24.0",
+          "platform": "linux",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "Database connection pooling reuses connections.",
+          "output": [
+            {
+              "label": "eng_Latn",
+              "score": 0.7265647053718567
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 11460.098013
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 93003776,
+          "rssAfterBytes": 261775360,
+          "processPeakRssKiB": 290308,
+          "cacheBytes": 99061592
+        },
+        "loaderNetworkRequests": 0,
+        "isolation": "Docker --network none; read-only model cache; fresh container per model"
+      }
+    },
+    {
+      "model": {
+        "repo": "Xenova/opus-mt-tr-en",
+        "revision": "78247f41f354af036d24e6f0f8a3d02c6806f96e",
+        "role": "translation",
+        "license": "apache-2.0",
+        "licenseEvidence": {
+          "source": "declared-upstream-model-card",
+          "repo": "Helsinki-NLP/opus-mt-tr-en",
+          "revision": "19c65427cc2af5f191337d4899e0348c4af25902"
+        }
+      },
+      "artifacts": [
+        {
+          "name": "config.json",
+          "bytes": 1376,
+          "sha256": "c7997f0312362bd4b67b8f5184dd0ce9a09a8c6bfe76bddd1f7c5d1c58966fe0",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "generation_config.json",
+          "bytes": 293,
+          "sha256": "606d03551f5442faaf22ebb638b10ddd7210c40cd13cb4d2193b9e4e874b3df3",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "onnx/decoder_model_merged.onnx",
+          "bytes": 230479412,
+          "sha256": "fb5600bc5abc3467e7ac97fdeef9cab24be6e5dcec500190fa30ea411877fada",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "onnx/encoder_model.onnx",
+          "bytes": 204588844,
+          "sha256": "7dbf06083b95cbe241cf413ad50ef61465e6a609bd55ec8ad470e6b30a7f41a7",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "tokenizer.json",
+          "bytes": 6123578,
+          "sha256": "1aef432629956f2df4e06b2c7e703daaddcaf0c23ab45c7bfd5d253be954f32f",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "tokenizer_config.json",
+          "bytes": 280,
+          "sha256": "73ced36b78140c779b6d98143e72b5cefbc4cc423acd5a5554d84e4f766132dc",
+          "remoteLfsChecksumVerified": false
+        }
+      ],
+      "implementation": {
+        "runnerSha256": "648762a85c206c83e28b56f18ca3340b7f0227c6b459dc4d2811ff23731e618b",
+        "embeddingModuleSha256": "a6708ef646487313f8c7f9471473ab20be42ff0dd765d20a88159cb2545170f7",
+        "manifestModuleSha256": "311d396738d289974153428882935d4e3a9f455511a9e73f59329bd3dd222d36",
+        "loaderModuleSha256": "3d824d636dd555afebe12fbcd03a41f1fda2ec76d0ab5df744e803f79cfd1eaf"
+      },
+      "online": {
+        "runtime": {
+          "node": "v24.22.0",
+          "platform": "win32",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "Veritabanı bağlantısı yeniden kullanılır.",
+          "output": [
+            {
+              "translation_text": "Database connection is used again."
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 3394.9611999999997
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 83800064,
+          "rssAfterBytes": 192618496,
+          "processPeakRssKiB": 1132648,
+          "cacheBytes": 441193783
+        },
+        "loaderNetworkRequests": 0
+      },
+      "offline": {
+        "runtime": {
+          "node": "v24.24.0",
+          "platform": "linux",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "Veritabanı bağlantısı yeniden kullanılır.",
+          "output": [
+            {
+              "translation_text": "Database connection is used again."
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 27792.404922
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 93229056,
+          "rssAfterBytes": 396144640,
+          "processPeakRssKiB": 1185428,
+          "cacheBytes": 441193783
+        },
+        "loaderNetworkRequests": 0,
+        "isolation": "Docker --network none; read-only model cache; fresh container per model"
+      }
+    },
+    {
+      "model": {
+        "repo": "Xenova/opus-mt-de-en",
+        "revision": "399dfd68706739fffd503f876093e455ae268a06",
+        "role": "translation",
+        "license": "apache-2.0",
+        "licenseEvidence": {
+          "source": "declared-upstream-model-card",
+          "repo": "Helsinki-NLP/opus-mt-de-en",
+          "revision": "1a922f3b32a8e809e17a47d4b32142d8105924e5"
+        }
+      },
+      "artifacts": [
+        {
+          "name": "config.json",
+          "bytes": 1376,
+          "sha256": "6754743ec4754957d8552dad869d1314f3af6626b67446ec4cebe5e2fbaa0fc4",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "generation_config.json",
+          "bytes": 293,
+          "sha256": "cd16a899388283889c6e87b903c689ce73430aaa18335415f9d9ea770606538e",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "onnx/decoder_model_merged.onnx",
+          "bytes": 221680436,
+          "sha256": "31016c44da6f977f6990f03f854be1b3de400a7bbf288f765f2886d445869863",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "onnx/encoder_model.onnx",
+          "bytes": 195807020,
+          "sha256": "53dfa5f4acb6a933396191376b9b7ef4e27c5b7f0d344de8af44444f34b0c2d1",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "tokenizer.json",
+          "bytes": 5498450,
+          "sha256": "8e0fcf45621ea87fa680c7f9969c37a7f819c1f4c7658a2e6e0879b866a14b17",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "tokenizer_config.json",
+          "bytes": 280,
+          "sha256": "e3687c40400600366d9b073a3fd9f75dc8b40d5a9d6e5c92544cf2e9592abe6c",
+          "remoteLfsChecksumVerified": false
+        }
+      ],
+      "implementation": {
+        "runnerSha256": "648762a85c206c83e28b56f18ca3340b7f0227c6b459dc4d2811ff23731e618b",
+        "embeddingModuleSha256": "a6708ef646487313f8c7f9471473ab20be42ff0dd765d20a88159cb2545170f7",
+        "manifestModuleSha256": "311d396738d289974153428882935d4e3a9f455511a9e73f59329bd3dd222d36",
+        "loaderModuleSha256": "3d824d636dd555afebe12fbcd03a41f1fda2ec76d0ab5df744e803f79cfd1eaf"
+      },
+      "online": {
+        "runtime": {
+          "node": "v24.22.0",
+          "platform": "win32",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "Die Datenbankverbindung wird wiederverwendet.",
+          "output": [
+            {
+              "translation_text": "The database connection is reused."
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 3415.8885
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 83795968,
+          "rssAfterBytes": 241909760,
+          "processPeakRssKiB": 1080840,
+          "cacheBytes": 422987855
+        },
+        "loaderNetworkRequests": 0
+      },
+      "offline": {
+        "runtime": {
+          "node": "v24.24.0",
+          "platform": "linux",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "Die Datenbankverbindung wird wiederverwendet.",
+          "output": [
+            {
+              "translation_text": "The database connection is reused."
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 10358.659384
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 93356032,
+          "rssAfterBytes": 370180096,
+          "processPeakRssKiB": 1135184,
+          "cacheBytes": 422987855
+        },
+        "loaderNetworkRequests": 0,
+        "isolation": "Docker --network none; read-only model cache; fresh container per model"
+      }
+    },
+    {
+      "model": {
+        "repo": "Xenova/opus-mt-fr-en",
+        "revision": "6b166a182780e118c997879d0ad5be4b53671644",
+        "role": "translation",
+        "license": "apache-2.0",
+        "licenseEvidence": {
+          "source": "declared-upstream-model-card",
+          "repo": "Helsinki-NLP/opus-mt-fr-en",
+          "revision": "c4aed37b318c763fd177aa449b44e3b783cc6c02"
+        }
+      },
+      "artifacts": [
+        {
+          "name": "config.json",
+          "bytes": 1411,
+          "sha256": "6c2851f154d7b88c7767e4fdcf8a5694a36a456bfa6cbcde1b13fdbade3b56f6",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "generation_config.json",
+          "bytes": 293,
+          "sha256": "f9a4824ec78c61b4a95afc43bbb6a9545a44ccf1c01d0963a286e799b9e7b256",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "onnx/decoder_model_merged.onnx",
+          "bytes": 224579912,
+          "sha256": "1981b3cddcfdc8783e1d201a9316a25202c504f8566a970960816e1dbe3d9c34",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "onnx/encoder_model.onnx",
+          "bytes": 198700844,
+          "sha256": "6e18e05c0a458a99296c526b6b2a989158ecf890a86072f9b3960df52bfc99a7",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "tokenizer.json",
+          "bytes": 5637839,
+          "sha256": "8391785c1a2139e7af4678571ccd8dc654ecbb72e4be186940f65d7c604f0246",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "tokenizer_config.json",
+          "bytes": 280,
+          "sha256": "bba9e6b1e3b9724d15ebacaf11eaac360c5ae3f4139bcdef0ee1610592eaa3fe",
+          "remoteLfsChecksumVerified": false
+        }
+      ],
+      "implementation": {
+        "runnerSha256": "648762a85c206c83e28b56f18ca3340b7f0227c6b459dc4d2811ff23731e618b",
+        "embeddingModuleSha256": "a6708ef646487313f8c7f9471473ab20be42ff0dd765d20a88159cb2545170f7",
+        "manifestModuleSha256": "311d396738d289974153428882935d4e3a9f455511a9e73f59329bd3dd222d36",
+        "loaderModuleSha256": "3d824d636dd555afebe12fbcd03a41f1fda2ec76d0ab5df744e803f79cfd1eaf"
+      },
+      "online": {
+        "runtime": {
+          "node": "v24.22.0",
+          "platform": "win32",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "La connexion est réutilisée.",
+          "output": [
+            {
+              "translation_text": "The connection is reused."
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 2609.3163000000004
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 84549632,
+          "rssAfterBytes": 260923392,
+          "processPeakRssKiB": 1099024,
+          "cacheBytes": 428920579
+        },
+        "loaderNetworkRequests": 0
+      },
+      "offline": {
+        "runtime": {
+          "node": "v24.24.0",
+          "platform": "linux",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "La connexion est réutilisée.",
+          "output": [
+            {
+              "translation_text": "The connection is reused."
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 12510.485436
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 93327360,
+          "rssAfterBytes": 407138304,
+          "processPeakRssKiB": 1151952,
+          "cacheBytes": 428920579
+        },
+        "loaderNetworkRequests": 0,
+        "isolation": "Docker --network none; read-only model cache; fresh container per model"
+      }
+    },
+    {
+      "model": {
+        "repo": "Xenova/opus-mt-es-en",
+        "revision": "eadfd7c658a9d8929ac3b8e996b68a68e2c7d480",
+        "role": "translation",
+        "license": "apache-2.0",
+        "licenseEvidence": {
+          "source": "declared-upstream-model-card",
+          "repo": "Helsinki-NLP/opus-mt-es-en",
+          "revision": "c96e2c5399ebfae4fc43d9669556b9afa74bb69d"
+        }
+      },
+      "artifacts": [
+        {
+          "name": "config.json",
+          "bytes": 1433,
+          "sha256": "fab3a7f93185bc5aa7b419f6a1e6e74d98c8f2a506c94493d3019bf46da3478d",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "generation_config.json",
+          "bytes": 293,
+          "sha256": "b743baabb7da4c1a2f19fe558bd6b4c0c7c3b0762fcb5ca7a48fe5a2c2219803",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "onnx/decoder_model_merged.onnx",
+          "bytes": 235839236,
+          "sha256": "6d2bb9fc704b42b8bf8e6e67ee6b4e865cab674706b29a10e5996ac135e5d625",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "onnx/encoder_model.onnx",
+          "bytes": 209938220,
+          "sha256": "783d150761adf03de8e2574375a77832336003914395f80b50c9ad82095c7caa",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "tokenizer.json",
+          "bytes": 6262682,
+          "sha256": "285eb29e7155ee48851a77960797813f86a125f70d2c1a124f613f1fbd2b19c3",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "tokenizer_config.json",
+          "bytes": 282,
+          "sha256": "e1fac15a910169d5b5ec07a13b0374273626a239b5142db10be229ca66cc52a9",
+          "remoteLfsChecksumVerified": false
+        }
+      ],
+      "implementation": {
+        "runnerSha256": "648762a85c206c83e28b56f18ca3340b7f0227c6b459dc4d2811ff23731e618b",
+        "embeddingModuleSha256": "a6708ef646487313f8c7f9471473ab20be42ff0dd765d20a88159cb2545170f7",
+        "manifestModuleSha256": "311d396738d289974153428882935d4e3a9f455511a9e73f59329bd3dd222d36",
+        "loaderModuleSha256": "3d824d636dd555afebe12fbcd03a41f1fda2ec76d0ab5df744e803f79cfd1eaf"
+      },
+      "online": {
+        "runtime": {
+          "node": "v24.22.0",
+          "platform": "win32",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "La conexión se reutiliza.",
+          "output": [
+            {
+              "translation_text": "The connection is reused."
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 2168.8368
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 84287488,
+          "rssAfterBytes": 214810624,
+          "processPeakRssKiB": 1164448,
+          "cacheBytes": 452042146
+        },
+        "loaderNetworkRequests": 0
+      },
+      "offline": {
+        "runtime": {
+          "node": "v24.24.0",
+          "platform": "linux",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "La conexión se reutiliza.",
+          "output": [
+            {
+              "translation_text": "The connection is reused."
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 19707.588513
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 92987392,
+          "rssAfterBytes": 483127296,
+          "processPeakRssKiB": 1196384,
+          "cacheBytes": 452042146
+        },
+        "loaderNetworkRequests": 0,
+        "isolation": "Docker --network none; read-only model cache; fresh container per model"
+      }
+    },
+    {
+      "model": {
+        "repo": "Xenova/opus-mt-it-en",
+        "revision": "fd0b89b9c052adc1f2f64152f555aa17353728be",
+        "role": "translation",
+        "license": "apache-2.0",
+        "licenseEvidence": {
+          "source": "declared-upstream-model-card",
+          "repo": "Helsinki-NLP/opus-mt-it-en",
+          "revision": "42556a0848fc726f4d27399f20b19ff6f01afe11"
+        }
+      },
+      "artifacts": [
+        {
+          "name": "config.json",
+          "bytes": 1376,
+          "sha256": "4b82a23b7a91b213a934db70d0a33712a739fdd7c5686b02d89642d7dcfc7ac4",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "generation_config.json",
+          "bytes": 293,
+          "sha256": "bab9fcae043547da07e13c701f77cf55b6b1517d6f73848c5c4476e7255da512",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "onnx/decoder_model_merged.onnx",
+          "bytes": 267394892,
+          "sha256": "62bebc21b22a969a674458bb26a2b2188e0fc4e89321df3ef0890d7902643152",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "onnx/encoder_model.onnx",
+          "bytes": 241432364,
+          "sha256": "89f9ba4c549438d78606622334f070565b23ff4408e43b7e2b0c2ddf67c15389",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "tokenizer.json",
+          "bytes": 7942314,
+          "sha256": "c19e1dac8287ec5c5d47a0d81be5e0fd11755666b996c764ef4d13bb8117e3a2",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "tokenizer_config.json",
+          "bytes": 280,
+          "sha256": "b0039f5c755ca180319fc4cd689398a62cd4a67042538158271f199437f0cccd",
+          "remoteLfsChecksumVerified": false
+        }
+      ],
+      "implementation": {
+        "runnerSha256": "342b14bfb4964f70266e0cf274b8d4e995e8ff2f2c866f6b8a5f780453cb2b7b",
+        "embeddingModuleSha256": "a6708ef646487313f8c7f9471473ab20be42ff0dd765d20a88159cb2545170f7",
+        "manifestModuleSha256": "600191e0961b833098e62f998ef74817fb6f2e1569197453f4d641f8313061b1",
+        "loaderModuleSha256": "3d824d636dd555afebe12fbcd03a41f1fda2ec76d0ab5df744e803f79cfd1eaf"
+      },
+      "online": {
+        "runtime": {
+          "node": "v24.22.0",
+          "platform": "win32",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "La connessione viene riutilizzata.",
+          "output": [
+            {
+              "translation_text": "The connection is reused."
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 54019.1572
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 85069824,
+          "rssAfterBytes": 260055040,
+          "processPeakRssKiB": 1480280,
+          "cacheBytes": 516771519
+        },
+        "loaderNetworkRequests": 8
+      },
+      "offline": {
+        "runtime": {
+          "node": "v24.24.0",
+          "platform": "linux",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "La connessione viene riutilizzata.",
+          "output": [
+            {
+              "translation_text": "The connection is reused."
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 5410.716184999999
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 93110272,
+          "rssAfterBytes": 533127168,
+          "processPeakRssKiB": 1378560,
+          "cacheBytes": 516771519
+        },
+        "loaderNetworkRequests": 0,
+        "isolation": "Docker --network none; read-only model cache; fresh container per model"
+      }
+    },
+    {
+      "model": {
+        "repo": "Xenova/opus-mt-nl-en",
+        "revision": "82c42d95d1508037cbe7172d85fd4e940a2f3584",
+        "role": "translation",
+        "license": "apache-2.0",
+        "licenseEvidence": {
+          "source": "declared-upstream-model-card",
+          "repo": "Helsinki-NLP/opus-mt-nl-en",
+          "revision": "48af999f2c59b10c05ca6e008dcedc07677a9b15"
+        }
+      },
+      "artifacts": [
+        {
+          "name": "config.json",
+          "bytes": 1376,
+          "sha256": "e03f36d5475954f1c09b08d0da68d6ea06a051e299a399e740554ed768d2a99c",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "generation_config.json",
+          "bytes": 293,
+          "sha256": "b11b1ae60dbb7656d021197a8883e81004dbdb74652df9d113f2efe2ca0dd974",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "onnx/decoder_model_merged.onnx",
+          "bytes": 239998640,
+          "sha256": "92d017a39a5e24541fd93744c92c5c31c0e27591af8691cf327572e74586b7f1",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "onnx/encoder_model.onnx",
+          "bytes": 214089516,
+          "sha256": "a52bc3d8940c1304d616ecd9b04a6440aa5ed22e9196ece10f4bdd1046899207",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "tokenizer.json",
+          "bytes": 6433167,
+          "sha256": "c6b55d9ac70b2a566f0307c6f80d3136fb839ed8e70bb16186324747df58668b",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "tokenizer_config.json",
+          "bytes": 280,
+          "sha256": "7e7b5a6712709169fe3bcd7fe1bfb851310e09b4ef70a7e39b176de30e420657",
+          "remoteLfsChecksumVerified": false
+        }
+      ],
+      "implementation": {
+        "runnerSha256": "342b14bfb4964f70266e0cf274b8d4e995e8ff2f2c866f6b8a5f780453cb2b7b",
+        "embeddingModuleSha256": "a6708ef646487313f8c7f9471473ab20be42ff0dd765d20a88159cb2545170f7",
+        "manifestModuleSha256": "600191e0961b833098e62f998ef74817fb6f2e1569197453f4d641f8313061b1",
+        "loaderModuleSha256": "3d824d636dd555afebe12fbcd03a41f1fda2ec76d0ab5df744e803f79cfd1eaf"
+      },
+      "online": {
+        "runtime": {
+          "node": "v24.22.0",
+          "platform": "win32",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "De verbinding wordt opnieuw gebruikt.",
+          "output": [
+            {
+              "translation_text": "The connection is being re-used."
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 47502.9175
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 86388736,
+          "rssAfterBytes": 288956416,
+          "processPeakRssKiB": 1232700,
+          "cacheBytes": 460523272
+        },
+        "loaderNetworkRequests": 8
+      },
+      "offline": {
+        "runtime": {
+          "node": "v24.24.0",
+          "platform": "linux",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "De verbinding wordt opnieuw gebruikt.",
+          "output": [
+            {
+              "translation_text": "The connection is being re-used."
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 4722.638198000001
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 93323264,
+          "rssAfterBytes": 499941376,
+          "processPeakRssKiB": 1217328,
+          "cacheBytes": 460523272
+        },
+        "loaderNetworkRequests": 0,
+        "isolation": "Docker --network none; read-only model cache; fresh container per model"
+      }
+    },
+    {
+      "model": {
+        "repo": "Xenova/opus-mt-ru-en",
+        "revision": "afe8c6c738ec81b6d033fd8f44f9678a639a7c67",
+        "role": "translation",
+        "license": "cc-by-4.0",
+        "licenseEvidence": {
+          "source": "declared-upstream-model-card",
+          "repo": "Helsinki-NLP/opus-mt-ru-en",
+          "revision": "fbd6dc73284f95536648512cc21d57f19191961a"
+        }
+      },
+      "artifacts": [
+        {
+          "name": "config.json",
+          "bytes": 1376,
+          "sha256": "60dc7d0906dbe42a1d740cdd7e84ce1534685b81fbe16005a0301adac69086ce",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "generation_config.json",
+          "bytes": 293,
+          "sha256": "9bcb507fa6117b07870df6627294b878b0710a55bc3abc9cf0db980e0c48fe2c",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "onnx/decoder_model_merged.onnx",
+          "bytes": 230744120,
+          "sha256": "6488b9b9591c5b61b221b14ab1fa5c0683da6a8c42071241ca36b63d82b5ab11",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "onnx/encoder_model.onnx",
+          "bytes": 204853036,
+          "sha256": "0663f554a1dc9db914d8ca30fd779803bc5f41a5cd41acd838130be2f41eedeb",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "tokenizer.json",
+          "bytes": 7205388,
+          "sha256": "981cd3d9fef6bb4dda8082afda716b65deb6717cb3ef35ac0b57002c09dec2bb",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "tokenizer_config.json",
+          "bytes": 280,
+          "sha256": "c0710ba5ee70ccb2d0e6b0092139d00f370b9c4783c4b077584cb3cc8f7ac4e0",
+          "remoteLfsChecksumVerified": false
+        }
+      ],
+      "implementation": {
+        "runnerSha256": "648762a85c206c83e28b56f18ca3340b7f0227c6b459dc4d2811ff23731e618b",
+        "embeddingModuleSha256": "a6708ef646487313f8c7f9471473ab20be42ff0dd765d20a88159cb2545170f7",
+        "manifestModuleSha256": "311d396738d289974153428882935d4e3a9f455511a9e73f59329bd3dd222d36",
+        "loaderModuleSha256": "3d824d636dd555afebe12fbcd03a41f1fda2ec76d0ab5df744e803f79cfd1eaf"
+      },
+      "online": {
+        "runtime": {
+          "node": "v24.22.0",
+          "platform": "win32",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "Соединение используется повторно.",
+          "output": [
+            {
+              "translation_text": "The connection is reused."
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 18618.324999999997
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 84135936,
+          "rssAfterBytes": 200093696,
+          "processPeakRssKiB": 1134712,
+          "cacheBytes": 442804493
+        },
+        "loaderNetworkRequests": 0
+      },
+      "offline": {
+        "runtime": {
+          "node": "v24.24.0",
+          "platform": "linux",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "Соединение используется повторно.",
+          "output": [
+            {
+              "translation_text": "The connection is reused."
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 15518.138531999999
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 93368320,
+          "rssAfterBytes": 487485440,
+          "processPeakRssKiB": 1162576,
+          "cacheBytes": 442804493
+        },
+        "loaderNetworkRequests": 0,
+        "isolation": "Docker --network none; read-only model cache; fresh container per model"
+      }
+    },
+    {
+      "model": {
+        "repo": "Xenova/opus-mt-zh-en",
+        "revision": "39d480d52a9ea3065a1f117adfe4dbc55de10e6f",
+        "role": "translation",
+        "license": "cc-by-4.0",
+        "licenseEvidence": {
+          "source": "declared-upstream-model-card",
+          "repo": "Helsinki-NLP/opus-mt-zh-en",
+          "revision": "cf109095479db38d6df799875e34039d4938aaa6"
+        }
+      },
+      "artifacts": [
+        {
+          "name": "config.json",
+          "bytes": 1389,
+          "sha256": "293d318fce41dbf04114eac45037bb88a32d7c4ee21011a75e24a8b98ca45ad1",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "generation_config.json",
+          "bytes": 293,
+          "sha256": "8dc29fef0fe82109f94ef3c2e6ea6bded3215d357b226c34cf7b4630726766c9",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "onnx/decoder_model_merged.onnx",
+          "bytes": 235839236,
+          "sha256": "f1851afa4323c5218cc8da0585c4f4e73aa1ea675de62138016ca4173ba85aff",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "onnx/encoder_model.onnx",
+          "bytes": 209938220,
+          "sha256": "555761f7077f36ee3e8349a8892002ae9995fa572381ebc6dbca322f99f6cd72",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "tokenizer.json",
+          "bytes": 6381339,
+          "sha256": "b306d0301cf280bfd647d7067b5ade2a97b987e6d678df110703c002433643ff",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "tokenizer_config.json",
+          "bytes": 282,
+          "sha256": "08849acc0a539c4749d8665e9d6217735503a97871ccebeea8a762d5fba1acf7",
+          "remoteLfsChecksumVerified": false
+        }
+      ],
+      "implementation": {
+        "runnerSha256": "648762a85c206c83e28b56f18ca3340b7f0227c6b459dc4d2811ff23731e618b",
+        "embeddingModuleSha256": "a6708ef646487313f8c7f9471473ab20be42ff0dd765d20a88159cb2545170f7",
+        "manifestModuleSha256": "311d396738d289974153428882935d4e3a9f455511a9e73f59329bd3dd222d36",
+        "loaderModuleSha256": "3d824d636dd555afebe12fbcd03a41f1fda2ec76d0ab5df744e803f79cfd1eaf"
+      },
+      "online": {
+        "runtime": {
+          "node": "v24.22.0",
+          "platform": "win32",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "数据库连接被重用。",
+          "output": [
+            {
+              "translation_text": "Database connections are reused."
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 2440.7706
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 84422656,
+          "rssAfterBytes": 207523840,
+          "processPeakRssKiB": 1164424,
+          "cacheBytes": 452160759
+        },
+        "loaderNetworkRequests": 0
+      },
+      "offline": {
+        "runtime": {
+          "node": "v24.24.0",
+          "platform": "linux",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "数据库连接被重用。",
+          "output": [
+            {
+              "translation_text": "Database connections are reused."
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 13121.142366999999
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 93175808,
+          "rssAfterBytes": 377389056,
+          "processPeakRssKiB": 1223200,
+          "cacheBytes": 452160759
+        },
+        "loaderNetworkRequests": 0,
+        "isolation": "Docker --network none; read-only model cache; fresh container per model"
+      }
+    },
+    {
+      "model": {
+        "repo": "Xenova/opus-mt-ja-en",
+        "revision": "1a906cfaaf7c8f4193f67f5885c082aa6dbd9d16",
+        "role": "translation",
+        "license": "apache-2.0",
+        "licenseEvidence": {
+          "source": "declared-upstream-model-card",
+          "repo": "Helsinki-NLP/opus-mt-ja-en",
+          "revision": "0770961a39ba6bd66305b149c3f4110bcafca2e6"
+        }
+      },
+      "artifacts": [
+        {
+          "name": "config.json",
+          "bytes": 1376,
+          "sha256": "d35476f1d3858883feec67e5a63ddc387452a70fda9c8e26db99c71aa2ad6a34",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "generation_config.json",
+          "bytes": 293,
+          "sha256": "ed1bc2193210ca2a6dc9c144ea789936fed8a27113e01010d8e591f45f238912",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "onnx/decoder_model_merged.onnx",
+          "bytes": 227046416,
+          "sha256": "546cd2909c9b4e9b58ca0d5fdab653043f511ed9bd3cb0d50328ea5f682902df",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "onnx/encoder_model.onnx",
+          "bytes": 201162540,
+          "sha256": "3aa28e0b0be8af4ea7d32af72ee8d54ba2cb8ac3ac46ab665e46c8d997d9f980",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "tokenizer.json",
+          "bytes": 5991485,
+          "sha256": "770ff2855437cf44f1f110550c5a9dca773253a167aeac36076b2073d259aa3b",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "tokenizer_config.json",
+          "bytes": 280,
+          "sha256": "414e9e7e2492b95fa80f24ccb295645d35c4dd0a74d7ef8b89820c0c7e8ec356",
+          "remoteLfsChecksumVerified": false
+        }
+      ],
+      "implementation": {
+        "runnerSha256": "648762a85c206c83e28b56f18ca3340b7f0227c6b459dc4d2811ff23731e618b",
+        "embeddingModuleSha256": "a6708ef646487313f8c7f9471473ab20be42ff0dd765d20a88159cb2545170f7",
+        "manifestModuleSha256": "311d396738d289974153428882935d4e3a9f455511a9e73f59329bd3dd222d36",
+        "loaderModuleSha256": "3d824d636dd555afebe12fbcd03a41f1fda2ec76d0ab5df744e803f79cfd1eaf"
+      },
+      "online": {
+        "runtime": {
+          "node": "v24.22.0",
+          "platform": "win32",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "接続が再利用されます。",
+          "output": [
+            {
+              "translation_text": "The connection will be re-used."
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 2489.9446
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 84869120,
+          "rssAfterBytes": 187842560,
+          "processPeakRssKiB": 1114124,
+          "cacheBytes": 434202390
+        },
+        "loaderNetworkRequests": 0
+      },
+      "offline": {
+        "runtime": {
+          "node": "v24.24.0",
+          "platform": "linux",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "接続が再利用されます。",
+          "output": [
+            {
+              "translation_text": "The connection will be re-used."
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 8858.379119
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 92598272,
+          "rssAfterBytes": 391282688,
+          "processPeakRssKiB": 1166684,
+          "cacheBytes": 434202390
+        },
+        "loaderNetworkRequests": 0,
+        "isolation": "Docker --network none; read-only model cache; fresh container per model"
+      }
+    },
+    {
+      "model": {
+        "repo": "Xenova/opus-mt-ar-en",
+        "revision": "09c7556866400dcc53562ba8d7035119e7d9a2c1",
+        "role": "translation",
+        "license": "apache-2.0",
+        "licenseEvidence": {
+          "source": "declared-upstream-model-card",
+          "repo": "Helsinki-NLP/opus-mt-ar-en",
+          "revision": "c5b2a50db78d6be98ae207223f8d4f63bc7a0ff1"
+        }
+      },
+      "artifacts": [
+        {
+          "name": "config.json",
+          "bytes": 1376,
+          "sha256": "451ee0da95b01fe58d78f05c47e9ad89f0a17a4c03dcecb389136a12248ef9aa",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "generation_config.json",
+          "bytes": 293,
+          "sha256": "6e240dc18d20cceb870d47706c90126a801f246db6009f9e02171795e9f93772",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "onnx/decoder_model_merged.onnx",
+          "bytes": 231392552,
+          "sha256": "b0113ffe211c4d84afbb7f537900aa47b526dc276bfb57826458040515578f18",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "onnx/encoder_model.onnx",
+          "bytes": 205500204,
+          "sha256": "1e32a06d492e9c8e909f96c7ef1dfbbb86199ec506b66ec27f6655eebeac5b2b",
+          "remoteLfsChecksumVerified": true
+        },
+        {
+          "name": "tokenizer.json",
+          "bytes": 6734647,
+          "sha256": "86c78b55d2428e4479e21ce4c27266f7c5e1d52bcabcadff29bfda77f6ad3200",
+          "remoteLfsChecksumVerified": false
+        },
+        {
+          "name": "tokenizer_config.json",
+          "bytes": 280,
+          "sha256": "3d4d5af649635fabf681f0618849ada5b872f72d025d6297896d46ddf5ce3770",
+          "remoteLfsChecksumVerified": false
+        }
+      ],
+      "implementation": {
+        "runnerSha256": "648762a85c206c83e28b56f18ca3340b7f0227c6b459dc4d2811ff23731e618b",
+        "embeddingModuleSha256": "a6708ef646487313f8c7f9471473ab20be42ff0dd765d20a88159cb2545170f7",
+        "manifestModuleSha256": "311d396738d289974153428882935d4e3a9f455511a9e73f59329bd3dd222d36",
+        "loaderModuleSha256": "3d824d636dd555afebe12fbcd03a41f1fda2ec76d0ab5df744e803f79cfd1eaf"
+      },
+      "online": {
+        "runtime": {
+          "node": "v24.22.0",
+          "platform": "win32",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "يتم إعادة استخدام الاتصال.",
+          "output": [
+            {
+              "translation_text": "Contact is reused."
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 1681.9233999999997
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 84525056,
+          "rssAfterBytes": 195686400,
+          "processPeakRssKiB": 1138620,
+          "cacheBytes": 443629352
+        },
+        "loaderNetworkRequests": 0
+      },
+      "offline": {
+        "runtime": {
+          "node": "v24.24.0",
+          "platform": "linux",
+          "arch": "x64",
+          "transformers": "4.3.2"
+        },
+        "inference": {
+          "input": "يتم إعادة استخدام الاتصال.",
+          "output": [
+            {
+              "translation_text": "Contact is reused."
+            }
+          ],
+          "modelLoadAndFirstInferenceMs": 6313.562349
+        },
+        "resources": {
+          "rssBeforeInferenceBytes": 93151232,
+          "rssAfterBytes": 392642560,
+          "processPeakRssKiB": 1194180,
+          "cacheBytes": 443629352
+        },
+        "loaderNetworkRequests": 0,
+        "isolation": "Docker --network none; read-only model cache; fresh container per model"
+      }
+    }
+  ],
+  "limitations": [
+    "Small project-authored corpus, not a general benchmark",
+    "Shared host and uncontrolled OS page cache; latency is diagnostic",
+    "Non-embedding model outputs prove inference shape/readiness, not translation or classifier quality",
+    "Model evidence is separate from actual application compatibility"
+  ]
+}

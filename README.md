@@ -5,7 +5,7 @@
 [![npm](https://img.shields.io/npm/v/search-memory-mcp)](https://www.npmjs.com/package/search-memory-mcp)
 [![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg)](LICENSE)
 
-Works with Claude Desktop, Claude Code, Cursor, Windsurf, and any other MCP client.
+Configuration examples target Claude Desktop, Claude Code, Cursor and Windsurf. Exact application versions remain unverified; see the [client qualification matrix](evals/standalone/README.md). Automated stdio protocol checks do not certify every MCP client.
 
 ## Why Search Memory MCP?
 

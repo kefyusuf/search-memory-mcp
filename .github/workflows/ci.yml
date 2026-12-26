@@ -71,7 +71,15 @@ jobs:
         run: npm run eval:retrieval
 
       - name: Runtime model availability (live HF probe, issue #196)
+        # Real model/client qualification remains an explicit run under #259.
         run: npm run check:models
+
+      - name: Versioned standalone diagnostic baseline (offline, no quality threshold)
+        run: |
+          npm run test:qualification
+          npm run eval:standalone -- --split tuning
+          npm run eval:standalone -- --split held-out
+          npm run qualify:clients
 
       - name: Dependency security audit
         run: npm audit --audit-level=moderate

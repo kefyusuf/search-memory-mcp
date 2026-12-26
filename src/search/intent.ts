@@ -1,5 +1,6 @@
 import { pipeline } from "@huggingface/transformers";
 import { resolveModelRevision } from "../cache/model-manifest.js";
+import { resolvePinnedModelPath, modelPipelineOptions } from "../cache/pinned-model-path.js";
 import { detectHeuristicIntent } from "./heuristics.js";
 import type { SearchIntent } from "./types.js";
 
@@ -36,7 +37,7 @@ type ZeroShotRunner = (query: string, labels: string[]) => Promise<{ labels: str
 export type PipelineLoader = (
   task: "zero-shot-classification",
   model: string,
-  options?: { revision?: string },
+  options?: { revision?: string; cache_dir?: string },
 ) => Promise<ZeroShotRunner>;
 
 /** Default intent model; exported so the CI availability check can probe it. */
@@ -68,9 +69,10 @@ export class SearchIntentClassifier implements IntentClassifier {
 
     if (!this.classifierLoadPromise) {
       const revision = resolveModelRevision(this.modelName);
+      const options = modelPipelineOptions(revision);
       this.classifierLoadPromise = (
-        revision
-          ? this.loadPipeline("zero-shot-classification", this.modelName, { revision })
+        options
+          ? this.loadPipeline("zero-shot-classification", resolvePinnedModelPath(this.modelName, revision), options)
           : this.loadPipeline("zero-shot-classification", this.modelName)
       )
         .then((classifier) => {
