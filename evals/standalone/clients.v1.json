@@ -1,0 +1,11 @@
+{
+  "version": "clients-v1",
+  "protocolVersions": ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"],
+  "automatedClient": { "name": "search-memory-raw-stdio-qualification", "version": "1.0.0" },
+  "targetClients": [
+    { "name": "Claude Desktop", "version": null, "status": "unverified" },
+    { "name": "Cursor", "version": null, "status": "unverified" },
+    { "name": "Claude Code", "version": null, "status": "unverified" },
+    { "name": "Windsurf", "version": null, "status": "unverified" }
+  ]
+}
