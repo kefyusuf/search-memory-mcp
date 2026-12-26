@@ -223,14 +223,7 @@ import { pipeline } from "@huggingface/transformers";
 import { detectHeuristicIntent } from "./heuristics.js";
 
 export type SearchIntent =
-  | "technical"
-  | "research"
-  | "news"
-  | "commercial"
-  | "shopping"
-  | "local"
-  | "navigational"
-  | "general";
+  "technical" | "research" | "news" | "commercial" | "shopping" | "local" | "navigational" | "general";
 
 export type IntentDetection = {
   intent: SearchIntent;
