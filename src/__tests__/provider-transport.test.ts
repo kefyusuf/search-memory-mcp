@@ -60,7 +60,7 @@ describe("provider guarded transport", () => {
           headers: { location: "https://lite.duckduckgo.com/lite/?q=test+query&kl=us" },
         }),
       )
-      .mockResolvedValueOnce(new Response("<html><body>ok</body></html>", { status: 200 }));
+      .mockResolvedValueOnce(new Response("<html><body>No results</body></html>", { status: 200 }));
     await searchDDG("test query", locale);
     expect(guardedFetchMock).toHaveBeenCalledTimes(2);
   });

@@ -1,0 +1,69 @@
+{
+  "evidenceVersion": 1,
+  "recordedAt": "2026-12-26T22:33:19.323Z",
+  "node": "v24.22.0",
+  "platform": "win32",
+  "corpusSha256": "aefc8b2892f2d6a8d8b1f04472d5cbde9495d5587de7300606fd1e52a90f0187",
+  "maxRequests": 4,
+  "result": [
+    {
+      "provider": "duckduckgo",
+      "queryId": "q001",
+      "startedAt": "2026-12-26T22:33:17.112Z",
+      "finishedAt": "2026-12-26T22:33:17.497Z",
+      "httpStatus": 202,
+      "htmlContentType": true,
+      "bytes": 15255,
+      "responseSha256": "5b377d64bbe190f8e781c01d716ca9e02f9c7578dd859461e00ad090dda1447f",
+      "resultCount": 0,
+      "classification": "challenge",
+      "structure": {
+        "a.result-link": 0,
+        ".b_algo": 0,
+        "#b_results": 0,
+        "#b_results .b_no": 0,
+        "form#challenge-form": 1,
+        "form[action*=\"/anomaly.js\"]": 2,
+        "#b_captcha": 0,
+        "form[action*=\"/turing/captcha\"]": 0,
+        ".cf-turnstile": 0
+      }
+    },
+    {
+      "provider": "bing",
+      "queryId": "q001",
+      "startedAt": "2026-12-26T22:33:19.014Z",
+      "finishedAt": "2026-12-26T22:33:19.317Z",
+      "httpStatus": 200,
+      "htmlContentType": true,
+      "bytes": 98243,
+      "responseSha256": "efd09dc39a9ece7b0512ab708e29154e5fb7a8e26538c1a6a8a11191fcf5dc4f",
+      "resultCount": 0,
+      "classification": "empty",
+      "structure": {
+        "a.result-link": 0,
+        ".b_algo": 0,
+        "#b_results": 1,
+        "#b_results .b_no": 1,
+        "form#challenge-form": 0,
+        "form[action*=\"/anomaly.js\"]": 0,
+        "#b_captcha": 0,
+        "form[action*=\"/turing/captcha\"]": 0,
+        ".cf-turnstile": 0
+      }
+    }
+  ],
+  "network": {
+    "requests": 2,
+    "rejected": 0,
+    "failures": 0,
+    "peakConcurrency": 1
+  },
+  "implementation": {
+    "scripts/diagnose-provider-pages.mjs": "79e1c5a96288389bed516b5d37bd9ddf61e61b26a724dd3cbd9e050f206ac8fc",
+    "build/providers/html-outcome.js": "dae7ef1bec6c5ce7e4bcd4e344d70110d0122ac0f2e9f620e10dd0568d68ccd0",
+    "build/providers/duckduckgo.js": "9084ced8ff8d9e681a25993921610424d0313eba324821ec577a4c11edd13627",
+    "build/providers/bing.js": "66e41c4059b90353d3d9e6c33f94e630caed9e7390a7c2167acc1b766f17af6f"
+  },
+  "scope": "One fixed public query per provider, metadata only; no raw pages, result text/URLs, response tokens, request credentials, paid APIs or challenge bypass"
+}

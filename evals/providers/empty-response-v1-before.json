@@ -1,0 +1,97 @@
+{
+  "recordedAt": "2026-12-26T22:26:38.186Z",
+  "node": "v24.22.0",
+  "platform": "win32",
+  "result": [
+    {
+      "provider": "duckduckgo",
+      "startedAt": "2026-12-26T22:26:36.079Z",
+      "finishedAt": "2026-12-26T22:26:36.436Z",
+      "status": 202,
+      "contentType": "text/html",
+      "bytes": 15273,
+      "sha256": "3383a5678ec2c9e6567723e232eed9489d53df09541d0fd493be5a26b7360b5b",
+      "parsedResults": 0,
+      "selectors": {
+        "a.result-link": 0,
+        ".result-snippet": 0,
+        ".b_algo": 0,
+        "h2 a": 0,
+        "#b_results": 0,
+        "#b_captcha": 0,
+        ".b_no": 0,
+        "#challenge-form": 1,
+        ".anomaly-modal": 0,
+        "form[action*=\"anomaly\"]": 2,
+        "iframe[src*=\"captcha\"]": 0,
+        "script[src]": 0,
+        "noscript": 0
+      },
+      "markers": {
+        "anomaly": true,
+        "captcha": false,
+        "challenge": true,
+        "verify you are human": false,
+        "unusual traffic": false,
+        "enablejs": false,
+        "no results": false,
+        "b_algo": false,
+        "b_no": false,
+        "b_captcha": false,
+        "turnstile": false,
+        "recaptcha": false,
+        "access denied": false
+      },
+      "titleCategory": "search",
+      "bodyTextLength": 4454
+    },
+    {
+      "provider": "bing",
+      "startedAt": "2026-12-26T22:26:37.958Z",
+      "finishedAt": "2026-12-26T22:26:38.162Z",
+      "status": 200,
+      "contentType": "text/html",
+      "bytes": 99395,
+      "sha256": "036f0838a6530020bc16c4dae86b49e19bd7fcdc8767bc144f28dc9eacd1562d",
+      "parsedResults": 0,
+      "selectors": {
+        "a.result-link": 0,
+        ".result-snippet": 0,
+        ".b_algo": 0,
+        "h2 a": 0,
+        "#b_results": 1,
+        "#b_captcha": 0,
+        ".b_no": 1,
+        "#challenge-form": 0,
+        ".anomaly-modal": 0,
+        "form[action*=\"anomaly\"]": 0,
+        "iframe[src*=\"captcha\"]": 0,
+        "script[src]": 6,
+        "noscript": 0
+      },
+      "markers": {
+        "anomaly": false,
+        "captcha": false,
+        "challenge": true,
+        "verify you are human": false,
+        "unusual traffic": false,
+        "enablejs": false,
+        "no results": true,
+        "b_algo": false,
+        "b_no": true,
+        "b_captcha": false,
+        "turnstile": true,
+        "recaptcha": false,
+        "access denied": false
+      },
+      "titleCategory": "search",
+      "bodyTextLength": 38202
+    }
+  ],
+  "network": {
+    "requests": 2,
+    "rejected": 0,
+    "failures": 0,
+    "peakConcurrency": 1
+  }
+}

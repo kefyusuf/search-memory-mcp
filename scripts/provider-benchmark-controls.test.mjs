@@ -4,6 +4,24 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { validateLiveBudget } from "./provider-benchmark-controls.mjs";
 
+test("page diagnostics refuse implicit live access, oversized budgets and paid providers without echoing inputs", () => {
+  for (const args of [
+    [],
+    ["--live", "--max-requests", "99"],
+    ["--live", "--max-requests", "4", "--providers", "tavily-secret"],
+    ["--dump", "C:/private/token-secret"],
+  ]) {
+    const run = spawnSync(
+      process.execPath,
+      [fileURLToPath(new URL("./diagnose-provider-pages.mjs", import.meta.url)), ...args],
+      { encoding: "utf8" },
+    );
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, /Provider page diagnostics refused or failed/);
+    assert.doesNotMatch(run.stdout + run.stderr, /token-secret|tavily-secret|C:\/private/);
+  }
+});
+
 test("CLI fails before build/network and never echoes secret-bearing arguments or paths", () => {
   for (const args of [
     [],

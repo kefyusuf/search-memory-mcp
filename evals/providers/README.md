@@ -19,6 +19,10 @@ Each command has its own independent cap. `--live` and `--max-requests` are mand
 
 The existing default query file remains supported. Older invocations must add explicit live/budget flags. `--dump` is intentionally unsupported: raw pages and arbitrary diagnostic strings can contain credential-bearing URLs or personal data. JSON and stdout contain only allowlisted metadata, counts, timestamps and categorical errors. Original query text, result URLs/text, request headers/bodies, environment values and local paths are not exported. Output files must be new; existing files are never overwritten. The CLI does not load `.env` files or send telemetry.
 
+## Diagnosing HTML provider outcomes
+
+The [issue #266 investigation](empty-response-v1.md) reproduced a DuckDuckGo HTTP 202 challenge that had been counted as clean empty. DuckDuckGo/Bing now distinguish explicit no-result structure from active challenge forms and unknown empty markup. Use `node scripts/diagnose-provider-pages.mjs --live --max-requests 4 --json new-structure.json` after building for fixed-query metadata-only diagnostics; no raw HTML is saved and this explicit command is not a CI live probe. Historical baseline receipts retain their original interpretation and are not rewritten.
+
 ## Paid API boundary
 
 Tavily, Exa and Webz require configured credentials. Brave becomes a paid/API path when `BRAVE_SEARCH_API_KEY` is configured; this implicit selection is covered by a regression. SearXNG requires its explicit base URL. Missing configuration or unknown/duplicate provider names fails before execution rather than falling back to a different provider.

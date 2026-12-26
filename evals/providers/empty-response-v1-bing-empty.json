@@ -1,0 +1,37 @@
+{
+  "result": {
+    "startedAt": "2026-12-26T22:27:21.337Z",
+    "finishedAt": "2026-12-26T22:27:21.717Z",
+    "status": 200,
+    "bytes": 98530,
+    "sha256": "780d8f8c3bf5348a5a8b6ba88f262e4aab9426c7156dc524b014b428c96875d4",
+    "selectors": {
+      ".cf-turnstile": 0,
+      "[data-sitekey]": 0,
+      "iframe": 0,
+      "[id*=\"challenge\"]": 0,
+      "script[src*=\"challenges.cloudflare.com/turnstile/\"]": 0,
+      ".b_no": 1,
+      "#b_results": 1,
+      ".b_algo": 0
+    },
+    "noResultVisibleSignals": {
+      "one last step": false,
+      "solve the challenge": false,
+      "no results": true,
+      "there are no results": true,
+      "no results found": false,
+      "verify": false,
+      "try different keywords": true
+    },
+    "noResultTextLength": 99,
+    "turnstileInline": false,
+    "inlineRender": false
+  },
+  "network": {
+    "requests": 1,
+    "rejected": 0,
+    "failures": 0,
+    "peakConcurrency": 1
+  }
+}
