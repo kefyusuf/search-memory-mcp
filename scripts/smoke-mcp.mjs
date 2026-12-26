@@ -1,14 +1,18 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import "./smoke-doctor.mjs";
 
 const smokeDir = mkdtempSync(join(tmpdir(), "search-memory-mcp-smoke-"));
 const cacheDbPath = join(smokeDir, "websearch_cache.db");
-// SMOKE_DOCKER_IMAGE runs the same checks against a container image instead of build/index.js.
+// SMOKE_DOCKER_IMAGE runs the same checks against a container image instead of the package CLI.
 const dockerImage = process.env.SMOKE_DOCKER_IMAGE;
+const packageBin = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).bin[
+  "search-memory-mcp"
+];
 const serverEnv = {
   SEARCH_PROVIDERS: process.env.SEARCH_PROVIDERS ?? "duckduckgo",
   ENABLE_CROSSLINGUAL: process.env.ENABLE_CROSSLINGUAL ?? "false",
@@ -25,7 +29,7 @@ const child = dockerImage
       ],
       { stdio: ["pipe", "pipe", "pipe"] },
     )
-  : spawn(process.execPath, ["build/index.js"], {
+  : spawn(process.execPath, [process.env.SMOKE_MCP_ENTRYPOINT ?? packageBin], {
       cwd: process.cwd(),
       stdio: ["pipe", "pipe", "pipe"],
       env: {

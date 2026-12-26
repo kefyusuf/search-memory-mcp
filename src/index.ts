@@ -4,7 +4,7 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { CallToolRequestSchema, ErrorCode, ListToolsRequestSchema, McpError } from "@modelcontextprotocol/sdk/types.js";
-import { pathToFileURL } from "node:url";
+import { isMainModule } from "./runtime/main-module.js";
 import { z } from "zod";
 import { TransformersEmbeddingProvider } from "./cache/embedding.js";
 import { SQLiteVectorStore } from "./cache/sqlite-store.js";
@@ -461,7 +461,7 @@ export class WebSearchServer {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+export function startLocalServer(): void {
   // Fail with instructions instead of a stack trace when the native SQLite module is missing.
   const sqliteHelp = checkSqliteBinding();
   if (sqliteHelp) {
@@ -487,4 +487,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     logEvent("error", "local_startup_failed", { error });
     process.exit(1);
   });
+}
+
+if (isMainModule(import.meta.url, process.argv[1])) {
+  startLocalServer();
 }

@@ -1,20 +1,8 @@
 import Database from "better-sqlite3";
+import { isSupportedNodeVersion } from "./node-version.js";
 
-const MIN_MAJOR = 22;
-const MIN_MINOR = 22;
-const MIN_PATCH = 2;
-const MAX_MAJOR = 25;
+export { isSupportedNodeVersion } from "./node-version.js";
 const DOCKER_IMAGE = "ghcr.io/kefyusuf/search-memory-mcp:latest";
-
-/** Node versions supported by package.json engines (>=22.22.2 <26, aligned with jsdom 31 and better-sqlite3 v13). */
-export function isSupportedNodeVersion(version: string): boolean {
-  const [major, minor = 0, patch = 0] = version.replace(/^v/, "").split(".").map(Number);
-  if (major === MIN_MAJOR) {
-    if (minor !== MIN_MINOR) return minor > MIN_MINOR;
-    return patch >= MIN_PATCH;
-  }
-  return major > MIN_MAJOR && major <= MAX_MAJOR;
-}
 
 /**
  * Opens an in-memory SQLite database to prove the native binding loads.
