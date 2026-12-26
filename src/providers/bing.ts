@@ -1,6 +1,7 @@
 import { parseBingResults, type SearchLocale } from "../search-utils.js";
 import type { SearchResultItem } from "../cache/types.js";
 import { fetchSearchHtml } from "./shared.js";
+import { assertHtmlSearchOutcome } from "./html-outcome.js";
 
 export async function searchBing(
   query: string,
@@ -9,5 +10,7 @@ export async function searchBing(
 ): Promise<SearchResultItem[]> {
   const url = `https://www.bing.com/search?q=${encodeURIComponent(query)}&mkt=${encodeURIComponent(locale.market)}`;
   const html = await fetchSearchHtml("bing", url, locale, { timeoutMs: 15_000, signal });
-  return parseBingResults(html);
+  const results = parseBingResults(html);
+  assertHtmlSearchOutcome("bing", html, results.length);
+  return results;
 }
