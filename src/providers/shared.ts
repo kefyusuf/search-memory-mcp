@@ -1,5 +1,6 @@
 import { combineTimeoutSignal, throwIfAborted } from "../runtime/request-context.js";
 import { guardedHttpFetch } from "../security/guarded-fetch.js";
+import { budgetProviderRequest } from "./request-budget.js";
 
 export { combineTimeoutSignal };
 
@@ -48,7 +49,7 @@ export async function fetchProvider(
 
   let current = url;
   throwIfAborted(init.signal ?? undefined);
-  let response = await doFetch(current);
+  let response = await budgetProviderRequest(() => doFetch(current));
   for (let hop = 0; hop < MAX_PROVIDER_REDIRECTS && isRedirectStatus(response.status); hop += 1) {
     throwIfAborted(init.signal ?? undefined);
     const location = response.headers.get("location");
@@ -61,7 +62,7 @@ export async function fetchProvider(
       throw new Error(`provider redirect blocked: ${next.origin} is cross-origin or insecure`);
     }
     current = next.toString();
-    response = await doFetch(current);
+    response = await budgetProviderRequest(() => doFetch(current));
   }
   if (isRedirectStatus(response.status)) throw new Error("provider redirect limit exceeded");
   return response;

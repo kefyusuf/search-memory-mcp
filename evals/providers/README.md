@@ -1,0 +1,44 @@
+# Provider reliability and request-cost baseline
+
+Issue #260 extends `benchmark:providers`, the existing provider executor, attempt summary and health tracker. It does not change routing order or introduce telemetry. CI runs deterministic fixtures only; live provider runs remain explicit.
+
+## Reproduce
+
+Build first, then select the providers explicitly. The versioned public corpus `baseline-v1.jsonl` has three English/Turkish queries. Reports identify selected rows by ordinal IDs and the complete corpus SHA-256 rather than copying queries or local paths.
+
+```powershell
+npm run build
+$env:SEARCH_PROVIDERS = 'duckduckgo,bing'
+npm run benchmark:providers -- --live --max-requests 16 --concurrency 1 --limit 3 --repeats 2 --delay 1500 --mode isolated --json isolated-new.json evals/providers/baseline-v1.jsonl
+npm run benchmark:providers -- --live --max-requests 16 --concurrency 1 --limit 3 --repeats 2 --delay 1500 --mode fallback --json fallback-new.json evals/providers/baseline-v1.jsonl
+```
+
+Each command has its own independent cap. `--live` and `--max-requests` are mandatory, at most 100 HTTP attempts per invocation; only concurrency one is supported. Delay is 1,000–60,000 ms between provider invocations. A single invocation can issue multiple HTTP hops; the request-scoped budget counts each actual transport hop, including failed network attempts and manual redirects, before dispatch. Hops retain existing provider redirect/socket policy. Overlapping HTTP dispatch is rejected in a benchmark scope; normal product execution is unchanged. Budget exhaustion is reported separately from upstream HTTP failures. A single health tracker retains backoff throughout the run.
+
+`isolated` invokes each selected provider separately; `fallback` passes the same ordered providers through the existing fallback executor and stops at the first non-empty result. Neither mode includes result caches, embeddings, deep content fetching, planner-driven aggregate mode or relevance grading. `first-use` and `repeat-use` label process-local provider use, not independently cold OS/DNS/TLS state. Provider attempt latency excludes intentional pacing; run latency includes pacing and fallback waiting. Backoff rows are not network requests and their latency is zero; interpret provider percentiles alongside the backoff count.
+
+The existing default query file remains supported. Older invocations must add explicit live/budget flags. `--dump` is intentionally unsupported: raw pages and arbitrary diagnostic strings can contain credential-bearing URLs or personal data. JSON and stdout contain only allowlisted metadata, counts, timestamps and categorical errors. Original query text, result URLs/text, request headers/bodies, environment values and local paths are not exported. Output files must be new; existing files are never overwritten. The CLI does not load `.env` files or send telemetry.
+
+## Paid API boundary
+
+Tavily, Exa and Webz require configured credentials. Brave becomes a paid/API path when `BRAVE_SEARCH_API_KEY` is configured; this implicit selection is covered by a regression. SearXNG requires its explicit base URL. Missing configuration or unknown/duplicate provider names fails before execution rather than falling back to a different provider.
+
+Before any paid execution, the operator must obtain an approved spending cap and a conservative maximum charge per HTTP request for **every** selected API/feature tier, then explicitly supply `--spend-cap-usd` and `--paid-request-usd`. The entire HTTP budget multiplied by that maximum must fit the cap; the bound charges even failed and non-API hops conservatively. This is an operator-supplied cost ceiling, not independently verified pricing, a provider invoice or an account quota change. A stale/incorrect unit-price ceiling cannot guarantee a real bill. Do not run a paid benchmark without approved, validated pricing. No paid API was executed for this baseline. API-request cost for the selected keyless providers is USD 0; machine, bandwidth and maintenance costs are excluded, not claimed to be zero.
+
+## Outcome definitions and proposed indicators
+
+- `ok`: the first provider returned parsed results.
+- `empty`: all invoked providers completed without a reported error but returned zero parsed results. This is distinct from an HTTP/network error. It is **not** independent proof of a semantically valid zero-result response: an unrecognized challenge or changed markup may also parse empty.
+- `error` / `unavailable`: no result, with provider error or only cooldown skips respectively.
+- `recovered-empty`: a later provider returned results after preceding parsed-empty attempts.
+- `recovered-error`: a later provider returned results after an error or cooldown skip, possibly mixed with empty attempts.
+
+Resultful SLI = resultful runs / total measured runs. Clean-completion SLI counts `ok`, `empty` and `recovered-empty` only; it must never be marketed as search usefulness or uptime. Report error exhaustion, recovery-after-empty and recovery-after-error separately. A resultful-run latency percentile excludes empty/error runs; always publish their counts to avoid survivor bias. Reports retain individual attempts and timestamps so both denominators can be reconstructed.
+
+Initial internal SLO **proposals**, sourced from the measured snapshot and subject to owner review, are in [the baseline report](baseline-v1.md). They are neither adopted release gates nor customer SLAs. This follows the measurement/iteration approach in [Google SRE, Implementing SLOs](https://sre.google/workbook/implementing-slos/).
+
+## Provider policy limits
+
+The HTML adapters are best-effort integrations, not licensed API service guarantees. Current [DuckDuckGo terms](https://duckduckgo.com/terms) require authorized use and compliance with its acceptable-use policy; [Microsoft's services agreement](https://www.microsoft.com/en-us/servicesagreement) applies to its consumer services including Bing. These links document the review surface, not a determination that every automated/public/commercial use is authorized. Review current provider-specific terms and robots policy for the intended deployment; API and self-hosted providers have their own conditions and fees.
+
+Respect existing cooldown, Retry-After, outbound policy and robots controls where applicable. Never rotate identities, solve challenges or bypass blocks to improve a benchmark score. A successful response or accessible URL is not permission, and parsed-empty/blocked samples are evidence to retain. No provider support or policy qualification beyond the measured setup is inferred here.

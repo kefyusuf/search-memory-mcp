@@ -5,6 +5,170 @@ import { resolveSearchLocale } from "../search-utils.js";
 
 export type BenchmarkQuery = { query: string; locale?: string };
 
+export type BaselineAttempt = ProviderAttempt & {
+  queryId: string;
+  repetition: number;
+  phase: "first-use" | "repeat-use";
+  startedAt: string;
+  finishedAt: string;
+};
+
+/** Bounded, sequential observation of the existing executor, without changing routing policy. */
+export async function runProviderBaseline({
+  providers,
+  queries,
+  mode,
+  repeats,
+  maxAttempts,
+  delayMs,
+  sleep = (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+}: {
+  providers: SearchProvider[];
+  queries: BenchmarkQuery[];
+  mode: "isolated" | "fallback";
+  repeats: number;
+  maxAttempts: number;
+  delayMs: number;
+  sleep?: (ms: number) => Promise<void>;
+}) {
+  if (
+    !providers.length ||
+    !queries.length ||
+    new Set(providers.map((p) => p.name)).size !== providers.length ||
+    !["isolated", "fallback"].includes(mode) ||
+    !Number.isInteger(repeats) ||
+    repeats < 1 ||
+    repeats > 10 ||
+    !Number.isInteger(maxAttempts) ||
+    maxAttempts < 1 ||
+    maxAttempts > 100 ||
+    providers.length * queries.length * repeats > maxAttempts ||
+    !Number.isFinite(delayMs) ||
+    delayMs < 0
+  ) {
+    throw new Error("Invalid benchmark attempt budget or configuration");
+  }
+  const startedAt = new Date().toISOString();
+  const attempts: BaselineAttempt[] = [];
+  const runs: Array<{
+    queryId: string;
+    repetition: number;
+    startedAt: string;
+    finishedAt: string;
+    durationMs: number;
+    outcome: string;
+    resultCount: number;
+  }> = [];
+  const healthTracker = new ProviderHealthTracker();
+  const uses = new Map<string, number>();
+  const starts = new Map<string, string>();
+  let first = true;
+  const paced = providers.map((provider) => ({
+    name: provider.name,
+    execute: async (...args: Parameters<SearchProvider["execute"]>) => {
+      if (!first && delayMs > 0) await sleep(delayMs);
+      first = false;
+      starts.set(provider.name, new Date().toISOString());
+      return provider.execute(...args);
+    },
+  }));
+  for (let repetition = 1; repetition <= repeats; repetition++) {
+    for (const [index, { query, locale }] of queries.entries()) {
+      const queryId = `q${String(index + 1).padStart(3, "0")}`;
+      for (const group of mode === "isolated" ? paced.map((p) => [p]) : [paced]) {
+        const offset = attempts.length;
+        const runStarted = new Date().toISOString();
+        const clock = performance.now();
+        const results = await executeProviderSearch({
+          providers: group,
+          query,
+          locale: resolveSearchLocale(query, locale ?? null),
+          strategy: "fallback",
+          healthTracker,
+          onAttempt: (attempt) => {
+            const count = uses.get(attempt.provider) ?? 0;
+            if (attempt.status !== "backoff") uses.set(attempt.provider, count + 1);
+            const finishedAt = new Date().toISOString();
+            const attemptStarted =
+              attempt.status === "backoff" ? finishedAt : (starts.get(attempt.provider) ?? finishedAt);
+            attempts.push({
+              ...attempt,
+              durationMs: Math.max(0, Date.parse(finishedAt) - Date.parse(attemptStarted)),
+              ...(attempt.error ? { error: safeBenchmarkError(attempt.error) } : {}),
+              queryId,
+              repetition,
+              phase: count === 0 ? "first-use" : "repeat-use",
+              startedAt: attemptStarted,
+              finishedAt,
+            });
+          },
+        });
+        const rows = attempts.slice(offset);
+        const failed = rows.some((row) => row.status === "error" || row.status === "backoff");
+        const outcome = results.length
+          ? rows.length === 1
+            ? "ok"
+            : failed
+              ? "recovered-error"
+              : "recovered-empty"
+          : failed
+            ? rows.every((row) => row.status === "backoff")
+              ? "unavailable"
+              : "error"
+            : "empty";
+        runs.push({
+          queryId,
+          repetition,
+          startedAt: runStarted,
+          finishedAt: new Date().toISOString(),
+          durationMs: Math.round(performance.now() - clock),
+          outcome,
+          resultCount: results.length,
+        });
+      }
+    }
+  }
+  return {
+    evidenceVersion: 1,
+    startedAt,
+    finishedAt: new Date().toISOString(),
+    mode,
+    concurrency: 1,
+    repeats,
+    maxAttempts,
+    delayMs,
+    attempts,
+    runs,
+    sli: {
+      resultfulRuns: runs.filter((run) => run.resultCount > 0).length,
+      completedWithoutProviderError: runs.filter((run) => ["ok", "empty", "recovered-empty"].includes(run.outcome))
+        .length,
+      emptyRuns: runs.filter((run) => run.outcome === "empty").length,
+      errorRuns: runs.filter((run) => ["error", "unavailable"].includes(run.outcome)).length,
+      recoveredEmptyRuns: runs.filter((run) => run.outcome === "recovered-empty").length,
+      recoveredErrorRuns: runs.filter((run) => run.outcome === "recovered-error").length,
+      totalRuns: runs.length,
+      resultfulRate: runs.filter((run) => run.resultCount > 0).length / runs.length,
+      resultfulRunP95MsIncludingPacing: percentile(
+        runs
+          .filter((run) => run.resultCount > 0)
+          .map((run) => run.durationMs)
+          .sort((a, b) => a - b),
+        0.95,
+      ),
+    },
+    summary: summarizeProviderBenchmark(attempts),
+  };
+}
+
+function safeBenchmarkError(error: string): string {
+  const status = /\bHTTP (\d{3})\b/.exec(error)?.[1];
+  if (status) return `HTTP ${status}`;
+  if (/benchmark-network-limit/.test(error)) return "network-budget-exhausted";
+  if (/timeout|timed out/i.test(error)) return "timeout";
+  return "provider-error";
+}
+
 export type ProviderBenchmarkSummary = {
   provider: string;
   attempts: number;
