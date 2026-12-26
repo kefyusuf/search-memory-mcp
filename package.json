@@ -78,7 +78,7 @@
     "eval:retrieval": "node scripts/eval-retrieval.mjs",
     "check:models": "node scripts/check-model-availability.mjs",
     "eval:quality": "node scripts/eval-quality.mjs",
-    "test:qualification": "node --test scripts/qualification.test.mjs scripts/model-qualification.test.mjs",
+    "test:qualification": "node --test scripts/qualification.test.mjs scripts/model-qualification.test.mjs scripts/client-response-gate.test.mjs scripts/client-fixture-config.test.mjs",
     "eval:standalone": "node scripts/eval-standalone.mjs",
     "qualify:clients": "node scripts/qualify-clients.mjs",
     "qualify:model": "node scripts/qualify-model.mjs",

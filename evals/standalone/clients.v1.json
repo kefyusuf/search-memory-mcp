@@ -23,7 +23,10 @@
       "wireClientVersion": "1.0.0",
       "protocolVersion": "2025-11-25",
       "discoveredTools": 14,
-      "status": "initialize/discovery passed; tool call blocked by missing CLI authentication"
+      "status": "measured: actual status/remember/recall/forget, SIGINT transport cancellation and fresh-session recovery passed",
+      "model": "Auto",
+      "scope": "Windows x64; isolated CLI settings; native CLI 2026.09.10-fd3934a",
+      "cancellation": "pending real read-only response interrupted via SIGINT; no JSON-RPC cancellation notification observed"
     },
     { "name": "Windsurf", "version": null, "status": "unverified" }
   ]

@@ -67,7 +67,7 @@ Prepare new isolated configurations without replacing an existing directory:
 npm run prepare:client-qualification -- --directory .cache/new-client-run --cache-dir .cache/259-models
 ```
 
-This writes separate `claude-code`, `cursor` and `cursor-cli` folders. Each uses its own synthetic SQLite database, a cache-only model preload and a transparent JSON-RPC observer. The observer records methods, IDs, client/protocol versions, tool names/schema shape, error flags and shutdown events. It omits tool arguments and result text; no account credential is part of a receipt. Configuration preparation is not a passing application test.
+This writes separate `claude-code`, `cursor`, `cursor-cli` and `cursor-cancel` folders with separate synthetic databases and receipts. Cursor folders contain valid inert disabled overrides for names found in the global MCP configuration; no original command, environment, header or credential is copied. CLI folders also have a separate `.isolated-cli` profile with narrowly scoped MCP permissions. The cancellation folder explicitly selects the response-latency fixture. Configuration preparation is not a passing test.
 
 For Claude Code, run from its prepared folder with an authenticated installed CLI:
 
@@ -77,7 +77,20 @@ claude --restricted --strict-mcp-config --mcp-config mcp.json --setting-sources 
 
 Do not use `--safe-mode` for this test: it disables even the explicitly supplied MCP server. The observed Claude Code run connected and discovered fourteen tools, then stopped on `429 usage_limit_reached`; no tool-call success is claimed.
 
-For the installed Cursor CLI, run from the prepared `cursor-cli` folder. Initialize that disposable folder as a Git repository if the CLI otherwise selects a parent checkout, then use `cursor-agent mcp enable qualification` and `cursor-agent mcp list-tools qualification`. This approves only the task's known local server. A model-driven call can be attempted with `cursor-agent --print --mode ask --output-format stream-json "Call only qualification server_status once."`. The observed CLI discovered fourteen tools but required its own authentication for the model-driven call. Its executable version differs from the generic `clientInfo.version` it sends on the wire; both are recorded.
+For Cursor CLI, initialize and commit the prepared `cursor-cli` folder as its own disposable Git repository if the client otherwise selects a parent checkout. The generated `.gitignore` excludes databases, wire logs and isolated account/session state. After user authentication, run from that folder in PowerShell:
+
+```powershell
+$env:CURSOR_CONFIG_DIR = (Join-Path (Get-Location).Path '.isolated-cli')
+cursor-agent --trust mcp enable qualification
+cursor-agent --trust mcp list-tools qualification
+cursor-agent --trust --approve-mcps --allowed-tools 'mcp_tool_call,get_mcp_tools_tool_call' --print --output-format stream-json 'Use only qualification MCP. Call server_status, remember a synthetic note in qualification-259, recall it, then forget its returned id. No other actions.'
+```
+
+Only the four named MCP operations are allowed; file/shell/web operations are denied. In this test profile, explicitly disable shadow names with `cursor-agent --trust mcp disable <name>` if the installed client also uses a separate disabled-server list. A disabled-only object is invalid in the tested legacy CLI, so every override retains a harmless command definition. No original global configuration or hosted account/team/billing setting is changed. The session tool selectors are version-specific internal selectors confirmed on CLI 2026.09.10-fd3934a, not a universal interface promise. `--trust` selects the new known test folder; no broad `--force`/`--yolo` mode was used.
+
+Actual status/remember/recall/forget calls passed in this setup and a read-only SQLite check verified note deletion. The executable version differs from the generic wire `clientInfo.version`; both are recorded. Private application streams may contain thinking, account/session metadata or tool text; only the redacted evidence is committed.
+
+For cancellation, use the separate `cursor-cancel` folder/profile. It holds the first real status response for 60 seconds and logs `fixture-response-held`. While the native CLI is waiting on that response, interrupt its terminal with Ctrl+C. The measured run observed SIGINT, discarded the held response and left no task observer/server processes. Restore the MCP command from `qualification-delay.mjs` to `trace-stdio.mjs`, then start a fresh CLI session and call status again; the measured recovery passed. Three deterministic gate tests cover ordering, targeted cancellation and no delivery after close. This is transport latency after actual read-only work completed, not simulated inference or proof of active model/provider preemption. No `notifications/cancelled` frame was observed on this CLI process-exit path.
 
 For desktop Cursor, open the separate prepared `cursor` folder and use that application's MCP controls to enable this server. Exercise status and synthetic remember/recall/forget, then cancellation of a pending operation, restart and shutdown while the observer captures evidence. Verify actual RPC calls rather than relying on assistant prose. Installed Claude Desktop and Windsurf remain unqualified until equivalent application evidence exists; version inventory alone is insufficient.
 
@@ -87,4 +100,4 @@ Reuse [the model manifest and Stage 2–4 plan](../../docs/model-lifecycle.md). 
 
 Compare FTS and actual hybrid retrieval on this identical versioned corpus and selected split. Fail the real run if embedding/native-vector initialization silently falls back to FTS. Record model/embedding identity, per-query source correctness, ranking metrics, cold model initialization/first-query and warm latency, process peak RSS, cache size and the offline restart result. Clarify that a process-cold start is not proof of an empty OS file cache. Include the already documented 512-character embedding input truncation in interpretation. Keep full model downloads and actual-client runs explicit; they are not part of this PR's deterministic CI commands.
 
-The measured model stages are recorded in the report; classifier/translation inference shape is not a gold-language quality evaluation. Actual client tool calls and in-flight cancellation remain blocked/unverified as stated in the matrix. #259 stays open until its required evidence is complete; raw protocol success and installed application versions must not be substituted for actual application tool-call success.
+The model stages and actual Cursor CLI calls/process-interruption/restart are recorded with precise boundaries. Classifier/translation inference shape is not a gold-language quality evaluation. Other applications and modes remain unqualified as stated in the matrix. #259 stays open until the implementation PR merges; raw protocol success or installed application inventory is never substituted for actual application tool-call success.

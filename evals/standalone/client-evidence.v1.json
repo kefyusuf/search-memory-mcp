@@ -1,9 +1,8 @@
 {
-  "evidenceVersion": 1,
-  "measuredDate": "2026-12-26",
-  "testedImplementationCommit": "8e76804ceb2cb8a053fff5411d21fe2a0f9f7485",
-  "traceWindowStart": "2026-12-26T19:13:00.000Z",
-  "scope": "Actual installed CLI applications; initialization/discovery only, not successful model-driven tool calls",
+  "evidenceVersion": 2,
+  "recordedAt": "2026-12-26T21:39:38.166Z",
+  "testedServerImplementationCommit": "d9cff25615f2fd589d08e690588bce8b45433cb8",
+  "scope": "Actual Cursor CLI on Windows; model Auto; isolated CLI permissions and synthetic databases",
   "applications": [
     {
       "product": "Claude Code",
@@ -40,40 +39,75 @@
     {
       "product": "Cursor CLI",
       "executableVersion": "2026.09.10-fd3934a",
+      "clientNodeVersion": "24.5.0",
+      "serverNodeVersion": "24.22.0",
+      "platform": "Windows x64",
       "wireClient": {
         "name": "Cursor",
         "version": "1.0.0"
       },
-      "requestedProtocolVersions": ["2025-11-25"],
-      "discoveredTools": [
-        "web_search",
-        "research",
-        "fetch_content",
-        "server_status",
-        "ingest_document",
-        "index_url",
-        "search_index",
-        "list_index",
-        "remember",
-        "recall",
-        "forget",
-        "find_related",
-        "forget_document",
-        "clear_cache"
+      "protocolVersion": "2025-11-25",
+      "discoveredToolCount": 14,
+      "actualToolCalls": [
+        {
+          "tool": "server_status",
+          "rpcResponse": "success",
+          "applicationResult": "success"
+        },
+        {
+          "tool": "remember",
+          "rpcResponse": "success",
+          "applicationResult": "success"
+        },
+        {
+          "tool": "recall",
+          "rpcResponse": "success",
+          "applicationResult": "success"
+        },
+        {
+          "tool": "forget",
+          "rpcResponse": "success",
+          "applicationResult": "success"
+        }
       ],
-      "allDiscoveredSchemasAreObjects": true,
-      "observedToolCallCount": 0,
-      "observedCancellationCount": 0,
-      "clientEofObserved": true,
-      "serverExitObserved": false,
-      "blocker": "Model-driven call requires separate CLI authentication; official status remains not logged in",
-      "rawTraceSha256": "aa2413baab302ea2dc2a4a9a8db5ef68d60ea0e61b8c5a5a65eefb09d07e2fd5"
+      "recalledSyntheticTextVerified": true,
+      "remainingSyntheticNotesAfterForget": 0,
+      "cancellation": {
+        "scenario": "Ctrl+C while awaiting a real read-only status response delayed by a test-only transport fixture",
+        "realServerCompletedBeforeTransportDelay": true,
+        "heldAt": "2026-12-26T21:30:15.461Z",
+        "interruptedAt": "2026-12-26T21:30:55.287Z",
+        "configuredDelayMs": 60000,
+        "elapsedBeforeInterruptMs": 39826,
+        "signal": "SIGINT",
+        "discardedResponses": 1,
+        "applicationToolStarted": true,
+        "applicationToolCompleted": false,
+        "jsonRpcCancellationNotificationObserved": false,
+        "fixtureProcessesGoneVerified": true,
+        "limitation": "This is process/transport cancellation, not a claim of preempting active model/provider work or an in-session stop button"
+      },
+      "restartAfterInterrupt": {
+        "newInitialize": true,
+        "actualStatusCall": "success",
+        "taskProcessesGoneVerified": true
+      },
+      "isolation": {
+        "settings": "CURSOR_CONFIG_DIR in owned test directory",
+        "toolTypes": ["mcp_tool_call", "get_mcp_tools_tool_call"],
+        "allowedMcpTools": ["server_status", "remember", "recall", "forget"],
+        "otherConfiguredMcpDefinitions": "valid inert disabled overrides; original global configuration unchanged"
+      },
+      "wireReceiptsSha256": {
+        "crud": "94592f6a1661a6dec9a274ddf1f4a25749e844e0a366d561ed75c368b45772be",
+        "cancellationAndRestart": "fd038c605e1555305e9c8ba6e8e4fbd5f1c2c3737a3b423038b900398d11f2d4"
+      }
     }
   ],
   "limitations": [
-    "Raw custom stdio tests are a separate evidence category",
-    "No application credentials, tool arguments or result text are published",
-    "Client EOF is not evidence of successful server exit",
-    "Desktop Cursor/Claude and Windsurf operations remain unverified"
+    "Claude Code actual calls remain unqualified because of weekly account quota",
+    "Desktop Cursor, Claude Desktop and Windsurf are not certified by CLI results",
+    "No JSON-RPC notifications/cancelled was observed for the CLI process-interrupt path",
+    "Private raw application streams, account details, tool arguments and result text are not published"
   ]
 }
