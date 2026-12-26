@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { realpathSync } from "node:fs";
 import type Database from "better-sqlite3";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -461,7 +462,7 @@ export class WebSearchServer {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+export function startLocalServer(): void {
   // Fail with instructions instead of a stack trace when the native SQLite module is missing.
   const sqliteHelp = checkSqliteBinding();
   if (sqliteHelp) {
@@ -487,4 +488,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     logEvent("error", "local_startup_failed", { error });
     process.exit(1);
   });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+  startLocalServer();
 }

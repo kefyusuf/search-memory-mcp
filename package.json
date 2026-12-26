@@ -6,7 +6,7 @@
   "type": "module",
   "main": "build/index.js",
   "bin": {
-    "search-memory-mcp": "build/index.js"
+    "search-memory-mcp": "build/cli.js"
   },
   "files": [
     "build/",

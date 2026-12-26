@@ -1,5 +1,7 @@
 # Üretime geçiş roadmap'i
 
+> **Independent product checkpoint (2026-12-26):** The user has superseded the maintenance-only decision in [#246](https://github.com/kefyusuf/search-memory-mcp/issues/246). Active product work is prioritized in the [product roadmap](product-roadmap.md). Existing hosted HOLD / NO-GO conditions still require their documented evidence; the earlier checkpoints below are historical context.
+
 > **Maintenance checkpoint (2026-12-26):** [Issue #246](https://github.com/kefyusuf/search-memory-mcp/issues/246) sets the current direction: low-level maintenance, with no new features until document Q&A starts. The hosted implementation sequence below is historical context, not the active work queue. See [development status](development-status.md#maintenance-checkpoint-2026-12-26) for the current checkpoint and [release gates](release-gates.md) for the remaining HOLD / NO-GO conditions.
 
 > **10 Aralık 2026 güncel kapı matrisi:** [L1 vs. Hosted L3 release-gate backlog ve karar sırası](release-gates.md) (#209).

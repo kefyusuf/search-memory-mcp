@@ -38,6 +38,22 @@ Restart your client and ask: _"Search the web for the latest Node.js release and
 
 > Requires Node.js 22.22.2 to 25 (Node 24 recommended). If your Node version is newer, or npm skipped install scripts, the server prints the exact fix when it starts. You can also [run it in Docker](#run-in-docker-no-local-setup) with nothing installed on your machine except Docker.
 
+### Installation diagnostics
+
+Available from source builds until the next npm release includes this feature:
+
+```bash
+npm run build
+node build/cli.js --doctor
+node build/cli.js --doctor --json
+```
+
+After installing a release that includes diagnostics, use `search-memory-mcp --doctor` (or add `--json`). For a matching Docker image, run `docker run --rm ghcr.io/kefyusuf/search-memory-mcp:latest node build/cli.js --doctor --json`.
+
+Doctor checks the Node version, queries an in-memory SQLite database, and inspects Chromium executable presence. It does not open your configured database, launch/install a browser, contact providers or download/load models. Missing Chromium is a warning; HTTP-first paths can still work. Executable presence does not prove browser launch, model readiness, provider availability or hosted production readiness.
+
+Exit codes: `0` means required checks passed (optional warnings may remain), `1` means a required check or diagnostics failed, and `2` means invalid CLI arguments. JSON reports use `schemaVersion: 1` and stable check IDs `node`, `sqlite`, `chromium`; unexpected CLI failures go to stderr. The no-argument command starts the MCP server normally, and existing `node build/index.js` configurations keep working.
+
 ### Run in Docker (no local setup)
 
 Docker brings its own Node 24, SQLite module and Chromium, so it works whatever Node version you have. Point your MCP client at the published image (linux/amd64 and linux/arm64):
