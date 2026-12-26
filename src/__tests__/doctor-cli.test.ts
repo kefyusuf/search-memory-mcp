@@ -13,6 +13,36 @@ const report: DiagnosticReport = {
 };
 
 describe("CLI dispatch", () => {
+  it.each(["backup", "restore"])("dispatches %s without starting MCP or doctor", async (operation) => {
+    const recover = vi.fn(async () => 0);
+    const startServer = vi.fn();
+    const diagnose = vi.fn();
+    const args = [operation, "--source", "one.db", "--destination", "two.db", "--source-stopped"];
+    expect(await runCli(args, { recover, startServer, diagnose })).toBe(0);
+    expect(recover).toHaveBeenCalledWith(
+      args,
+      expect.objectContaining({ stdout: expect.any(Function), stderr: expect.any(Function) }),
+    );
+    expect(startServer).not.toHaveBeenCalled();
+    expect(diagnose).not.toHaveBeenCalled();
+  });
+
+  it("sanitizes a recovery adapter startup failure", async () => {
+    let errors = "";
+    expect(
+      await runCli(["backup"], {
+        recover: async () => {
+          throw new Error("private-recovery-installation-detail");
+        },
+        stderr: (text) => {
+          errors += text;
+        },
+      }),
+    ).toBe(1);
+    expect(errors).toContain("--doctor");
+    expect(errors).not.toContain("private-recovery-installation-detail");
+  });
+
   it("prints only a JSON diagnostic report and exits 1 on required failure", async () => {
     let stdout = "";
     let stderr = "";

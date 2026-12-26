@@ -1,5 +1,7 @@
 # Disposable SQLite backup and restore rehearsal
 
+Current operator workflow: [local backup and recovery CLI](local-recovery.md). The dated rehearsal below records the original native-storage proof; its earlier "no new command" scope describes that historical increment.
+
 Date: 2026-10-08. Parent implementation: `d6ac843`. Scope: a local regression and documentation; no new command, tool, runtime behavior or live user-data operation.
 
 ## Mechanism

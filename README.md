@@ -54,6 +54,17 @@ Doctor checks the Node version, queries an in-memory SQLite database, and inspec
 
 Exit codes: `0` means required checks passed (optional warnings may remain), `1` means a required check or diagnostics failed, and `2` means invalid CLI arguments. JSON reports use `schemaVersion: 1` and stable check IDs `node`, `sqlite`, `chromium`; unexpected CLI failures go to stderr. The no-argument command starts the MCP server normally, and existing `node build/index.js` configurations keep working.
 
+### Safe local backup and recovery
+
+Source builds also provide explicit `backup` and `restore` commands. Stop source writers and finish pending indexing first. Use the actual database path and an existing trusted destination directory:
+
+```bash
+node build/cli.js backup --source ./data/websearch_cache.db --destination ./backups/snapshot.db --source-stopped --json
+node build/cli.js restore --source ./backups/snapshot.db --destination ./recovered/websearch_cache.db --source-stopped --json
+```
+
+Both commands publish only to a new file; existing targets, aliases and matching journal/sidecar paths are refused. They use the SQLite backup API, validate the copy before publication and never replace the active database. `--source-stopped` is your acknowledgement of quiescence, not a process detector. Backups include all SQLite data/scopes and caches, are not encrypted, and remain independent of later application deletion. Models, browser binaries and hosted PostgreSQL authority are outside the snapshot. See [local recovery](docs/local-recovery.md) for schema compatibility, cancellation/durability limits, permissions, retention and activation instructions.
+
 ### Run in Docker (no local setup)
 
 Docker brings its own Node 24, SQLite module and Chromium, so it works whatever Node version you have. Point your MCP client at the published image (linux/amd64 and linux/arm64):

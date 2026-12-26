@@ -7,6 +7,7 @@ interface CliOptions {
   startServer?: () => void | Promise<void>;
   stdout?: (text: string) => void;
   stderr?: (text: string) => void;
+  recover?: (args: string[], io: { stdout: (text: string) => void; stderr: (text: string) => void }) => Promise<number>;
 }
 
 /** Dispatch before importing the server: diagnostics must not initialize its resources. */
@@ -36,12 +37,24 @@ export async function runCli(args: string[], options: CliOptions = {}): Promise<
     }
   }
 
+  if (args[0] === "backup" || args[0] === "restore") {
+    try {
+      const recover = options.recover ?? (await import("./runtime/recovery-cli.js")).runRecoveryCli;
+      return await recover(args, { stdout, stderr });
+    } catch {
+      stderr("Database recovery could not run. Use search-memory-mcp --doctor to diagnose the installation.\n");
+      return 1;
+    }
+  }
+
   if (
     !args.includes("--doctor") ||
     args.some((arg) => arg !== "--doctor" && arg !== "--json") ||
     new Set(args).size !== args.length
   ) {
-    stderr("Usage: search-memory-mcp [--doctor [--json]]\n");
+    stderr(
+      "Usage: search-memory-mcp [--doctor [--json]] or search-memory-mcp <backup|restore> --source <file> --destination <new-file> --source-stopped [--json]\n",
+    );
     return 2;
   }
 
