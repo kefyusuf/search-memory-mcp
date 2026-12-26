@@ -13,7 +13,9 @@ const challenge =
 const bingResult =
   '<ol id="b_results"><li class="b_algo"><h2><a href="https://example.org">Synthetic result about challenge and captcha APIs</a></h2><div class="b_caption"><p>Documentation</p></div></li></ol>';
 
-beforeEach(() => guardedFetchMock.mockReset());
+beforeEach(() => {
+  guardedFetchMock.mockReset();
+});
 
 describe("HTML provider outcome classification", () => {
   it.each([200, 202])("reports the observed DuckDuckGo verification form as an error for HTTP %d", async (status) => {

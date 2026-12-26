@@ -8,7 +8,8 @@ export async function searchBing(
   locale: SearchLocale,
   signal?: AbortSignal,
 ): Promise<SearchResultItem[]> {
-  const url = `https://www.bing.com/search?q=${encodeURIComponent(query)}&mkt=${encodeURIComponent(locale.market)}`;
+  // The HTML endpoint returned false-empty pages with mkt; keep language in the existing request header.
+  const url = `https://www.bing.com/search?q=${encodeURIComponent(query)}`;
   const html = await fetchSearchHtml("bing", url, locale, { timeoutMs: 15_000, signal });
   const results = parseBingResults(html);
   assertHtmlSearchOutcome("bing", html, results.length);

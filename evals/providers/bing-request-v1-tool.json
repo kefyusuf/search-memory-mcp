@@ -1,0 +1,34 @@
+{
+  "evidenceVersion": 1,
+  "startedAt": "2026-12-26T23:02:28.17Z",
+  "finishedAt": "2026-12-26T23:02:32.931Z",
+  "node": "v24.22.0",
+  "platform": "win32",
+  "configuredProviderOrder": ["duckduckgo", "marginalia", "bing"],
+  "corpusSha256": "aefc8b2892f2d6a8d8b1f04472d5cbde9495d5587de7300606fd1e52a90f0187",
+  "queryId": "q001",
+  "maxRequests": 6,
+  "result": {
+    "tool": "web_search",
+    "strategy": "fallback",
+    "deep": false,
+    "resultCount": 5,
+    "sources": ["marginalia"],
+    "httpResultUrls": 5,
+    "uniqueResultUrls": 5,
+    "nonemptyTitles": 5,
+    "structuredResultVerified": true
+  },
+  "network": {
+    "requests": 3,
+    "rejected": 0,
+    "failures": 0,
+    "peakConcurrency": 1
+  },
+  "implementation": {
+    "build/providers/bing.js": "ae2a6dcad4261bea9d671036cf5b2ca36105d520eced79e3e296bb7fafe848ad",
+    "build/tools/search.js": "6958a2aa6ef374c91c82c4493c470db575fbcfd861d3eea8706f67475b18b950",
+    "build/index.js": "d5317a63d712869bfac8486ea0b2fe84cbf3b87f6034b7674aec1b3f2d613a22"
+  },
+  "scope": "Actual in-process MCP tool handler with fresh owned database and cache-only model configuration; no native client or stdio transport claim, no paid API or model downloads; titles and URLs verified in memory, not published"
+}

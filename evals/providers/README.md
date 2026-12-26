@@ -21,6 +21,8 @@ The existing default query file remains supported. Older invocations must add ex
 
 ## Diagnosing HTML provider outcomes
 
+The [issue #268 follow-up](bing-request-v1.md) isolated a Bing HTML request parameter that produced false-empty responses. The adapter now omits `mkt` while preserving the query and language header; the existing default fallback returned actual results on all three measured public queries. `--bing-controls --providers bing --max-requests 8` explicitly enables the bounded reverse-order parameter experiment; ordinary page diagnostics retain their four-request cap. These observations do not establish a stable availability or relevance SLA.
+
 The [issue #266 investigation](empty-response-v1.md) reproduced a DuckDuckGo HTTP 202 challenge that had been counted as clean empty. DuckDuckGo/Bing now distinguish explicit no-result structure from active challenge forms and unknown empty markup. Use `node scripts/diagnose-provider-pages.mjs --live --max-requests 4 --json new-structure.json` after building for fixed-query metadata-only diagnostics; no raw HTML is saved and this explicit command is not a CI live probe. Historical baseline receipts retain their original interpretation and are not rewritten.
 
 ## Paid API boundary

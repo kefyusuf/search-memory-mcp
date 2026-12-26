@@ -1,0 +1,235 @@
+{
+  "evidenceVersion": 1,
+  "startedAt": "2026-12-26T22:57:19.991Z",
+  "finishedAt": "2026-12-26T22:57:32.730Z",
+  "mode": "isolated",
+  "concurrency": 1,
+  "repeats": 1,
+  "maxAttempts": 10,
+  "delayMs": 1500,
+  "attempts": [
+    {
+      "provider": "brave",
+      "status": "error",
+      "resultCount": 0,
+      "durationMs": 351,
+      "error": "HTTP 429",
+      "queryId": "q001",
+      "repetition": 1,
+      "phase": "first-use",
+      "startedAt": "2026-12-26T22:57:19.992Z",
+      "finishedAt": "2026-12-26T22:57:20.343Z"
+    },
+    {
+      "provider": "yahoo",
+      "status": "error",
+      "resultCount": 0,
+      "durationMs": 239,
+      "error": "provider-error",
+      "queryId": "q001",
+      "repetition": 1,
+      "phase": "first-use",
+      "startedAt": "2026-12-26T22:57:21.857Z",
+      "finishedAt": "2026-12-26T22:57:22.096Z"
+    },
+    {
+      "provider": "marginalia",
+      "status": "ok",
+      "resultCount": 10,
+      "durationMs": 2484,
+      "queryId": "q001",
+      "repetition": 1,
+      "phase": "first-use",
+      "startedAt": "2026-12-26T22:57:23.610Z",
+      "finishedAt": "2026-12-26T22:57:26.094Z"
+    },
+    {
+      "provider": "brave",
+      "status": "error",
+      "resultCount": 0,
+      "durationMs": 234,
+      "error": "HTTP 429",
+      "queryId": "q002",
+      "repetition": 1,
+      "phase": "repeat-use",
+      "startedAt": "2026-12-26T22:57:27.596Z",
+      "finishedAt": "2026-12-26T22:57:27.830Z"
+    },
+    {
+      "provider": "yahoo",
+      "status": "error",
+      "resultCount": 0,
+      "durationMs": 259,
+      "error": "HTTP 500",
+      "queryId": "q002",
+      "repetition": 1,
+      "phase": "repeat-use",
+      "startedAt": "2026-12-26T22:57:29.333Z",
+      "finishedAt": "2026-12-26T22:57:29.592Z"
+    },
+    {
+      "provider": "marginalia",
+      "status": "empty",
+      "resultCount": 0,
+      "durationMs": 1632,
+      "queryId": "q002",
+      "repetition": 1,
+      "phase": "repeat-use",
+      "startedAt": "2026-12-26T22:57:31.098Z",
+      "finishedAt": "2026-12-26T22:57:32.730Z"
+    }
+  ],
+  "runs": [
+    {
+      "queryId": "q001",
+      "repetition": 1,
+      "startedAt": "2026-12-26T22:57:19.992Z",
+      "finishedAt": "2026-12-26T22:57:20.343Z",
+      "durationMs": 351,
+      "outcome": "error",
+      "resultCount": 0
+    },
+    {
+      "queryId": "q001",
+      "repetition": 1,
+      "startedAt": "2026-12-26T22:57:20.343Z",
+      "finishedAt": "2026-12-26T22:57:22.096Z",
+      "durationMs": 1753,
+      "outcome": "error",
+      "resultCount": 0
+    },
+    {
+      "queryId": "q001",
+      "repetition": 1,
+      "startedAt": "2026-12-26T22:57:22.096Z",
+      "finishedAt": "2026-12-26T22:57:26.094Z",
+      "durationMs": 3998,
+      "outcome": "ok",
+      "resultCount": 10
+    },
+    {
+      "queryId": "q002",
+      "repetition": 1,
+      "startedAt": "2026-12-26T22:57:26.094Z",
+      "finishedAt": "2026-12-26T22:57:27.830Z",
+      "durationMs": 1736,
+      "outcome": "error",
+      "resultCount": 0
+    },
+    {
+      "queryId": "q002",
+      "repetition": 1,
+      "startedAt": "2026-12-26T22:57:27.830Z",
+      "finishedAt": "2026-12-26T22:57:29.592Z",
+      "durationMs": 1762,
+      "outcome": "error",
+      "resultCount": 0
+    },
+    {
+      "queryId": "q002",
+      "repetition": 1,
+      "startedAt": "2026-12-26T22:57:29.592Z",
+      "finishedAt": "2026-12-26T22:57:32.730Z",
+      "durationMs": 3138,
+      "outcome": "empty",
+      "resultCount": 0
+    }
+  ],
+  "sli": {
+    "resultfulRuns": 1,
+    "completedWithoutProviderError": 2,
+    "emptyRuns": 1,
+    "errorRuns": 4,
+    "recoveredEmptyRuns": 0,
+    "recoveredErrorRuns": 0,
+    "totalRuns": 6,
+    "resultfulRate": 0.16666666666666666,
+    "resultfulRunP95MsIncludingPacing": 3998
+  },
+  "summary": [
+    {
+      "provider": "brave",
+      "attempts": 2,
+      "ok": 0,
+      "empty": 0,
+      "error": 2,
+      "backoff": 0,
+      "successRate": 0,
+      "p50Ms": 234,
+      "p95Ms": 351,
+      "avgResults": 0,
+      "topErrors": [
+        {
+          "error": "HTTP 429",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "provider": "marginalia",
+      "attempts": 2,
+      "ok": 1,
+      "empty": 1,
+      "error": 0,
+      "backoff": 0,
+      "successRate": 0.5,
+      "p50Ms": 1632,
+      "p95Ms": 2484,
+      "avgResults": 5,
+      "topErrors": []
+    },
+    {
+      "provider": "yahoo",
+      "attempts": 2,
+      "ok": 0,
+      "empty": 0,
+      "error": 2,
+      "backoff": 0,
+      "successRate": 0,
+      "p50Ms": 239,
+      "p95Ms": 259,
+      "avgResults": 0,
+      "topErrors": [
+        {
+          "error": "provider-error",
+          "count": 1
+        },
+        {
+          "error": "HTTP 500",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "implementation": {
+    "scripts/benchmark-providers.mjs": "bb5c48a4cbf1b152ee97878eedff42f54b1aca90fe17ec52e5a0756fde7147bc",
+    "build/eval/provider-benchmark.js": "a3bb1af1539389bb649c4f4c34aaa5019f27e800b51e21ee445cc9c7fe3e9dd5",
+    "build/providers/request-budget.js": "84d0503e275a314b2d37795694b0af416b3d3a33cb5c32c3e7c50b039f95f0f8",
+    "build/providers/shared.js": "16d522dd9b197a6549e5c5aa5de7a5a1b3ea2c1694a9ae7153e8945349b54bec"
+  },
+  "corpus": {
+    "sha256": "aefc8b2892f2d6a8d8b1f04472d5cbde9495d5587de7300606fd1e52a90f0187",
+    "queryCount": 2,
+    "selectedIds": ["q001", "q002"]
+  },
+  "runtime": {
+    "node": "v24.22.0",
+    "platform": "win32",
+    "architecture": "x64"
+  },
+  "network": {
+    "requests": 8,
+    "rejected": 0,
+    "failures": 1,
+    "peakConcurrency": 1
+  },
+  "cost": {
+    "currency": "USD",
+    "approvedCap": 0,
+    "configuredMaxUsdPerHttpRequest": 0,
+    "reservedUpperBound": 0,
+    "observedRequestCostUpperBound": 0,
+    "basis": "no paid API selected; host/network costs excluded"
+  },
+  "scope": "Provider-only executor, no result cache, inference, deep fetch or relevance grading. First/repeat use is not cold OS/TLS cache qualification."
+}
