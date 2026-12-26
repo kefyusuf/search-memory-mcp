@@ -126,7 +126,9 @@
   "corpus": {
     "sha256": "65e5c3a3497c14b12a0edc38edc636d6f32594dcdd3cd206814b53989c72bf67",
     "queryCount": 4,
-    "selectedIds": ["q001", "q002", "q003", "q004"]
+    "selectedIds": ["q001", "q002", "q003", "q004"],
+    "canonicalLfSha256": "7a3833efe64eeebbda44209fcdf2e45dfcd04ae83984fee93166a958ed4a043d",
+    "originalLineEndings": "CRLF"
   },
   "runtime": {
     "node": "v24.22.0",
