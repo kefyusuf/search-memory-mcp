@@ -36,7 +36,7 @@ Restart your client and ask: _"Search the web for the latest Node.js release and
 
 > Search and most pages work right away. Pages that need a real browser use Playwright Chromium (about 180 MB). It is downloaded during install, or on first use if your package manager skipped install scripts, so that first request can take a few minutes. To download it ahead of time, run `npx playwright install chromium`. Model-backed features download small local models on first use.
 
-> Requires Node.js 20.9 to 25 (Node 24 recommended). If your Node version is newer, or npm skipped install scripts, the server prints the exact fix when it starts. You can also [run it in Docker](#run-in-docker-no-local-setup) with nothing installed on your machine except Docker.
+> Requires Node.js 22.22.2 to 25 (Node 24 recommended). If your Node version is newer, or npm skipped install scripts, the server prints the exact fix when it starts. You can also [run it in Docker](#run-in-docker-no-local-setup) with nothing installed on your machine except Docker.
 
 ### Run in Docker (no local setup)
 
@@ -107,7 +107,7 @@ The named volumes keep your cache, memory, knowledge base and downloaded models 
 
 ## Requirements
 
-- Node.js 20.9 to 25 (`>=20.9.0 <26`, matching `package.json`).
+- Node.js 22.22.2 to 25 (`>=22.22.2 <26`, matching `package.json`).
 - Node.js 24 is the development baseline (`.nvmrc`); CI uses the same version. After switching Node versions, reinstall dependencies so native modules such as `better-sqlite3` match the active runtime.
 - npm.
 - Network access during installation for npm packages, Playwright Chromium, and first-run model downloads.
