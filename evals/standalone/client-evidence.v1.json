@@ -1,6 +1,8 @@
 {
   "evidenceVersion": 1,
   "measuredDate": "2026-12-26",
+  "testedImplementationCommit": "8e76804ceb2cb8a053fff5411d21fe2a0f9f7485",
+  "traceWindowStart": "2026-12-26T19:13:00.000Z",
   "scope": "Actual installed CLI applications; initialization/discovery only, not successful model-driven tool calls",
   "applications": [
     {
@@ -33,7 +35,7 @@
       "clientEofObserved": true,
       "serverExitObserved": false,
       "blocker": "HTTP 429 usage_limit_reached after successful discovery",
-      "rawTraceSha256": "8a976d81ebef358e7036325a2b1bcfe67729a3f9672f7df280c79a1889a4340a"
+      "rawTraceSha256": "80921b7a648675d594f62ba26a9891b2e4abff40903a85bb785589623c1e16b8"
     },
     {
       "product": "Cursor CLI",
@@ -64,8 +66,8 @@
       "observedCancellationCount": 0,
       "clientEofObserved": true,
       "serverExitObserved": false,
-      "blocker": "Model-driven call requires separate CLI authentication",
-      "rawTraceSha256": "8e504b4ac04ab48212ac1c06e5fb5c33f1bb560ade439f23ba829e2628493475"
+      "blocker": "Model-driven call requires separate CLI authentication; official status remains not logged in",
+      "rawTraceSha256": "aa2413baab302ea2dc2a4a9a8db5ef68d60ea0e61b8c5a5a65eefb09d07e2fd5"
     }
   ],
   "limitations": [
