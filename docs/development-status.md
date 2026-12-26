@@ -6,6 +6,8 @@ The user has superseded the maintenance-only direction in [#246](https://github.
 
 The first implementation adds an offline `--doctor` CLI with versioned JSON output, required Node/SQLite checks and an optional Chromium presence check. It runs before the MCP server is imported and does not open the configured user database or initialize models. Existing direct `build/index.js` clients remain supported.
 
+The next implementation adds [local backup/recovery](local-recovery.md) through the same CLI. It uses the native backup API and existing schema/integrity helpers, requires explicit paths and quiescence acknowledgement, validates a private staged copy, and publishes exclusively to a new destination. It does not activate a restored database or satisfy the existing hosted recovery gates.
+
 ## Maintenance checkpoint (2026-12-26)
 
 The current direction is [issue #246](https://github.com/kefyusuf/search-memory-mcp/issues/246): keep this repository maintained at a low level and reuse its citation/search ideas when document Q&A starts. No new features are planned until then. This later roadmap decision supersedes the feature-development sequence in the historical checkpoints below.

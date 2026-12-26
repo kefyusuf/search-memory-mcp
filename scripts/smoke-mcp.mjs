@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import "./smoke-doctor.mjs";
+import "./smoke-recovery.mjs";
 
 const smokeDir = mkdtempSync(join(tmpdir(), "search-memory-mcp-smoke-"));
 const cacheDbPath = join(smokeDir, "websearch_cache.db");
