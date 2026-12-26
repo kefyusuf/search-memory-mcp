@@ -84,14 +84,7 @@ Backward compatibility requirement:
 
 ```ts
 type SearchIntent =
-  | "technical"
-  | "research"
-  | "news"
-  | "commercial"
-  | "shopping"
-  | "local"
-  | "navigational"
-  | "general";
+  "technical" | "research" | "news" | "commercial" | "shopping" | "local" | "navigational" | "general";
 ```
 
 Definitions:
