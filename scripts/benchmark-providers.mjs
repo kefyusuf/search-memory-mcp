@@ -1,91 +1,143 @@
 #!/usr/bin/env node
-/**
- * Live provider benchmark: runs each query against each configured provider
- * separately and prints success, empty, error and latency per provider.
- * It sends real requests to search engines; keep the query count small and
- * the delay polite.
- *
- * Usage: node scripts/benchmark-providers.mjs [--limit N] [--delay MS] [--json PATH] [--dump DIR] [cases.jsonl]
- * --dump saves the raw response of every empty or failed attempt, to check whether
- * a provider served a block page or its result markup changed.
- * Providers come from SEARCH_PROVIDERS (default: duckduckgo,marginalia,bing).
- */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// Explicit live qualification. No automatic telemetry or raw response dumps.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { validateLiveBudget } from "./provider-benchmark-controls.mjs";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const load = (path) => import(pathToFileURL(join(root, "build", path)).href);
-const { buildProviders } = await load("providers/registry.js");
-const { runProviderBenchmark, summarizeProviderBenchmark, formatProviderBenchmarkReport } =
-  await load("eval/provider-benchmark.js");
-
-const { values, positionals } = parseArgs({
-  allowPositionals: true,
-  options: {
-    limit: { type: "string" },
-    delay: { type: "string", default: "1500" },
-    json: { type: "string" },
-    dump: { type: "string" },
-  },
-});
-
-const casesPath = positionals[0] ?? join(root, "evals/providers/queries.jsonl");
-let queries = readFileSync(casesPath, "utf8")
-  .split("\n")
-  .filter((line) => line.trim())
-  .map((line) => JSON.parse(line));
-if (values.limit) queries = queries.slice(0, Number(values.limit));
-
-const providerNames = (process.env.SEARCH_PROVIDERS ?? "duckduckgo,marginalia,bing")
-  .split(",")
-  .map((name) => name.trim().toLowerCase())
-  .filter(Boolean);
-const providers = buildProviders(providerNames);
-
-// Providers make one request per search, so the last response belongs to the attempt just reported.
-let lastResponse = null;
-if (values.dump) {
-  mkdirSync(values.dump, { recursive: true });
-  const realFetch = globalThis.fetch;
-  globalThis.fetch = async (input, init) => {
-    const response = await realFetch(input, init);
-    const body = await response
-      .clone()
-      .text()
-      .catch(() => "");
-    lastResponse = { url: String(input instanceof Request ? input.url : input), status: response.status, body };
-    return response;
+async function main() {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      live: { type: "boolean", default: false },
+      limit: { type: "string", default: "3" },
+      delay: { type: "string", default: "1500" },
+      repeats: { type: "string", default: "1" },
+      mode: { type: "string", default: "isolated" },
+      concurrency: { type: "string", default: "1" },
+      "max-requests": { type: "string" },
+      "spend-cap-usd": { type: "string" },
+      "paid-request-usd": { type: "string" },
+      json: { type: "string" },
+    },
+  });
+  const providers = (process.env.SEARCH_PROVIDERS ?? "duckduckgo,marginalia,bing")
+    .split(",")
+    .map((p) => p.trim().toLowerCase());
+  assert(!values.json || !existsSync(values.json), "Output must be a new file");
+  const maxRequests = Number(values["max-requests"]);
+  const delayMs = Number(values.delay);
+  const budget = validateLiveBudget({
+    live: values.live,
+    maxRequests,
+    concurrency: Number(values.concurrency),
+    delayMs,
+    providers,
+    env: process.env,
+    spendCapUsd: Number(values["spend-cap-usd"]),
+    paidRequestUsd: Number(values["paid-request-usd"]),
+  });
+  const limit = Number(values.limit),
+    repeats = Number(values.repeats);
+  assert(Number.isSafeInteger(limit) && limit > 0 && limit <= 50, "Invalid query limit");
+  assert(Number.isSafeInteger(repeats) && repeats > 0 && repeats <= 10, "Invalid repetition count");
+  assert(["isolated", "fallback"].includes(values.mode), "Invalid benchmark mode");
+  assert(positionals.length <= 1, "Only one corpus is supported");
+  const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const raw = readFileSync(positionals[0] ?? join(root, "evals/providers/queries.jsonl"), "utf8");
+  const queries = raw
+    .split("\n")
+    .filter((line) => line.trim())
+    .map((line) => JSON.parse(line))
+    .slice(0, limit);
+  assert(
+    queries.length &&
+      queries.every(
+        (q) =>
+          typeof q.query === "string" &&
+          q.query.trim() &&
+          q.query.length <= 500 &&
+          (q.locale === undefined || typeof q.locale === "string"),
+      ),
+    "Invalid query corpus",
+  );
+  assert(queries.length * providers.length * repeats <= maxRequests, "Attempt plan exceeds request budget");
+  const load = (path) => import(pathToFileURL(join(root, "build", path)).href);
+  const { buildProviders } = await load("providers/registry.js");
+  const { withProviderRequestBudget } = await load("providers/request-budget.js");
+  const { runProviderBaseline, formatProviderBenchmarkReport } = await load("eval/provider-benchmark.js");
+  const { closeGuardedHttpAgents } = await load("security/guarded-fetch.js");
+  const originalError = console.error;
+  let measured;
+  try {
+    // Provider diagnostics may contain URLs, credentials or local paths.
+    console.error = () => {};
+    measured = await withProviderRequestBudget(maxRequests, () =>
+      runProviderBaseline({
+        providers: buildProviders(providers),
+        queries,
+        mode: values.mode,
+        repeats,
+        maxAttempts: maxRequests,
+        delayMs,
+      }),
+    );
+  } finally {
+    console.error = originalError;
+    await closeGuardedHttpAgents();
+  }
+  const report = {
+    ...measured.result,
+    implementation: Object.fromEntries(
+      [
+        "scripts/benchmark-providers.mjs",
+        "build/eval/provider-benchmark.js",
+        "build/providers/request-budget.js",
+        "build/providers/shared.js",
+      ].map((file) => [
+        file,
+        createHash("sha256")
+          .update(readFileSync(join(root, file)))
+          .digest("hex"),
+      ]),
+    ),
+    corpus: {
+      sha256: createHash("sha256").update(raw).digest("hex"),
+      queryCount: queries.length,
+      selectedIds: queries.map((_, i) => `q${String(i + 1).padStart(3, "0")}`),
+    },
+    runtime: { node: process.version, platform: process.platform, architecture: process.arch },
+    network: measured.network,
+    cost: {
+      currency: "USD",
+      approvedCap: budget.paid ? Number(values["spend-cap-usd"]) : 0,
+      configuredMaxUsdPerHttpRequest: budget.paid ? Number(values["paid-request-usd"]) : 0,
+      reservedUpperBound: budget.paidUpperBoundUsd,
+      observedRequestCostUpperBound: budget.paid ? measured.network.requests * Number(values["paid-request-usd"]) : 0,
+      basis: budget.paid
+        ? "operator-supplied conservative ceiling, not an invoice"
+        : "no paid API selected; host/network costs excluded",
+    },
+    scope:
+      "Provider-only executor, no result cache, inference, deep fetch or relevance grading. First/repeat use is not cold OS/TLS cache qualification.",
   };
+  process.stdout.write(
+    `${formatProviderBenchmarkReport(report.summary, { queries: queries.length * repeats, date: report.startedAt.slice(0, 10) })}\n`,
+  );
+  process.stdout.write(
+    `Mode: ${report.mode}; HTTP requests: ${report.network.requests}/${maxRequests}; concurrency: 1; paid request ceiling: USD ${report.cost.observedRequestCostUpperBound}\n`,
+  );
+  if (values.json) writeFileSync(values.json, `${JSON.stringify(report, null, 2)}\n`, { flag: "wx" });
 }
 
-let dumped = 0;
-const onAttempt = values.dump
-  ? (attempt, query) => {
-      if (attempt.status === "ok" || !lastResponse) return;
-      dumped += 1;
-      const name = `${String(dumped).padStart(3, "0")}-${attempt.provider}-${attempt.status}.html`;
-      const header = `<!-- provider: ${attempt.provider}\n     status: ${attempt.status}${attempt.error ? ` (${attempt.error})` : ""}\n     query: ${query}\n     url: ${lastResponse.url}\n     http: ${lastResponse.status} -->\n`;
-      writeFileSync(join(values.dump, name), header + lastResponse.body);
-      lastResponse = null;
-    }
-  : undefined;
-
-// Suppress noisy provider stderr logs only during live benchmark execution.
-const originalConsoleError = console.error;
-let attempts;
 try {
-  console.error = () => {};
-  attempts = await runProviderBenchmark({ providers, queries, delayMs: Number(values.delay), onAttempt });
-} finally {
-  console.error = originalConsoleError;
-}
-const summary = summarizeProviderBenchmark(attempts);
-const date = new Date().toISOString().slice(0, 10);
-
-process.stdout.write(`${formatProviderBenchmarkReport(summary, { queries: queries.length, date })}\n`);
-if (values.dump) process.stdout.write(`\nSaved ${dumped} raw responses to ${values.dump}\n`);
-if (values.json) {
-  writeFileSync(values.json, `${JSON.stringify({ date, queries, attempts, summary }, null, 2)}\n`);
+  await main();
+} catch {
+  process.stderr.write(
+    "Provider benchmark failed. Check explicit --live, bounded --max-requests, provider configuration, approved paid cap and a new output path. Raw dumps are unsupported.\n",
+  );
+  process.exitCode = 1;
 }
