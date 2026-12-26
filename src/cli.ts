@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-import { realpathSync } from "node:fs";
-import { pathToFileURL } from "node:url";
 import { collectDiagnostics, type DiagnosticReport } from "./runtime/doctor.js";
+import { isMainModule } from "./runtime/main-module.js";
 
 interface CliOptions {
   diagnose?: () => Promise<DiagnosticReport>;
@@ -69,6 +68,6 @@ export async function runCli(args: string[], options: CliOptions = {}): Promise<
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+if (isMainModule(import.meta.url, process.argv[1])) {
   process.exitCode = await runCli(process.argv.slice(2));
 }

@@ -78,6 +78,25 @@ if (process.env.SMOKE_DOCKER_IMAGE) {
       assert.equal(existsSync(missing), false);
       assert.equal(existsSync(join(dir, "models")), false);
     }
+    for (const moduleUrl of [entrypoint, new URL("../build/index.js", import.meta.url)]) {
+      const output = execFileSync(
+        process.execPath,
+        [
+          "--input-type=module",
+          "--eval",
+          `process.argv[1] = "missing-doctor-entrypoint"; await import(${JSON.stringify(moduleUrl.href)});`,
+        ],
+        {
+          encoding: "utf8",
+          timeout: 15_000,
+          windowsHide: true,
+          env: { ...process.env, CACHE_DB_PATH: missing, HF_HOME: join(dir, "models"), HF_HUB_OFFLINE: "1" },
+        },
+      );
+      assert.equal(output, "");
+      assert.equal(existsSync(missing), false);
+      assert.equal(existsSync(join(dir, "models")), false);
+    }
   } finally {
     if (existsSync(alias)) {
       assert.equal(lstatSync(alias).isSymbolicLink(), true);

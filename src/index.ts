@@ -1,11 +1,10 @@
 #!/usr/bin/env node
-import { realpathSync } from "node:fs";
 import type Database from "better-sqlite3";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { CallToolRequestSchema, ErrorCode, ListToolsRequestSchema, McpError } from "@modelcontextprotocol/sdk/types.js";
-import { pathToFileURL } from "node:url";
+import { isMainModule } from "./runtime/main-module.js";
 import { z } from "zod";
 import { TransformersEmbeddingProvider } from "./cache/embedding.js";
 import { SQLiteVectorStore } from "./cache/sqlite-store.js";
@@ -490,6 +489,6 @@ export function startLocalServer(): void {
   });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+if (isMainModule(import.meta.url, process.argv[1])) {
   startLocalServer();
 }

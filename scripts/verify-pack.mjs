@@ -14,6 +14,8 @@ const REQUIRED_FILES = [
   "build/index.js",
   "build/cli.js",
   "build/runtime/doctor.js",
+  "build/runtime/main-module.js",
+  "build/runtime/node-version.js",
   "build/hosted/server.js",
   "migrations/0001-hosted-membership.sql",
   "migrations/0002-hosted-membership-audit.sql",
