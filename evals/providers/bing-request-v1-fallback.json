@@ -1,0 +1,209 @@
+{
+  "evidenceVersion": 1,
+  "startedAt": "2026-12-26T23:01:52.462Z",
+  "finishedAt": "2026-12-26T23:02:07.968Z",
+  "mode": "fallback",
+  "concurrency": 1,
+  "repeats": 1,
+  "maxAttempts": 12,
+  "delayMs": 1500,
+  "attempts": [
+    {
+      "provider": "duckduckgo",
+      "status": "error",
+      "resultCount": 0,
+      "durationMs": 1114,
+      "error": "challenge",
+      "queryId": "q001",
+      "repetition": 1,
+      "phase": "first-use",
+      "startedAt": "2026-12-26T23:01:52.463Z",
+      "finishedAt": "2026-12-26T23:01:53.577Z"
+    },
+    {
+      "provider": "marginalia",
+      "status": "ok",
+      "resultCount": 10,
+      "durationMs": 1612,
+      "queryId": "q001",
+      "repetition": 1,
+      "phase": "first-use",
+      "startedAt": "2026-12-26T23:01:55.083Z",
+      "finishedAt": "2026-12-26T23:01:56.695Z"
+    },
+    {
+      "provider": "duckduckgo",
+      "status": "error",
+      "resultCount": 0,
+      "durationMs": 272,
+      "error": "challenge",
+      "queryId": "q002",
+      "repetition": 1,
+      "phase": "repeat-use",
+      "startedAt": "2026-12-26T23:01:58.199Z",
+      "finishedAt": "2026-12-26T23:01:58.471Z"
+    },
+    {
+      "provider": "marginalia",
+      "status": "empty",
+      "resultCount": 0,
+      "durationMs": 1241,
+      "queryId": "q002",
+      "repetition": 1,
+      "phase": "repeat-use",
+      "startedAt": "2026-12-26T23:01:59.977Z",
+      "finishedAt": "2026-12-26T23:02:01.218Z"
+    },
+    {
+      "provider": "bing",
+      "status": "ok",
+      "resultCount": 10,
+      "durationMs": 344,
+      "queryId": "q002",
+      "repetition": 1,
+      "phase": "first-use",
+      "startedAt": "2026-12-26T23:02:02.724Z",
+      "finishedAt": "2026-12-26T23:02:03.068Z"
+    },
+    {
+      "provider": "duckduckgo",
+      "status": "error",
+      "resultCount": 0,
+      "durationMs": 269,
+      "error": "challenge",
+      "queryId": "q003",
+      "repetition": 1,
+      "phase": "repeat-use",
+      "startedAt": "2026-12-26T23:02:04.572Z",
+      "finishedAt": "2026-12-26T23:02:04.841Z"
+    },
+    {
+      "provider": "marginalia",
+      "status": "ok",
+      "resultCount": 10,
+      "durationMs": 1616,
+      "queryId": "q003",
+      "repetition": 1,
+      "phase": "repeat-use",
+      "startedAt": "2026-12-26T23:02:06.352Z",
+      "finishedAt": "2026-12-26T23:02:07.968Z"
+    }
+  ],
+  "runs": [
+    {
+      "queryId": "q001",
+      "repetition": 1,
+      "startedAt": "2026-12-26T23:01:52.462Z",
+      "finishedAt": "2026-12-26T23:01:56.695Z",
+      "durationMs": 4232,
+      "outcome": "recovered-error",
+      "resultCount": 10
+    },
+    {
+      "queryId": "q002",
+      "repetition": 1,
+      "startedAt": "2026-12-26T23:01:56.695Z",
+      "finishedAt": "2026-12-26T23:02:03.068Z",
+      "durationMs": 6374,
+      "outcome": "recovered-error",
+      "resultCount": 10
+    },
+    {
+      "queryId": "q003",
+      "repetition": 1,
+      "startedAt": "2026-12-26T23:02:03.068Z",
+      "finishedAt": "2026-12-26T23:02:07.968Z",
+      "durationMs": 4899,
+      "outcome": "recovered-error",
+      "resultCount": 10
+    }
+  ],
+  "sli": {
+    "resultfulRuns": 3,
+    "completedWithoutProviderError": 0,
+    "emptyRuns": 0,
+    "errorRuns": 0,
+    "recoveredEmptyRuns": 0,
+    "recoveredErrorRuns": 3,
+    "totalRuns": 3,
+    "resultfulRate": 1,
+    "resultfulRunP95MsIncludingPacing": 6374
+  },
+  "summary": [
+    {
+      "provider": "bing",
+      "attempts": 1,
+      "ok": 1,
+      "empty": 0,
+      "error": 0,
+      "backoff": 0,
+      "successRate": 1,
+      "p50Ms": 344,
+      "p95Ms": 344,
+      "avgResults": 10,
+      "topErrors": []
+    },
+    {
+      "provider": "duckduckgo",
+      "attempts": 3,
+      "ok": 0,
+      "empty": 0,
+      "error": 3,
+      "backoff": 0,
+      "successRate": 0,
+      "p50Ms": 272,
+      "p95Ms": 1114,
+      "avgResults": 0,
+      "topErrors": [
+        {
+          "error": "challenge",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "provider": "marginalia",
+      "attempts": 3,
+      "ok": 2,
+      "empty": 1,
+      "error": 0,
+      "backoff": 0,
+      "successRate": 0.6666666666666666,
+      "p50Ms": 1612,
+      "p95Ms": 1616,
+      "avgResults": 6.666666666666667,
+      "topErrors": []
+    }
+  ],
+  "implementation": {
+    "scripts/benchmark-providers.mjs": "bb5c48a4cbf1b152ee97878eedff42f54b1aca90fe17ec52e5a0756fde7147bc",
+    "build/eval/provider-benchmark.js": "a3bb1af1539389bb649c4f4c34aaa5019f27e800b51e21ee445cc9c7fe3e9dd5",
+    "build/providers/request-budget.js": "84d0503e275a314b2d37795694b0af416b3d3a33cb5c32c3e7c50b039f95f0f8",
+    "build/providers/shared.js": "16d522dd9b197a6549e5c5aa5de7a5a1b3ea2c1694a9ae7153e8945349b54bec"
+  },
+  "corpus": {
+    "sha256": "aefc8b2892f2d6a8d8b1f04472d5cbde9495d5587de7300606fd1e52a90f0187",
+    "queryCount": 3,
+    "selectedIds": ["q001", "q002", "q003"]
+  },
+  "runtime": {
+    "node": "v24.22.0",
+    "platform": "win32",
+    "architecture": "x64"
+  },
+  "network": {
+    "requests": 10,
+    "rejected": 0,
+    "failures": 0,
+    "peakConcurrency": 1
+  },
+  "cost": {
+    "currency": "USD",
+    "approvedCap": 0,
+    "configuredMaxUsdPerHttpRequest": 0,
+    "reservedUpperBound": 0,
+    "observedRequestCostUpperBound": 0,
+    "basis": "no paid API selected; host/network costs excluded"
+  },
+  "scope": "Provider-only executor, no result cache, inference, deep fetch or relevance grading. First/repeat use is not cold OS/TLS cache qualification."
+}

@@ -13,13 +13,21 @@ async function main() {
       live: { type: "boolean", default: false },
       "max-requests": { type: "string" },
       providers: { type: "string", default: "duckduckgo,bing" },
+      "bing-controls": { type: "boolean", default: false },
       json: { type: "string" },
     },
   });
   const providers = values.providers.split(",");
   const maxRequests = Number(values["max-requests"]);
-  assert(values.live && Number.isSafeInteger(maxRequests) && maxRequests >= providers.length && maxRequests <= 4);
+  const controls = values["bing-controls"];
+  assert(
+    values.live &&
+      Number.isSafeInteger(maxRequests) &&
+      maxRequests >= providers.length &&
+      maxRequests <= (controls ? 8 : 4),
+  );
   assert(new Set(providers).size === providers.length && providers.every((p) => ["duckduckgo", "bing"].includes(p)));
+  if (controls) assert(providers.length === 1 && providers[0] === "bing" && maxRequests === 8);
   assert(!values.json || !existsSync(values.json));
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
   const corpus = readFileSync(join(root, "evals/providers/baseline-v1.jsonl"), "utf8");
@@ -36,8 +44,21 @@ async function main() {
       url: `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}`,
       parser: parseDuckDuckGoResults,
     },
-    bing: { url: `https://www.bing.com/search?q=${encodeURIComponent(query)}&mkt=en-US`, parser: parseBingResults },
+    bing: { url: `https://www.bing.com/search?q=${encodeURIComponent(query)}`, parser: parseBingResults },
   };
+  const variants = [
+    ["encoded-market", `q=${encodeURIComponent(query)}&mkt=en-US`],
+    ["form-market", new URLSearchParams({ q: query, mkt: "en-US" }).toString()],
+    ["encoded-no-market", `q=${encodeURIComponent(query)}`],
+    ["form-no-market", new URLSearchParams({ q: query }).toString()],
+  ];
+  const requests = controls
+    ? [...variants, ...variants.toReversed()].map(([variant, params]) => ({
+        provider: "bing",
+        variant,
+        url: `https://www.bing.com/search?${params}`,
+      }))
+    : providers.map((provider) => ({ provider, variant: "adapter", url: targets[provider].url }));
   const selectors = [
     "a.result-link",
     ".b_algo",
@@ -53,10 +74,10 @@ async function main() {
   try {
     measured = await withProviderRequestBudget(maxRequests, async () => {
       const rows = [];
-      for (const provider of providers) {
+      for (const { provider, variant, url } of requests) {
         if (rows.length) await new Promise((resolve) => setTimeout(resolve, 1500));
         const startedAt = new Date().toISOString();
-        const response = await fetchProvider(targets[provider].url, {
+        const response = await fetchProvider(url, {
           headers: {
             "User-Agent": BROWSER_USER_AGENT,
             Accept:
@@ -68,7 +89,8 @@ async function main() {
           signal: AbortSignal.timeout(15000),
         });
         const html = await readCapped(response);
-        const resultCount = targets[provider].parser(html).length;
+        const results = targets[provider].parser(html);
+        const resultCount = results.length;
         let classification = response.ok ? (resultCount ? "results" : "empty") : "http-error";
         if (response.ok)
           try {
@@ -80,6 +102,7 @@ async function main() {
         try {
           rows.push({
             provider,
+            variant,
             queryId: "q001",
             startedAt,
             finishedAt: new Date().toISOString(),
@@ -90,6 +113,13 @@ async function main() {
             bytes: Buffer.byteLength(html),
             responseSha256: createHash("sha256").update(html).digest("hex"),
             resultCount,
+            httpResultUrls: results.filter((result) => /^https?:\/\//.test(result.url)).length,
+            uniqueResultUrls: new Set(results.map((result) => result.url)).size,
+            sourceMatches: results.every((result) => result.source === provider),
+            queryInputMatches:
+              provider === "bing"
+                ? dom.window.document.querySelector('input[name="q"]')?.getAttribute("value") === query
+                : null,
             classification,
             structure: Object.fromEntries(
               selectors.map((selector) => [selector, dom.window.document.querySelectorAll(selector).length]),
@@ -111,6 +141,7 @@ async function main() {
     platform: process.platform,
     corpusSha256: createHash("sha256").update(corpus).digest("hex"),
     maxRequests,
+    mode: controls ? "counterbalanced-bing-parameters" : "adapter",
     ...measured,
     implementation: Object.fromEntries(
       [
@@ -126,7 +157,7 @@ async function main() {
       ]),
     ),
     scope:
-      "One fixed public query per provider, metadata only; no raw pages, result text/URLs, response tokens, request credentials, paid APIs or challenge bypass",
+      "Fixed public query, adapter or counterbalanced parameter controls; metadata only, unchanged headers/identity; no raw pages, result text/URLs, response tokens, request credentials, paid APIs or challenge bypass",
   };
   if (values.json) writeFileSync(values.json, `${JSON.stringify(receipt, null, 2)}\n`, { flag: "wx" });
   process.stdout.write(`${JSON.stringify(receipt)}\n`);
@@ -136,7 +167,7 @@ try {
   await main();
 } catch {
   process.stderr.write(
-    "Provider page diagnostics refused or failed. Use explicit --live, --max-requests 1..4, duckduckgo/bing and a new output path.\n",
+    "Provider page diagnostics refused or failed. Use explicit --live, --max-requests 1..4 (8 only for --bing-controls --providers bing) and a new output path.\n",
   );
   process.exitCode = 1;
 }

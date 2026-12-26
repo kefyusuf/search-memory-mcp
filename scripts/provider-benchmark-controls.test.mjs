@@ -8,6 +8,9 @@ test("page diagnostics refuse implicit live access, oversized budgets and paid p
   for (const args of [
     [],
     ["--live", "--max-requests", "99"],
+    ["--live", "--max-requests", "8"],
+    ["--live", "--max-requests", "4", "--bing-controls", "--providers", "bing"],
+    ["--live", "--max-requests", "8", "--bing-controls", "--providers", "duckduckgo"],
     ["--live", "--max-requests", "4", "--providers", "tavily-secret"],
     ["--dump", "C:/private/token-secret"],
   ]) {
