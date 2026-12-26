@@ -1,5 +1,7 @@
 # Üretime geçiş roadmap'i
 
+> **Maintenance checkpoint (2026-12-26):** [Issue #246](https://github.com/kefyusuf/search-memory-mcp/issues/246) sets the current direction: low-level maintenance, with no new features until document Q&A starts. The hosted implementation sequence below is historical context, not the active work queue. See [development status](development-status.md#maintenance-checkpoint-2026-12-26) for the current checkpoint and [release gates](release-gates.md) for the remaining HOLD / NO-GO conditions.
+
 > **10 Aralık 2026 güncel kapı matrisi:** [L1 vs. Hosted L3 release-gate backlog ve karar sırası](release-gates.md) (#209).
 >
 > **13 Ekim 2026 durum uzlaştırması:** [P0 kanıt matrisi ve kalan public-hosted kabul kapıları](research/2026-10-13-p0-evidence-reconciliation.md). Aşağıdaki 2 Ekim planı ve risk gözlemleri tarihsel başlangıçtır; tamamlanan P0-03 byte-cap ve yerel SQLite/Docker alt kapsamlarını yeniden açık iş saymayın. Bu bağlantı L3 yayına hazır onayı değildir.
