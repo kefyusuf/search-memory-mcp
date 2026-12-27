@@ -2,7 +2,7 @@
 
 ## Prespecified work and measurements
 
-Issue #284 follows the slow actual-client calls retained in #282. Phase diagnostics identify URL/DNS prevalidation, socket lookup, connection/response headers, body reading, parsing and Marginalia's server wait. Only allowlisted numeric durations/counts are exported. Error responses retain structured provider attempts, including phase metadata, while remaining tool errors. Local negative-cache and health skips do not invent transport phases.
+Issue #284 follows the slow actual-client calls retained in #282. Phase diagnostics identify URL/DNS prevalidation, socket lookup, connection/response headers, body reading, parsing and Marginalia's server wait. Only allowlisted numeric durations/counts are exported. The existing contract that tool errors have no structured content is preserved; explicit qualification sessions separately capture allowlisted provider observations, including failures. Local negative-cache and health skips do not invent transport phases.
 
 DNS family timings are children of URL validation, and socket lookup is contained in connection/headers. **These fields overlap and must not be summed.** Durations aggregate over same-origin HTTP hops. An absent field is unobserved/not completed before cancellation, not a measured zero. Phase snapshots are copied so late asynchronous completion cannot mutate a published attempt. No raw query, destination, DNS address, HTML, credential or model text is added to phase diagnostics.
 

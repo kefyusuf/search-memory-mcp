@@ -12,7 +12,7 @@ export function createRpcTimingObserver({ now = () => performance.now() } = {}) 
     pending.delete(message.id);
     const metrics = { rpcDurationMs: Math.max(0, Math.round(now() - request.at)) };
     const payload = message.result?.structuredContent;
-    if (request.tool === "web_search" && !message.error && payload) {
+    if (request.tool === "web_search" && !message.error && !message.result?.isError && payload) {
       if (["hit", "miss"].includes(payload.meta?.cache)) metrics.searchCache = payload.meta.cache;
       if (Array.isArray(payload.results)) metrics.resultCount = payload.results.length;
       if (Array.isArray(payload.providerAttempts)) {

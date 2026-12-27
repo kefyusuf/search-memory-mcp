@@ -57,13 +57,13 @@ test("does not treat tool failure or uncorrelated notifications as successful ti
   assert.equal(typeof row.rpcDurationMs, "number");
 });
 
-test("preserves failed-tool phase metadata while dropping unallowlisted timing fields", () => {
+test("preserves successful-tool phase metadata while dropping unallowlisted timing fields", () => {
   const observe = createRpcTimingObserver();
   observe("client", { id: 7, method: "tools/call", params: { name: "web_search" } });
   const result = observe("server", {
     id: 7,
     result: {
-      isError: true,
+      isError: false,
       structuredContent: {
         results: [],
         providerAttempts: [

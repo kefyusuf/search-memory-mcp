@@ -11,6 +11,7 @@ import {
   createProviderTimings,
   withProviderTimings,
   snapshotProviderTimings,
+  publishProviderPhaseObservation,
   type ProviderTimings,
 } from "../runtime/provider-timing.js";
 
@@ -117,7 +118,7 @@ async function runProvider(
   const startedAt = Date.now();
   let phaseTimings: ProviderTimings | undefined;
   const report = (status: ProviderAttempt["status"], resultCount: number, error?: string, cachedEmpty?: boolean) => {
-    onAttempt?.({
+    const attempt: ProviderAttempt = {
       provider: provider.name,
       status,
       resultCount,
@@ -125,7 +126,9 @@ async function runProvider(
       ...(error === undefined ? {} : { error }),
       ...(cachedEmpty ? { cachedEmpty: true } : {}),
       ...(phaseTimings ? { phaseTimings: snapshotProviderTimings(phaseTimings) } : {}),
-    });
+    };
+    onAttempt?.(attempt);
+    publishProviderPhaseObservation(attempt);
   };
 
   if (!healthTracker.tryAcquire(provider.name)) {

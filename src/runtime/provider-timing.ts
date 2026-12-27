@@ -13,6 +13,33 @@ export const PROVIDER_PHASE_FIELDS = [
 export type ProviderPhase = (typeof PROVIDER_PHASE_FIELDS)[number];
 export type ProviderTimings = { transportAttempts: number } & Partial<Record<ProviderPhase, number>>;
 const scope = new AsyncLocalStorage<ProviderTimings>();
+export type ProviderPhaseObservation = {
+  provider: string;
+  status: string;
+  durationMs: number;
+  resultCount: number;
+  cachedEmpty?: boolean;
+  phaseTimings?: ProviderTimings;
+};
+const observer = new AsyncLocalStorage<(observation: ProviderPhaseObservation) => void>();
+export function withProviderPhaseObserver<T>(
+  listener: (observation: ProviderPhaseObservation) => void,
+  operation: () => T,
+): T {
+  return observer.run(listener, operation);
+}
+export function publishProviderPhaseObservation(observation: ProviderPhaseObservation): void {
+  const listener = observer.getStore();
+  if (!listener) return;
+  listener({
+    provider: ["duckduckgo", "marginalia", "bing"].includes(observation.provider) ? observation.provider : "other",
+    status: ["ok", "empty", "error", "backoff"].includes(observation.status) ? observation.status : "unknown",
+    durationMs: observation.durationMs,
+    resultCount: observation.resultCount,
+    ...(observation.cachedEmpty ? { cachedEmpty: true } : {}),
+    ...(observation.phaseTimings ? { phaseTimings: snapshotProviderTimings(observation.phaseTimings) } : {}),
+  });
+}
 const allowed = new Set<string>(PROVIDER_PHASE_FIELDS);
 
 export const createProviderTimings = (): ProviderTimings => ({ transportAttempts: 0 });
@@ -25,7 +52,10 @@ export function recordProviderTransport(): void {
 }
 export function beginProviderPhase(phase: ProviderPhase): () => void {
   const timing = scope.getStore();
-  if (!timing || !allowed.has(phase)) return () => {};
+  if (!timing || !allowed.has(phase))
+    return () => {
+      /* No scoped measurement to complete. */
+    };
   const start = performance.now();
   let done = false;
   return () => {
