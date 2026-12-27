@@ -167,11 +167,14 @@ export function decodeBingUrl(rawUrl: string): string {
   return rawUrl;
 }
 
-export function parseDuckDuckGoResults(html: string): SearchResultItem[] {
+export function parseDuckDuckGoResults(
+  html: string,
+  validate?: (doc: Document, resultCount: number) => void,
+): SearchResultItem[] {
   return withDom(html, "https://lite.duckduckgo.com", (doc) => {
     const anchors = Array.from(doc.querySelectorAll("a.result-link"));
 
-    return anchors
+    const results = anchors
       .map((anchor) => {
         const url = decodeDuckDuckGoUrl(anchor.getAttribute("href") || "");
         const title = cleanText(anchor.textContent);
@@ -190,12 +193,17 @@ export function parseDuckDuckGoResults(html: string): SearchResultItem[] {
       })
       .filter((result) => result.title && isLikelyUrl(result.url))
       .slice(0, 10);
+    validate?.(doc, results.length);
+    return results;
   });
 }
 
-export function parseBingResults(html: string): SearchResultItem[] {
-  return withDom(html, "https://www.bing.com", (doc) =>
-    Array.from(doc.querySelectorAll(".b_algo"))
+export function parseBingResults(
+  html: string,
+  validate?: (doc: Document, resultCount: number) => void,
+): SearchResultItem[] {
+  return withDom(html, "https://www.bing.com", (doc) => {
+    const results = Array.from(doc.querySelectorAll(".b_algo"))
       .slice(0, 10)
       .map((element) => {
         const link = element.querySelector("h2 a");
@@ -208,8 +216,10 @@ export function parseBingResults(html: string): SearchResultItem[] {
           source: "bing",
         };
       })
-      .filter((result) => result.title && isLikelyUrl(result.url)),
-  );
+      .filter((result) => result.title && isLikelyUrl(result.url));
+    validate?.(doc, results.length);
+    return results;
+  });
 }
 
 export function parseBraveResults(html: string): SearchResultItem[] {
