@@ -1,5 +1,7 @@
 # Standalone qualification — issue #259
 
+Latest actual application snapshot: [#286 Claude Code + DeepSeek follow-up](mcp-latency-v3.md), four resultful calls at **2,217 / 260 / 87 / 1,779 ms**, including one negative and one semantic cache hit. Model/API/process timing remains separate; historical failures and limitations are retained.
+
 This directory records #259 qualification evidence. Real-model download, inference and network-isolated restart have been measured; actual application tests distinguish successful discovery from blocked tool-call phases. Existing hosted HOLD/NO-GO requirements are unchanged. See [the measured real-model report](model-results.v1.md) and [machine-readable evidence](model-evidence.v1.json).
 
 Latest actual application snapshot: [#284 phase-aware MCP latency](mcp-latency-v2.md) and [receipt](mcp-latency-v2.json). Claude Code + DeepSeek completed four resultful calls at 3,485 / 726 / 105 / 2,501 ms; the phase/error contract and actual cache hits are explicit. The wider panel still missed its p95 target, and the prior adverse v1 observations are retained.

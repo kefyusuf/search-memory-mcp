@@ -1,5 +1,7 @@
 # Provider reliability and request-cost baseline
 
+Latest follow-up: [#286 response lifecycle and cooldown signals](cooldown-release-v1.md). One unchanged wide panel was **30/30 resultful below five seconds**, p95 **4,444 ms**, maximum **4,503 ms**. New cooldown paths did not fire live; faster upstream responses and six existing exact-empty hits prevent full causal attribution or a sustained-SLO claim.
+
 Issue #260 extends `benchmark:providers`, the existing provider executor, attempt summary and health tracker. It does not change routing order or introduce telemetry. CI runs deterministic fixtures only; live provider runs remain explicit.
 
 Latest phase follow-up: [#284 uncached fallback phases and parallel DNS](uncached-fallback-v1.md). Both DNS families remain checked concurrently; request-scoped numeric phases identify validation, headers, body and parsing. The wide panel was **30/30 resultful, 27/30 under five seconds, p95 8,110 ms**; its tail objective remains unmet. The separate [actual MCP run](../standalone/mcp-latency-v2.md) was **4/4 resultful under five seconds**, including one negative and one semantic cache hit. Upstream timing/cache differences prevent full causal attribution or a sustained-SLO claim.

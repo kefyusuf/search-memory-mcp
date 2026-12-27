@@ -1,0 +1,482 @@
+{
+  "evidenceVersion": 3,
+  "issue": 286,
+  "executedCommit": "7b985eed51caa98bc6686b569019a4f010a86f9d",
+  "scope": "One actual installed Claude Code + DeepSeek invocation; four searches, native providers/local models/cache, no benchmark pacing. No Cursor/Claude-subscription inference claim.",
+  "runtime": {
+    "node": "v24.22.0",
+    "platform": "win32",
+    "architecture": "x64"
+  },
+  "client": {
+    "name": "Claude Code",
+    "version": "2.1.358",
+    "modelProvider": "DeepSeek",
+    "model": "deepseek-flash",
+    "thinking": "disabled",
+    "startedAt": "2026-12-27T18:18:59.380Z",
+    "finishedAt": "2026-12-27T18:19:14.001Z",
+    "runnerWallMs": 14619,
+    "cliDurationMs": 10772,
+    "cliApiRoundTripMs": 6281,
+    "modelOnlyInferenceMs": null,
+    "exitCode": 0,
+    "timedOut": false,
+    "protocolVersion": "2025-11-25",
+    "initializeRpcMs": 763,
+    "toolsListRpcMs": 2,
+    "statusRpcMs": 5
+  },
+  "searches": [
+    {
+      "sequence": 1,
+      "queryId": "q002",
+      "fromDate": null,
+      "strategy": "fallback",
+      "format": "json",
+      "maxResults": 3,
+      "deep": false,
+      "expandQuery": false,
+      "rpcDurationMs": 2217,
+      "isError": false,
+      "resultCount": 3,
+      "searchCache": "miss",
+      "providerAttempts": [
+        {
+          "provider": "duckduckgo",
+          "status": "error",
+          "durationMs": 408,
+          "phaseTimings": {
+            "transportAttempts": 1,
+            "urlValidationMs": 24,
+            "dns4Ms": 21,
+            "dns6Ms": 10,
+            "socketLookupMs": 6,
+            "connectAndHeadersMs": 212,
+            "bodyMs": 27,
+            "parseMs": 143
+          }
+        },
+        {
+          "provider": "marginalia",
+          "status": "empty",
+          "durationMs": 1416,
+          "phaseTimings": {
+            "transportAttempts": 2,
+            "urlValidationMs": 11,
+            "dns4Ms": 10,
+            "dns6Ms": 9,
+            "socketLookupMs": 1,
+            "connectAndHeadersMs": 351,
+            "bodyMs": 2,
+            "parseMs": 21,
+            "waitMs": 1006
+          }
+        },
+        {
+          "provider": "bing",
+          "status": "ok",
+          "durationMs": 245,
+          "phaseTimings": {
+            "transportAttempts": 1,
+            "urlValidationMs": 13,
+            "dns4Ms": 11,
+            "dns6Ms": 13,
+            "socketLookupMs": 8,
+            "connectAndHeadersMs": 134,
+            "bodyMs": 58,
+            "parseMs": 39
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 2,
+      "queryId": "q002",
+      "fromDate": "2020-01-01",
+      "strategy": "fallback",
+      "format": "json",
+      "maxResults": 3,
+      "deep": false,
+      "expandQuery": false,
+      "rpcDurationMs": 260,
+      "isError": false,
+      "resultCount": 3,
+      "searchCache": "miss",
+      "providerAttempts": [
+        {
+          "provider": "duckduckgo",
+          "status": "backoff",
+          "durationMs": 0
+        },
+        {
+          "provider": "marginalia",
+          "status": "empty",
+          "durationMs": 0,
+          "cachedEmpty": true
+        },
+        {
+          "provider": "bing",
+          "status": "ok",
+          "durationMs": 174,
+          "phaseTimings": {
+            "transportAttempts": 1,
+            "urlValidationMs": 4,
+            "dns4Ms": 4,
+            "dns6Ms": 4,
+            "connectAndHeadersMs": 106,
+            "bodyMs": 42,
+            "parseMs": 20
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 3,
+      "queryId": "q002",
+      "fromDate": "2020-01-01",
+      "strategy": "fallback",
+      "format": "json",
+      "maxResults": 3,
+      "deep": false,
+      "expandQuery": false,
+      "rpcDurationMs": 87,
+      "isError": false,
+      "resultCount": 3,
+      "searchCache": "hit"
+    },
+    {
+      "sequence": 4,
+      "queryId": "q009",
+      "fromDate": null,
+      "strategy": "fallback",
+      "format": "json",
+      "maxResults": 3,
+      "deep": false,
+      "expandQuery": false,
+      "rpcDurationMs": 1779,
+      "isError": false,
+      "resultCount": 3,
+      "searchCache": "miss",
+      "providerAttempts": [
+        {
+          "provider": "duckduckgo",
+          "status": "backoff",
+          "durationMs": 0
+        },
+        {
+          "provider": "marginalia",
+          "status": "ok",
+          "durationMs": 1622,
+          "phaseTimings": {
+            "transportAttempts": 2,
+            "urlValidationMs": 19,
+            "dns4Ms": 18,
+            "dns6Ms": 17,
+            "connectAndHeadersMs": 545,
+            "bodyMs": 2,
+            "parseMs": 36,
+            "waitMs": 1009
+          }
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "total": 4,
+    "resultful": 4,
+    "resultfulUnder5s": 4,
+    "toolErrors": 0,
+    "semanticCacheHits": 1,
+    "negativeCacheHits": 1,
+    "http": 7,
+    "networkFailures": 0,
+    "budgetRejections": 0
+  },
+  "phaseObservations": [
+    {
+      "searchCall": 1,
+      "remaining": 20,
+      "network": {
+        "requests": 4,
+        "rejected": 0,
+        "failures": 0,
+        "peakConcurrency": 1
+      },
+      "providerAttempts": [
+        {
+          "provider": "duckduckgo",
+          "status": "error",
+          "durationMs": 408,
+          "resultCount": 0,
+          "phaseTimings": {
+            "transportAttempts": 1,
+            "urlValidationMs": 24,
+            "dns4Ms": 21,
+            "dns6Ms": 10,
+            "socketLookupMs": 6,
+            "connectAndHeadersMs": 212,
+            "bodyMs": 27,
+            "parseMs": 143
+          }
+        },
+        {
+          "provider": "marginalia",
+          "status": "empty",
+          "durationMs": 1416,
+          "resultCount": 0,
+          "phaseTimings": {
+            "transportAttempts": 2,
+            "urlValidationMs": 11,
+            "dns4Ms": 10,
+            "dns6Ms": 9,
+            "socketLookupMs": 1,
+            "connectAndHeadersMs": 351,
+            "bodyMs": 2,
+            "parseMs": 21,
+            "waitMs": 1006
+          }
+        },
+        {
+          "provider": "bing",
+          "status": "ok",
+          "durationMs": 245,
+          "resultCount": 10,
+          "phaseTimings": {
+            "transportAttempts": 1,
+            "urlValidationMs": 13,
+            "dns4Ms": 11,
+            "dns6Ms": 13,
+            "socketLookupMs": 8,
+            "connectAndHeadersMs": 134,
+            "bodyMs": 58,
+            "parseMs": 39
+          }
+        }
+      ]
+    },
+    {
+      "searchCall": 2,
+      "remaining": 19,
+      "network": {
+        "requests": 1,
+        "rejected": 0,
+        "failures": 0,
+        "peakConcurrency": 1
+      },
+      "providerAttempts": [
+        {
+          "provider": "duckduckgo",
+          "status": "backoff",
+          "durationMs": 0,
+          "resultCount": 0
+        },
+        {
+          "provider": "marginalia",
+          "status": "empty",
+          "durationMs": 0,
+          "resultCount": 0,
+          "cachedEmpty": true
+        },
+        {
+          "provider": "bing",
+          "status": "ok",
+          "durationMs": 174,
+          "resultCount": 10,
+          "phaseTimings": {
+            "transportAttempts": 1,
+            "urlValidationMs": 4,
+            "dns4Ms": 4,
+            "dns6Ms": 4,
+            "connectAndHeadersMs": 106,
+            "bodyMs": 42,
+            "parseMs": 20
+          }
+        }
+      ]
+    },
+    {
+      "searchCall": 3,
+      "remaining": 19,
+      "network": {
+        "requests": 0,
+        "rejected": 0,
+        "failures": 0,
+        "peakConcurrency": 0
+      },
+      "providerAttempts": []
+    },
+    {
+      "searchCall": 4,
+      "remaining": 17,
+      "network": {
+        "requests": 2,
+        "rejected": 0,
+        "failures": 0,
+        "peakConcurrency": 1
+      },
+      "providerAttempts": [
+        {
+          "provider": "duckduckgo",
+          "status": "backoff",
+          "durationMs": 0,
+          "resultCount": 0
+        },
+        {
+          "provider": "marginalia",
+          "status": "ok",
+          "durationMs": 1622,
+          "resultCount": 10,
+          "phaseTimings": {
+            "transportAttempts": 2,
+            "urlValidationMs": 19,
+            "dns4Ms": 18,
+            "dns6Ms": 17,
+            "connectAndHeadersMs": 545,
+            "bodyMs": 2,
+            "parseMs": 36,
+            "waitMs": 1009
+          }
+        }
+      ]
+    }
+  ],
+  "modelAccess": {
+    "provider": "deepseek",
+    "model": "deepseek-flash",
+    "thinking": "disabled",
+    "budget": {
+      "capUsd": 0.35,
+      "reservedUpperBoundUsd": 0.08767920000000001,
+      "requests": 6,
+      "maxRequests": 8,
+      "maxRequestBytes": 131072,
+      "framingAllowanceTokens": 8192,
+      "maxOutputTokensPerRequest": 4096,
+      "inputPeakUsdPerMillion": 0.3,
+      "outputPeakUsdPerMillion": 1.2
+    },
+    "modelRequests": [
+      {
+        "request": 1,
+        "reservedUsd": 0.0130422,
+        "requestBytes": 18898,
+        "status": 200,
+        "usage": {
+          "input_tokens": 4637,
+          "output_tokens": 45,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0
+        }
+      },
+      {
+        "request": 2,
+        "reservedUsd": 0.013556399999999998,
+        "requestBytes": 20612,
+        "status": 200,
+        "usage": {
+          "input_tokens": 446,
+          "output_tokens": 143,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 4608
+        }
+      },
+      {
+        "request": 3,
+        "reservedUsd": 0.0143418,
+        "requestBytes": 23230,
+        "status": 200,
+        "usage": {
+          "input_tokens": 782,
+          "output_tokens": 165,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 5120
+        }
+      },
+      {
+        "request": 4,
+        "reservedUsd": 0.014996399999999998,
+        "requestBytes": 25412,
+        "status": 200,
+        "usage": {
+          "input_tokens": 522,
+          "output_tokens": 165,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 6016
+        }
+      },
+      {
+        "request": 5,
+        "reservedUsd": 0.0155115,
+        "requestBytes": 27129,
+        "status": 200,
+        "usage": {
+          "input_tokens": 391,
+          "output_tokens": 130,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 6656
+        }
+      },
+      {
+        "request": 6,
+        "reservedUsd": 0.0162309,
+        "requestBytes": 29527,
+        "status": 200,
+        "usage": {
+          "input_tokens": 504,
+          "output_tokens": 225,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 7168
+        }
+      }
+    ],
+    "clientRunnerExitCode": 0,
+    "pricingSource": "https://api-docs.deepseek.com/quick_start/pricing/",
+    "compatibilitySource": "https://api-docs.deepseek.com/quick_start/agent_integrations/claude_code/",
+    "conservativeUsage": {
+      "input": 36850,
+      "output": 873
+    },
+    "usagePeakUpperBoundUsd": 0.0121026,
+    "cliReportedCostUsd": 0.073019,
+    "invoiceVerified": false,
+    "note": "Reservations, peak-rate usage ceiling and client cost estimate are distinct; API round trips are not isolated inference time."
+  },
+  "shutdown": {
+    "remainingOwnedProcesses": 0,
+    "events": [
+      {
+        "event": "client-eof"
+      },
+      {
+        "event": "server-exit",
+        "code": 0,
+        "signal": null
+      }
+    ]
+  },
+  "hashes": {
+    "src/ssrf.ts": "13ab296f31799d03342893ac70f8ef3f3ec29ae196eededa163ed05a3cbcfe34",
+    "src/runtime/provider-timing.ts": "a24ed7ad670994e655d7e484dbe1b3ffafa28a67b3ed83cd37bb0365aaf97a3a",
+    "src/security/guarded-fetch.ts": "6045d664fbd424789c2af9d900ccffb6be0ef5b56abd854c59990ee0c49d30a8",
+    "src/security/guarded-lookup.ts": "33cfa8eb4f64f83f913813bf47a3d6889778462e2871b041dbb5498d4208ea95",
+    "src/providers/shared.ts": "c1441ac6d81e30eb1955783c0a8a6158b7152a7549b6592688f4a7e50233d042",
+    "src/providers/bing.ts": "843e27ff56c511ca5259d794f8b41c3fbe92e72ba75587889b465ee9544b1cfa",
+    "src/search/executor.ts": "6fac9484c8595203ec78c9f7d86e6587e96c76a5e49fc91316b568bad8be9c7a",
+    "scripts/client-rpc-timing.mjs": "01407878efc81efab36bf08034959e4cc422543eec64cbe6d1afb4be3a748fae",
+    "scripts/trace-stdio.mjs": "87dbfb855e8743a5cdd84f158ef18f6e7d59ba58aa97ca70e5e0659ba7516ba1",
+    "scripts/qualification-live-server.mjs": "a3e566a8d90709ed579872a0edffb6c81e4787deee37fbe54f876e2cdaec5f2e",
+    "src/providers/marginalia.ts": "56d817d2966959a437e70a51261cad5cf81e86c89183c7e9af57df71a46b4b3c",
+    "src/eval/provider-benchmark.ts": "2a95632fc445b4d3d104f4212d5f479f70d446bc08b22d676903a13004943af2",
+    "build/providers/shared.js": "b5cf5301f701e8c6e9152ed5efcc1cc42bad1c2d8c0c629dd7194df46fe30046",
+    "build/providers/marginalia.js": "c956643e34d5133cc2e0cf8cea61d3e7dae978cb88611977dd83e96b3b986f0b",
+    "build/eval/provider-benchmark.js": "96d7b60dede945f77f4971d37d176367aed9380bae857e3963b6f8b6fb2cdd18",
+    "build/ssrf.js": "1f4f0beb55763a3094ba66548958cfddd2188cc693daf5322c01477ed053ad95",
+    "build/runtime/provider-timing.js": "c3868b366ad01c2a23c5931373eddd41c27f945e779aedd2d4c8625280107e47",
+    "build/search/executor.js": "14401f2dbc8b0ede057bce8835e2e520146f90d779c294b265206a05402a8319",
+    "evals/providers/wider-repeat-v1.jsonl": "68cba780ef8de2d3e418986f0cdaef83b83a4e00ec1fd357e7f75b323e0c5c25",
+    "private-qualification-harness/run-deepseek.mjs": "4e8a977f09ad5435afd14884191ace95213d868aa98c02fc9dcfac84bfd318c8",
+    "private-qualification-harness/deepseek-budget.mjs": "5a53dbbfacf2ad112273a065aff81af0f20482241e31a0de49177191f8197196",
+    "private-qualification-harness/deepseek-budget.test.mjs": "9307114498de9db4450e4cfa003d34c0b697510330ab6e4c5107ed888eac6eba"
+  }
+}
