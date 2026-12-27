@@ -2,6 +2,7 @@ import { combineTimeoutSignal, throwIfAborted } from "../runtime/request-context
 import { guardedHttpFetch } from "../security/guarded-fetch.js";
 import { budgetProviderRequest } from "./request-budget.js";
 import { beginProviderPhase, recordProviderTransport } from "../runtime/provider-timing.js";
+import { parseRetryAfterMs, ProviderRateLimitError } from "../security/politeness.js";
 
 export { combineTimeoutSignal };
 
@@ -33,6 +34,17 @@ function isRedirectStatus(status: number): boolean {
   return status >= 300 && status < 400;
 }
 
+/** Discarded streams must not wait for GC or let a stalled cleanup hide the original outcome. */
+function discardResponse(response: Response): void {
+  try {
+    void response.body?.cancel().catch(() => {
+      /* Cancellation is best effort; preserve the original HTTP/redirect/cancellation outcome. */
+    });
+  } catch {
+    /* A locked/errored stream cannot replace the provider failure with a cleanup error. */
+  }
+}
+
 /**
  * Guarded transport for provider requests: outbound URL/DNS policy at socket
  * time, manual redirects revalidated as same-origin (no protocol downgrade),
@@ -55,22 +67,31 @@ export async function fetchProvider(
     return doFetch(current);
   };
   let response = await budgetProviderRequest(dispatch);
-  for (let hop = 0; hop < MAX_PROVIDER_REDIRECTS && isRedirectStatus(response.status); hop += 1) {
-    throwIfAborted(init.signal ?? undefined);
-    const location = response.headers.get("location");
-    await response.body?.cancel();
-    if (!location) throw new Error("provider redirect without a location header");
-    const next = new URL(location, current);
-    const base = new URL(current);
-    const insecureDowngrade = next.protocol === "http:" && !options.allowPrivate;
-    if (next.origin !== base.origin || insecureDowngrade) {
-      throw new Error(`provider redirect blocked: ${next.origin} is cross-origin or insecure`);
+  let ownsResponse = true;
+  try {
+    for (let hop = 0; hop < MAX_PROVIDER_REDIRECTS && isRedirectStatus(response.status); hop += 1) {
+      throwIfAborted(init.signal ?? undefined);
+      const location = response.headers.get("location");
+      if (!location) throw new Error("provider redirect without a location header");
+      const next = new URL(location, current);
+      const base = new URL(current);
+      const insecureDowngrade = next.protocol === "http:" && !options.allowPrivate;
+      if (next.origin !== base.origin || insecureDowngrade) {
+        throw new Error(`provider redirect blocked: ${next.origin} is cross-origin or insecure`);
+      }
+      discardResponse(response);
+      ownsResponse = false;
+      current = next.toString();
+      response = await budgetProviderRequest(dispatch);
+      ownsResponse = true;
     }
-    current = next.toString();
-    response = await budgetProviderRequest(dispatch);
+    if (isRedirectStatus(response.status)) throw new Error("provider redirect limit exceeded");
+    throwIfAborted(init.signal ?? undefined);
+    ownsResponse = false;
+    return response;
+  } finally {
+    if (ownsResponse) discardResponse(response);
   }
-  if (isRedirectStatus(response.status)) throw new Error("provider redirect limit exceeded");
-  return response;
 }
 
 /**
@@ -128,7 +149,12 @@ export async function fetchSearchHtml(
   });
   if (!response.ok) {
     // A block (403/429) or outage must surface as an error, not as "no results".
-    throw new Error(`${provider} returned HTTP ${response.status}`);
+    discardResponse(response);
+    const message = `${provider} returned HTTP ${response.status}`;
+    const retryAfterMs = parseRetryAfterMs(response.headers.get("retry-after"));
+    if ((response.status === 429 || response.status === 503) && retryAfterMs !== null)
+      throw new ProviderRateLimitError(message, retryAfterMs);
+    throw new Error(message);
   }
   return readCapped(response);
 }

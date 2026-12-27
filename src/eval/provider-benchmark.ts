@@ -220,7 +220,7 @@ export async function runProviderBaseline({
 }
 
 function safeBenchmarkError(error: string): string {
-  if (/returned a challenge page$/.test(error)) return "challenge";
+  if (/returned a challenge page$/.test(error) || error === "marginalia served a bot-check page") return "challenge";
   if (/returned an unrecognized response$/.test(error)) return "unrecognized-response";
   const status = /\bHTTP (\d{3})\b/.exec(error)?.[1];
   if (status) return `HTTP ${status}`;
