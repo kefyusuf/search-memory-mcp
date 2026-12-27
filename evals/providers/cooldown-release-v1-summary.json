@@ -1,0 +1,208 @@
+{
+  "issue": 286,
+  "executedCommit": "7b985eed51caa98bc6686b569019a4f010a86f9d",
+  "startedAt": "2026-12-27T18:16:56.351Z",
+  "finishedAt": "2026-12-27T18:18:19.261Z",
+  "overall": {
+    "total": 30,
+    "resultful": 30,
+    "resultfulUnder5s": 30,
+    "p50Ms": 2806,
+    "p95Ms": 4444,
+    "resultfulP95Ms": 4444,
+    "maxMs": 4503,
+    "excludingPacingP95Ms": 1724
+  },
+  "byRepetition": [
+    {
+      "repetition": 1,
+      "total": 10,
+      "resultful": 10,
+      "resultfulUnder5s": 10,
+      "p50Ms": 3078,
+      "p95Ms": 4503,
+      "resultfulP95Ms": 4503,
+      "maxMs": 4503,
+      "excludingPacingP95Ms": 1932
+    },
+    {
+      "repetition": 2,
+      "total": 10,
+      "resultful": 10,
+      "resultfulUnder5s": 10,
+      "p50Ms": 2741,
+      "p95Ms": 3208,
+      "resultfulP95Ms": 3208,
+      "maxMs": 3208,
+      "excludingPacingP95Ms": 1705
+    },
+    {
+      "repetition": 3,
+      "total": 10,
+      "resultful": 10,
+      "resultfulUnder5s": 10,
+      "p50Ms": 2737,
+      "p95Ms": 3196,
+      "resultfulP95Ms": 3196,
+      "maxMs": 3196,
+      "excludingPacingP95Ms": 1687
+    }
+  ],
+  "byQuery": [
+    {
+      "queryId": "q001",
+      "total": 3,
+      "resultful": 3,
+      "resultfulUnder5s": 3,
+      "p50Ms": 2820,
+      "p95Ms": 3441,
+      "resultfulP95Ms": 3441,
+      "maxMs": 3441,
+      "excludingPacingP95Ms": 1932
+    },
+    {
+      "queryId": "q002",
+      "total": 3,
+      "resultful": 3,
+      "resultfulUnder5s": 3,
+      "p50Ms": 1722,
+      "p95Ms": 3344,
+      "resultfulP95Ms": 3344,
+      "maxMs": 3344,
+      "excludingPacingP95Ms": 337
+    },
+    {
+      "queryId": "q003",
+      "total": 3,
+      "resultful": 3,
+      "resultfulUnder5s": 3,
+      "p50Ms": 3208,
+      "p95Ms": 3228,
+      "resultfulP95Ms": 3228,
+      "maxMs": 3228,
+      "excludingPacingP95Ms": 1724
+    },
+    {
+      "queryId": "q004",
+      "total": 3,
+      "resultful": 3,
+      "resultfulUnder5s": 3,
+      "p50Ms": 2741,
+      "p95Ms": 2747,
+      "resultfulP95Ms": 2747,
+      "maxMs": 2747,
+      "excludingPacingP95Ms": 1233
+    },
+    {
+      "queryId": "q005",
+      "total": 3,
+      "resultful": 3,
+      "resultfulUnder5s": 3,
+      "p50Ms": 3078,
+      "p95Ms": 3110,
+      "resultfulP95Ms": 3110,
+      "maxMs": 3110,
+      "excludingPacingP95Ms": 1609
+    },
+    {
+      "queryId": "q006",
+      "total": 3,
+      "resultful": 3,
+      "resultfulUnder5s": 3,
+      "p50Ms": 1713,
+      "p95Ms": 4503,
+      "resultfulP95Ms": 4503,
+      "maxMs": 4503,
+      "excludingPacingP95Ms": 1480
+    },
+    {
+      "queryId": "q007",
+      "total": 3,
+      "resultful": 3,
+      "resultfulUnder5s": 3,
+      "p50Ms": 3118,
+      "p95Ms": 3167,
+      "resultfulP95Ms": 3167,
+      "maxMs": 3167,
+      "excludingPacingP95Ms": 1662
+    },
+    {
+      "queryId": "q008",
+      "total": 3,
+      "resultful": 3,
+      "resultfulUnder5s": 3,
+      "p50Ms": 2216,
+      "p95Ms": 4444,
+      "resultfulP95Ms": 4444,
+      "maxMs": 4444,
+      "excludingPacingP95Ms": 1439
+    },
+    {
+      "queryId": "q009",
+      "total": 3,
+      "resultful": 3,
+      "resultfulUnder5s": 3,
+      "p50Ms": 3084,
+      "p95Ms": 3102,
+      "resultfulP95Ms": 3102,
+      "maxMs": 3102,
+      "excludingPacingP95Ms": 1599
+    },
+    {
+      "queryId": "q010",
+      "total": 3,
+      "resultful": 3,
+      "resultfulUnder5s": 3,
+      "p50Ms": 2730,
+      "p95Ms": 2737,
+      "resultfulP95Ms": 2737,
+      "maxMs": 2737,
+      "excludingPacingP95Ms": 1227
+    }
+  ],
+  "providers": {
+    "duckduckgo": {
+      "records": 30,
+      "calls": 1,
+      "cachedEmpty": 0,
+      "ok": 0,
+      "empty": 0,
+      "error": 1,
+      "backoff": 29,
+      "p50CallMs": 388,
+      "p95CallMs": 388,
+      "maxCallMs": 388
+    },
+    "marginalia": {
+      "records": 30,
+      "calls": 24,
+      "cachedEmpty": 6,
+      "ok": 21,
+      "empty": 9,
+      "error": 0,
+      "backoff": 0,
+      "p50CallMs": 1294,
+      "p95CallMs": 1705,
+      "maxCallMs": 1724
+    },
+    "bing": {
+      "records": 9,
+      "calls": 9,
+      "cachedEmpty": 0,
+      "ok": 9,
+      "empty": 0,
+      "error": 0,
+      "backoff": 0,
+      "p50CallMs": 218,
+      "p95CallMs": 707,
+      "maxCallMs": 707
+    }
+  },
+  "network": {
+    "requests": 54,
+    "rejected": 0,
+    "failures": 0,
+    "peakConcurrency": 1
+  },
+  "slowObservations": []
+}

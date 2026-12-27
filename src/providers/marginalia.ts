@@ -4,6 +4,7 @@ import type { SearchResultItem } from "../cache/types.js";
 import { InvocationError, throwIfAborted } from "../runtime/request-context.js";
 import { fetchSearchHtml } from "./shared.js";
 import { measureProviderPhase, measureProviderPhaseSync } from "../runtime/provider-timing.js";
+import { ProviderChallengeError } from "./base.js";
 
 const MARGINALIA_ORIGIN = "https://marginalia-search.com";
 const MAX_WAIT_MS = 5_000;
@@ -86,7 +87,11 @@ export async function searchMarginalia(
       await measureProviderPhase("waitMs", () => sleep(wait.waitMs));
       throwIfAborted(signal);
       html = await fetchPage(wait.continueUrl, locale, signal);
-      if (readWaitPage(html)) throw new Error("marginalia served a bot-check page");
+      if (readWaitPage(html)) {
+        const challenge = new ProviderChallengeError("marginalia");
+        challenge.message = "marginalia served a bot-check page";
+        throw challenge;
+      }
     }
 
     throwIfAborted(signal);
