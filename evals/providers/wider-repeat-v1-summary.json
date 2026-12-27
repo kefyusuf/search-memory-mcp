@@ -1,0 +1,664 @@
+{
+  "analysisVersion": 1,
+  "receiptSha256": "490123f2a28f528fa6eb668d7776c6d720eb5ee741ea72e6a83feb444c92892e",
+  "corpusSha256": "68cba780ef8de2d3e418986f0cdaef83b83a4e00ec1fd357e7f75b323e0c5c25",
+  "thresholdMs": 5000,
+  "comparison": "strictly less than",
+  "primaryNumerator": "resultCount > 0 and full durationMs < 5000",
+  "primaryDenominator": "all planned logical observations, including empty/error outcomes",
+  "percentileMethod": "nearest rank, ceil(n*p); null when no samples",
+  "pooled": {
+    "observations": 30,
+    "resultful": 30,
+    "resultless": 0,
+    "allOutcomesStrictlyUnder5s": 20,
+    "allOutcomesUnder5sRate": 0.6666666666666666,
+    "resultfulStrictlyUnder5s": 20,
+    "resultfulUnder5sRateAllObservations": 0.6666666666666666,
+    "under5sRateConditionalOnResultful": 0.6666666666666666,
+    "fastButResultless": 0,
+    "outcomes": {
+      "recovered-error": 30
+    },
+    "allRunLatencyIncludingPacing": {
+      "samples": 30,
+      "minMs": 2640,
+      "p50Ms": 4147,
+      "p95Ms": 7787,
+      "maxMs": 9638
+    },
+    "resultfulLatencyIncludingPacing": {
+      "samples": 30,
+      "minMs": 2640,
+      "p50Ms": 4147,
+      "p95Ms": 7787,
+      "maxMs": 9638
+    },
+    "resultfulLatencyExcludingPacing": {
+      "samples": 30,
+      "minMs": 1130,
+      "p50Ms": 2339,
+      "p95Ms": 6275,
+      "maxMs": 6605
+    }
+  },
+  "perRepetition": [
+    {
+      "repetition": 1,
+      "observations": 10,
+      "resultful": 10,
+      "resultless": 0,
+      "allOutcomesStrictlyUnder5s": 8,
+      "allOutcomesUnder5sRate": 0.8,
+      "resultfulStrictlyUnder5s": 8,
+      "resultfulUnder5sRateAllObservations": 0.8,
+      "under5sRateConditionalOnResultful": 0.8,
+      "fastButResultless": 0,
+      "outcomes": {
+        "recovered-error": 10
+      },
+      "allRunLatencyIncludingPacing": {
+        "samples": 10,
+        "minMs": 2851,
+        "p50Ms": 3864,
+        "p95Ms": 5662,
+        "maxMs": 5662
+      },
+      "resultfulLatencyIncludingPacing": {
+        "samples": 10,
+        "minMs": 2851,
+        "p50Ms": 3864,
+        "p95Ms": 5662,
+        "maxMs": 5662
+      },
+      "resultfulLatencyExcludingPacing": {
+        "samples": 10,
+        "minMs": 1339,
+        "p50Ms": 2277,
+        "p95Ms": 2675,
+        "maxMs": 2675
+      }
+    },
+    {
+      "repetition": 2,
+      "observations": 10,
+      "resultful": 10,
+      "resultless": 0,
+      "allOutcomesStrictlyUnder5s": 7,
+      "allOutcomesUnder5sRate": 0.7,
+      "resultfulStrictlyUnder5s": 7,
+      "resultfulUnder5sRateAllObservations": 0.7,
+      "under5sRateConditionalOnResultful": 0.7,
+      "fastButResultless": 0,
+      "outcomes": {
+        "recovered-error": 10
+      },
+      "allRunLatencyIncludingPacing": {
+        "samples": 10,
+        "minMs": 3078,
+        "p50Ms": 4258,
+        "p95Ms": 5570,
+        "maxMs": 5570
+      },
+      "resultfulLatencyIncludingPacing": {
+        "samples": 10,
+        "minMs": 3078,
+        "p50Ms": 4258,
+        "p95Ms": 5570,
+        "maxMs": 5570
+      },
+      "resultfulLatencyExcludingPacing": {
+        "samples": 10,
+        "minMs": 1573,
+        "p50Ms": 1962,
+        "p95Ms": 3759,
+        "maxMs": 3759
+      }
+    },
+    {
+      "repetition": 3,
+      "observations": 10,
+      "resultful": 10,
+      "resultless": 0,
+      "allOutcomesStrictlyUnder5s": 5,
+      "allOutcomesUnder5sRate": 0.5,
+      "resultfulStrictlyUnder5s": 5,
+      "resultfulUnder5sRateAllObservations": 0.5,
+      "under5sRateConditionalOnResultful": 0.5,
+      "fastButResultless": 0,
+      "outcomes": {
+        "recovered-error": 10
+      },
+      "allRunLatencyIncludingPacing": {
+        "samples": 10,
+        "minMs": 2640,
+        "p50Ms": 4117,
+        "p95Ms": 9638,
+        "maxMs": 9638
+      },
+      "resultfulLatencyIncludingPacing": {
+        "samples": 10,
+        "minMs": 2640,
+        "p50Ms": 4117,
+        "p95Ms": 9638,
+        "maxMs": 9638
+      },
+      "resultfulLatencyExcludingPacing": {
+        "samples": 10,
+        "minMs": 1130,
+        "p50Ms": 2363,
+        "p95Ms": 6605,
+        "maxMs": 6605
+      }
+    }
+  ],
+  "perQuery": [
+    {
+      "queryId": "q001",
+      "language": "en",
+      "intent": "technical",
+      "observations": 3,
+      "resultful": 3,
+      "resultless": 0,
+      "allOutcomesStrictlyUnder5s": 3,
+      "allOutcomesUnder5sRate": 1.0,
+      "resultfulStrictlyUnder5s": 3,
+      "resultfulUnder5sRateAllObservations": 1.0,
+      "under5sRateConditionalOnResultful": 1.0,
+      "fastButResultless": 0,
+      "outcomes": {
+        "recovered-error": 3
+      },
+      "allRunLatencyIncludingPacing": {
+        "samples": 3,
+        "minMs": 3254,
+        "p50Ms": 3446,
+        "p95Ms": 4188,
+        "maxMs": 4188
+      },
+      "resultfulLatencyIncludingPacing": {
+        "samples": 3,
+        "minMs": 3254,
+        "p50Ms": 3446,
+        "p95Ms": 4188,
+        "maxMs": 4188
+      },
+      "resultfulLatencyExcludingPacing": {
+        "samples": 3,
+        "minMs": 1744,
+        "p50Ms": 1933,
+        "p95Ms": 2675,
+        "maxMs": 2675
+      }
+    },
+    {
+      "queryId": "q002",
+      "language": "tr",
+      "intent": "technical",
+      "observations": 3,
+      "resultful": 3,
+      "resultless": 0,
+      "allOutcomesStrictlyUnder5s": 1,
+      "allOutcomesUnder5sRate": 0.3333333333333333,
+      "resultfulStrictlyUnder5s": 1,
+      "resultfulUnder5sRateAllObservations": 0.3333333333333333,
+      "under5sRateConditionalOnResultful": 0.3333333333333333,
+      "fastButResultless": 0,
+      "outcomes": {
+        "recovered-error": 3
+      },
+      "allRunLatencyIncludingPacing": {
+        "samples": 3,
+        "minMs": 4809,
+        "p50Ms": 5570,
+        "p95Ms": 5682,
+        "maxMs": 5682
+      },
+      "resultfulLatencyIncludingPacing": {
+        "samples": 3,
+        "minMs": 4809,
+        "p50Ms": 5570,
+        "p95Ms": 5682,
+        "maxMs": 5682
+      },
+      "resultfulLatencyExcludingPacing": {
+        "samples": 3,
+        "minMs": 1793,
+        "p50Ms": 2558,
+        "p95Ms": 2662,
+        "maxMs": 2662
+      }
+    },
+    {
+      "queryId": "q003",
+      "language": "en",
+      "intent": "news",
+      "observations": 3,
+      "resultful": 3,
+      "resultless": 0,
+      "allOutcomesStrictlyUnder5s": 3,
+      "allOutcomesUnder5sRate": 1.0,
+      "resultfulStrictlyUnder5s": 3,
+      "resultfulUnder5sRateAllObservations": 1.0,
+      "under5sRateConditionalOnResultful": 1.0,
+      "fastButResultless": 0,
+      "outcomes": {
+        "recovered-error": 3
+      },
+      "allRunLatencyIncludingPacing": {
+        "samples": 3,
+        "minMs": 3533,
+        "p50Ms": 4117,
+        "p95Ms": 4617,
+        "maxMs": 4617
+      },
+      "resultfulLatencyIncludingPacing": {
+        "samples": 3,
+        "minMs": 3533,
+        "p50Ms": 4117,
+        "p95Ms": 4617,
+        "maxMs": 4617
+      },
+      "resultfulLatencyExcludingPacing": {
+        "samples": 3,
+        "minMs": 2020,
+        "p50Ms": 2605,
+        "p95Ms": 3109,
+        "maxMs": 3109
+      }
+    },
+    {
+      "queryId": "q004",
+      "language": "tr",
+      "intent": "news",
+      "observations": 3,
+      "resultful": 3,
+      "resultless": 0,
+      "allOutcomesStrictlyUnder5s": 3,
+      "allOutcomesUnder5sRate": 1.0,
+      "resultfulStrictlyUnder5s": 3,
+      "resultfulUnder5sRateAllObservations": 1.0,
+      "under5sRateConditionalOnResultful": 1.0,
+      "fastButResultless": 0,
+      "outcomes": {
+        "recovered-error": 3
+      },
+      "allRunLatencyIncludingPacing": {
+        "samples": 3,
+        "minMs": 2851,
+        "p50Ms": 3299,
+        "p95Ms": 3674,
+        "maxMs": 3674
+      },
+      "resultfulLatencyIncludingPacing": {
+        "samples": 3,
+        "minMs": 2851,
+        "p50Ms": 3299,
+        "p95Ms": 3674,
+        "maxMs": 3674
+      },
+      "resultfulLatencyExcludingPacing": {
+        "samples": 3,
+        "minMs": 1339,
+        "p50Ms": 1785,
+        "p95Ms": 2160,
+        "maxMs": 2160
+      }
+    },
+    {
+      "queryId": "q005",
+      "language": "en",
+      "intent": "research",
+      "observations": 3,
+      "resultful": 3,
+      "resultless": 0,
+      "allOutcomesStrictlyUnder5s": 3,
+      "allOutcomesUnder5sRate": 1.0,
+      "resultfulStrictlyUnder5s": 3,
+      "resultfulUnder5sRateAllObservations": 1.0,
+      "under5sRateConditionalOnResultful": 1.0,
+      "fastButResultless": 0,
+      "outcomes": {
+        "recovered-error": 3
+      },
+      "allRunLatencyIncludingPacing": {
+        "samples": 3,
+        "minMs": 2640,
+        "p50Ms": 3078,
+        "p95Ms": 3864,
+        "maxMs": 3864
+      },
+      "resultfulLatencyIncludingPacing": {
+        "samples": 3,
+        "minMs": 2640,
+        "p50Ms": 3078,
+        "p95Ms": 3864,
+        "maxMs": 3864
+      },
+      "resultfulLatencyExcludingPacing": {
+        "samples": 3,
+        "minMs": 1130,
+        "p50Ms": 1573,
+        "p95Ms": 2349,
+        "maxMs": 2349
+      }
+    },
+    {
+      "queryId": "q006",
+      "language": "tr",
+      "intent": "commercial",
+      "observations": 3,
+      "resultful": 3,
+      "resultless": 0,
+      "allOutcomesStrictlyUnder5s": 1,
+      "allOutcomesUnder5sRate": 0.3333333333333333,
+      "resultfulStrictlyUnder5s": 1,
+      "resultfulUnder5sRateAllObservations": 0.3333333333333333,
+      "under5sRateConditionalOnResultful": 0.3333333333333333,
+      "fastButResultless": 0,
+      "outcomes": {
+        "recovered-error": 3
+      },
+      "allRunLatencyIncludingPacing": {
+        "samples": 3,
+        "minMs": 4600,
+        "p50Ms": 5389,
+        "p95Ms": 5662,
+        "maxMs": 5662
+      },
+      "resultfulLatencyIncludingPacing": {
+        "samples": 3,
+        "minMs": 4600,
+        "p50Ms": 5389,
+        "p95Ms": 5662,
+        "maxMs": 5662
+      },
+      "resultfulLatencyExcludingPacing": {
+        "samples": 3,
+        "minMs": 1574,
+        "p50Ms": 2363,
+        "p95Ms": 2645,
+        "maxMs": 2645
+      }
+    },
+    {
+      "queryId": "q007",
+      "language": "en",
+      "intent": "shopping",
+      "observations": 3,
+      "resultful": 3,
+      "resultless": 0,
+      "allOutcomesStrictlyUnder5s": 2,
+      "allOutcomesUnder5sRate": 0.6666666666666666,
+      "resultfulStrictlyUnder5s": 2,
+      "resultfulUnder5sRateAllObservations": 0.6666666666666666,
+      "under5sRateConditionalOnResultful": 0.6666666666666666,
+      "fastButResultless": 0,
+      "outcomes": {
+        "recovered-error": 3
+      },
+      "allRunLatencyIncludingPacing": {
+        "samples": 3,
+        "minMs": 2762,
+        "p50Ms": 3780,
+        "p95Ms": 5273,
+        "maxMs": 5273
+      },
+      "resultfulLatencyIncludingPacing": {
+        "samples": 3,
+        "minMs": 2762,
+        "p50Ms": 3780,
+        "p95Ms": 5273,
+        "maxMs": 5273
+      },
+      "resultfulLatencyExcludingPacing": {
+        "samples": 3,
+        "minMs": 1251,
+        "p50Ms": 2277,
+        "p95Ms": 3759,
+        "maxMs": 3759
+      }
+    },
+    {
+      "queryId": "q008",
+      "language": "tr",
+      "intent": "local",
+      "observations": 3,
+      "resultful": 3,
+      "resultless": 0,
+      "allOutcomesStrictlyUnder5s": 0,
+      "allOutcomesUnder5sRate": 0.0,
+      "resultfulStrictlyUnder5s": 0,
+      "resultfulUnder5sRateAllObservations": 0.0,
+      "under5sRateConditionalOnResultful": 0.0,
+      "fastButResultless": 0,
+      "outcomes": {
+        "recovered-error": 3
+      },
+      "allRunLatencyIncludingPacing": {
+        "samples": 3,
+        "minMs": 5348,
+        "p50Ms": 5364,
+        "p95Ms": 5915,
+        "maxMs": 5915
+      },
+      "resultfulLatencyIncludingPacing": {
+        "samples": 3,
+        "minMs": 5348,
+        "p50Ms": 5364,
+        "p95Ms": 5915,
+        "maxMs": 5915
+      },
+      "resultfulLatencyExcludingPacing": {
+        "samples": 3,
+        "minMs": 2339,
+        "p50Ms": 2341,
+        "p95Ms": 2890,
+        "maxMs": 2890
+      }
+    },
+    {
+      "queryId": "q009",
+      "language": "en",
+      "intent": "navigational",
+      "observations": 3,
+      "resultful": 3,
+      "resultless": 0,
+      "allOutcomesStrictlyUnder5s": 2,
+      "allOutcomesUnder5sRate": 0.6666666666666666,
+      "resultfulStrictlyUnder5s": 2,
+      "resultfulUnder5sRateAllObservations": 0.6666666666666666,
+      "under5sRateConditionalOnResultful": 0.6666666666666666,
+      "fastButResultless": 0,
+      "outcomes": {
+        "recovered-error": 3
+      },
+      "allRunLatencyIncludingPacing": {
+        "samples": 3,
+        "minMs": 3483,
+        "p50Ms": 4147,
+        "p95Ms": 7787,
+        "maxMs": 7787
+      },
+      "resultfulLatencyIncludingPacing": {
+        "samples": 3,
+        "minMs": 3483,
+        "p50Ms": 4147,
+        "p95Ms": 7787,
+        "maxMs": 7787
+      },
+      "resultfulLatencyExcludingPacing": {
+        "samples": 3,
+        "minMs": 1962,
+        "p50Ms": 2635,
+        "p95Ms": 6275,
+        "maxMs": 6275
+      }
+    },
+    {
+      "queryId": "q010",
+      "language": "tr",
+      "intent": "general",
+      "observations": 3,
+      "resultful": 3,
+      "resultless": 0,
+      "allOutcomesStrictlyUnder5s": 2,
+      "allOutcomesUnder5sRate": 0.6666666666666666,
+      "resultfulStrictlyUnder5s": 2,
+      "resultfulUnder5sRateAllObservations": 0.6666666666666666,
+      "under5sRateConditionalOnResultful": 0.6666666666666666,
+      "fastButResultless": 0,
+      "outcomes": {
+        "recovered-error": 3
+      },
+      "allRunLatencyIncludingPacing": {
+        "samples": 3,
+        "minMs": 2940,
+        "p50Ms": 4258,
+        "p95Ms": 9638,
+        "maxMs": 9638
+      },
+      "resultfulLatencyIncludingPacing": {
+        "samples": 3,
+        "minMs": 2940,
+        "p50Ms": 4258,
+        "p95Ms": 9638,
+        "maxMs": 9638
+      },
+      "resultfulLatencyExcludingPacing": {
+        "samples": 3,
+        "minMs": 1429,
+        "p50Ms": 2745,
+        "p95Ms": 6605,
+        "maxMs": 6605
+      }
+    }
+  ],
+  "perLanguage": [
+    {
+      "language": "en",
+      "observations": 15,
+      "resultful": 15,
+      "resultless": 0,
+      "allOutcomesStrictlyUnder5s": 13,
+      "allOutcomesUnder5sRate": 0.8666666666666667,
+      "resultfulStrictlyUnder5s": 13,
+      "resultfulUnder5sRateAllObservations": 0.8666666666666667,
+      "under5sRateConditionalOnResultful": 0.8666666666666667,
+      "fastButResultless": 0,
+      "outcomes": {
+        "recovered-error": 15
+      },
+      "allRunLatencyIncludingPacing": {
+        "samples": 15,
+        "minMs": 2640,
+        "p50Ms": 3780,
+        "p95Ms": 7787,
+        "maxMs": 7787
+      },
+      "resultfulLatencyIncludingPacing": {
+        "samples": 15,
+        "minMs": 2640,
+        "p50Ms": 3780,
+        "p95Ms": 7787,
+        "maxMs": 7787
+      },
+      "resultfulLatencyExcludingPacing": {
+        "samples": 15,
+        "minMs": 1130,
+        "p50Ms": 2277,
+        "p95Ms": 6275,
+        "maxMs": 6275
+      }
+    },
+    {
+      "language": "tr",
+      "observations": 15,
+      "resultful": 15,
+      "resultless": 0,
+      "allOutcomesStrictlyUnder5s": 7,
+      "allOutcomesUnder5sRate": 0.4666666666666667,
+      "resultfulStrictlyUnder5s": 7,
+      "resultfulUnder5sRateAllObservations": 0.4666666666666667,
+      "under5sRateConditionalOnResultful": 0.4666666666666667,
+      "fastButResultless": 0,
+      "outcomes": {
+        "recovered-error": 15
+      },
+      "allRunLatencyIncludingPacing": {
+        "samples": 15,
+        "minMs": 2851,
+        "p50Ms": 5348,
+        "p95Ms": 9638,
+        "maxMs": 9638
+      },
+      "resultfulLatencyIncludingPacing": {
+        "samples": 15,
+        "minMs": 2851,
+        "p50Ms": 5348,
+        "p95Ms": 9638,
+        "maxMs": 9638
+      },
+      "resultfulLatencyExcludingPacing": {
+        "samples": 15,
+        "minMs": 1339,
+        "p50Ms": 2341,
+        "p95Ms": 6605,
+        "maxMs": 6605
+      }
+    }
+  ],
+  "network": {
+    "requests": 69,
+    "rejected": 0,
+    "failures": 0,
+    "peakConcurrency": 1
+  },
+  "providerSummary": [
+    {
+      "provider": "bing",
+      "attempts": 9,
+      "ok": 9,
+      "empty": 0,
+      "error": 0,
+      "backoff": 0,
+      "successRate": 1,
+      "p50Ms": 625,
+      "p95Ms": 1079,
+      "avgResults": 10,
+      "topErrors": []
+    },
+    {
+      "provider": "duckduckgo",
+      "attempts": 30,
+      "ok": 0,
+      "empty": 0,
+      "error": 2,
+      "backoff": 28,
+      "successRate": 0,
+      "p50Ms": 0,
+      "p95Ms": 838,
+      "avgResults": 0,
+      "topErrors": [
+        {
+          "error": "challenge",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "provider": "marginalia",
+      "attempts": 30,
+      "ok": 21,
+      "empty": 9,
+      "error": 0,
+      "backoff": 0,
+      "successRate": 0.7,
+      "p50Ms": 1916,
+      "p95Ms": 4010,
+      "avgResults": 5.6,
+      "topErrors": []
+    }
+  ],
+  "scope": "Descriptive correlated fixed-panel observations in one process; no confidence/forecast/SLA or judged relevance claim"
+}

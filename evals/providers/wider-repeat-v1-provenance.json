@@ -1,0 +1,50 @@
+{
+  "provenanceVersion": 1,
+  "recordedAt": "2026-12-27T10:53:12.668045+00:00",
+  "testedImplementationCommit": "35ce33ed1f893fb5d6adc83f5d14ab8289ee63bd",
+  "runtime": {
+    "node": "v24.22.0",
+    "platform": "win32",
+    "architecture": "x64"
+  },
+  "panelSelection": {
+    "sourceFile": "evals/providers/queries-p1-04-50.jsonl",
+    "sourceSha256": "8bf457a805d641106ef274c8fdd422a82efadcfa0bc3e9b465df0f2f11da5666",
+    "oneBasedSourceRows": [1, 11, 14, 21, 22, 34, 35, 44, 45, 50],
+    "selectionFixedBeforeExecution": true,
+    "panelFile": "evals/providers/wider-repeat-v1.jsonl",
+    "panelSha256": "68cba780ef8de2d3e418986f0cdaef83b83a4e00ec1fd357e7f75b323e0c5c25",
+    "languages": {
+      "en": 5,
+      "tr": 5
+    },
+    "categories": 8
+  },
+  "design": {
+    "repetitions": 3,
+    "logicalObservations": 30,
+    "providerOrder": ["duckduckgo", "marginalia", "bing"],
+    "maxHttpRequests": 100,
+    "concurrency": 1,
+    "delayMs": 1500,
+    "state": "One process and one health tracker across repetitions; no restart/reset or selected retries"
+  },
+  "artifacts": {
+    "evals/providers/wider-repeat-v1-fallback.json": "490123f2a28f528fa6eb668d7776c6d720eb5ee741ea72e6a83feb444c92892e",
+    "evals/providers/wider-repeat-v1-summary.json": "46e269a59404f3a82355c1753c10b02c72e2e853082f7cce788db09ddf4fab52"
+  },
+  "supplementalImplementation": {
+    "basis": "Recorded after execution from unchanged build; implementation files not rebuilt or edited after the live run",
+    "sha256": {
+      "build/search-utils.js": "d0d02fc70c0b533e21b4585580ec7ef811ced0036df28eb04a83828fed372457",
+      "build/providers/html-outcome.js": "68c42b3e6eeb0113a88ae9bf03ad47a983a51bc66fcedfc830d164d463b89ced",
+      "build/providers/duckduckgo.js": "c23e5bb00566b3a6237e92c62b545e6f26e775f6f92fb01de49763ef4f39d492",
+      "build/providers/bing.js": "984571026bab503edfa78383e75ccfb2f7c4579698373990cb7df43a3a2a83e1",
+      "build/providers/marginalia.js": "c32631850f29094cdb5141c6f5f4658de9e9e816bd2a93a5e77f6d20835779f7",
+      "build/providers/base.js": "fa14d066a8fe0229424ef023db6eda785a4af8ef9e7d6a96ca265d8d5ab1bfea",
+      "build/providers/health.js": "0e06099c08eabe8557b7bb7ffe030fb553dda6c9fdcf105e685131a53005d25f",
+      "build/providers/registry.js": "26d904b4ce351e1eca3fe9846034d671fdeebddc1ba8d69effb61daf75c82b2b",
+      "build/search/executor.js": "29f18a196c27aa95a33a31c79b43e0516ea65c8a7d1b5c29649dc1e853572684"
+    }
+  }
+}
