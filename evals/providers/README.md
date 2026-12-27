@@ -4,6 +4,8 @@ Issue #260 extends `benchmark:providers`, the existing provider executor, attemp
 
 ## Reproduce
 
+Benchmark fixture language labels now use the [explicit #270 contract and version-2 locale metadata](locale-labels-v2.md): `en`, `tr`, `de`, `fr`, `es`, `it`, `pt`, `nl` plus their documented detector-label aliases. Explicit labels override heuristics; omitted labels retain heuristic resolution. Unsupported/empty labels fail before provider calls. Attempts/runs export the resolved language, market, Accept-Language and resolution source; the CLI prints an ID-only locale summary. Historical receipts remain unchanged and do not gain retrospective regional qualification.
+
 Build first, then select the providers explicitly. The versioned public corpus `baseline-v1.jsonl` has three English/Turkish queries. Reports identify selected rows by ordinal IDs and the complete corpus SHA-256 rather than copying queries or local paths.
 
 ```powershell
