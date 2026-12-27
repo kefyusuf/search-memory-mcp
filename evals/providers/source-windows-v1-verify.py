@@ -4,11 +4,13 @@ import hashlib
 import importlib.util
 import json
 import math
+import sys
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("analysis", Path(__file__).with_name("source-windows-v1-analyze.py"))
 analysis = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(analysis)
