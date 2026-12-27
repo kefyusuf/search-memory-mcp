@@ -6,6 +6,7 @@ import { fetchSearchHtml } from "./shared.js";
 
 const MARGINALIA_ORIGIN = "https://marginalia-search.com";
 const MAX_WAIT_MS = 5_000;
+const TOTAL_BUDGET_MS = 2_500;
 
 type WaitPage = { continueUrl: string; waitMs: number };
 
@@ -60,19 +61,42 @@ export async function searchMarginalia(
   optionsOrSignal: AbortSignal | { sleep?: (ms: number) => Promise<void>; signal?: AbortSignal } = {},
 ): Promise<SearchResultItem[]> {
   const isSignal = optionsOrSignal instanceof AbortSignal;
-  const signal = isSignal ? optionsOrSignal : optionsOrSignal.signal;
+  const callerSignal = isSignal ? optionsOrSignal : optionsOrSignal.signal;
+  throwIfAborted(callerSignal);
+  const controller = new AbortController();
+  const signal = callerSignal ? AbortSignal.any([callerSignal, controller.signal]) : controller.signal;
+  const startedAt = performance.now();
+  const budgetError = () => new Error(`marginalia exceeded ${TOTAL_BUDGET_MS} ms budget`);
+  const timer = setTimeout(() => controller.abort(budgetError()), TOTAL_BUDGET_MS);
   const sleep = isSignal
     ? (ms: number) => abortableSleep(ms, signal)
     : (optionsOrSignal.sleep ?? ((ms: number) => abortableSleep(ms, signal)));
-  let html = await fetchPage(`https://marginalia-search.com/search?query=${encodeURIComponent(query)}`, locale, signal);
+  try {
+    let html = await fetchPage(
+      `https://marginalia-search.com/search?query=${encodeURIComponent(query)}`,
+      locale,
+      signal,
+    );
 
-  const wait = readWaitPage(html);
-  if (wait) {
-    await sleep(wait.waitMs);
+    const wait = readWaitPage(html);
+    if (wait) {
+      // Respect the upstream delay; abandon this attempt instead of fetching early.
+      if (wait.waitMs >= TOTAL_BUDGET_MS - (performance.now() - startedAt)) throw budgetError();
+      await sleep(wait.waitMs);
+      throwIfAborted(signal);
+      html = await fetchPage(wait.continueUrl, locale, signal);
+      if (readWaitPage(html)) throw new Error("marginalia served a bot-check page");
+    }
+
     throwIfAborted(signal);
-    html = await fetchPage(wait.continueUrl, locale, signal);
-    if (readWaitPage(html)) throw new Error("marginalia served a bot-check page");
+    const results = parseMarginaliaResults(html);
+    if (performance.now() - startedAt >= TOTAL_BUDGET_MS) throw budgetError();
+    return results;
+  } catch (error) {
+    throwIfAborted(callerSignal);
+    if (controller.signal.aborted) throw budgetError();
+    throw error;
+  } finally {
+    clearTimeout(timer);
   }
-
-  return parseMarginaliaResults(html);
 }
