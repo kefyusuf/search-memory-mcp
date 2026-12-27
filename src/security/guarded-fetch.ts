@@ -46,7 +46,28 @@ export function createGuardedHttpFetcher(
   createdAgents.push(httpAgent);
 
   return async (url: string, init: RequestInit = {}): Promise<Response> => {
-    const validation = await validatePublicHttpUrl(url);
+    const signal = init.signal;
+    signal?.throwIfAborted();
+    // Platform DNS promises cannot be cancelled individually. Stop awaiting
+    // validation on abort; late completion must never proceed to HTTP dispatch.
+    const validation = await new Promise<Awaited<ReturnType<typeof validatePublicHttpUrl>>>((resolve, reject) => {
+      const onAbort = () => {
+        signal?.removeEventListener("abort", onAbort);
+        reject(signal?.reason);
+      };
+      signal?.addEventListener("abort", onAbort, { once: true });
+      validatePublicHttpUrl(url).then(
+        (value) => {
+          signal?.removeEventListener("abort", onAbort);
+          resolve(value);
+        },
+        (error) => {
+          signal?.removeEventListener("abort", onAbort);
+          reject(error);
+        },
+      );
+    });
+    signal?.throwIfAborted();
     if (!validation.ok) throw new BlockedFetchUrlError();
 
     // DNS lookup is bypassed for IP literals. Apply the same peer-address
