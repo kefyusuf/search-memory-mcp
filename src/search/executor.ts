@@ -113,6 +113,7 @@ async function runProvider(
   healthTracker: ProviderHealthTracker,
   onAttempt?: ProviderAttemptListener,
   signal?: AbortSignal,
+  onChallenge?: () => void,
 ): Promise<SearchResultItem[]> {
   throwIfAborted(signal);
   const startedAt = Date.now();
@@ -175,6 +176,7 @@ async function runProvider(
     }
     if (error instanceof ProviderChallengeError) {
       healthTracker.recordChallenge(provider.name);
+      onChallenge?.();
     } else if (error instanceof ProviderRateLimitError) {
       healthTracker.recordRateLimit(provider.name, error.retryAfterMs);
     } else {
@@ -207,10 +209,35 @@ export async function executeProviderSearch({
       ...providers.filter((provider) => !deferred.has(provider)),
       ...providers.filter((provider) => deferred.has(provider)),
     ];
-    for (const provider of ordered) {
+    let ddgChallenged = false;
+    while (ordered.length > 0) {
       throwIfAborted(signal);
+      const provider = ordered.shift();
+      if (!provider) break;
+      if (
+        ddgChallenged &&
+        provider.name === "marginalia" &&
+        !deferred.has(provider) &&
+        healthTracker.getSnapshot(provider.name).state === "closed" &&
+        !provider.hasCachedEmpty?.(query, locale)
+      ) {
+        const bingIndex = ordered.findIndex(
+          (candidate) =>
+            candidate.name === "bing" &&
+            !deferred.has(candidate) &&
+            healthTracker.getSnapshot(candidate.name).state === "closed",
+        );
+        if (bingIndex !== -1) {
+          // After a confirmed DDG block, try healthy Bing before paying a second
+          // provider's wait. Keep Marginalia available if alternatives fail/filter out.
+          ordered.splice(bingIndex + 1, 0, provider);
+          continue;
+        }
+      }
       const results = applyResultFilter(
-        await runProvider(provider, query, locale, healthTracker, onAttempt, signal),
+        await runProvider(provider, query, locale, healthTracker, onAttempt, signal, () => {
+          if (provider.name === "duckduckgo") ddgChallenged = true;
+        }),
         resultFilter,
       );
       if (results.length > 0) return results;
