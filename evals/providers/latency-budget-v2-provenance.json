@@ -1,0 +1,27 @@
+{
+  "issue": 280,
+  "executedCommit": "9d5dbf0b8d92ebe3e87d142a8c3d20bbf842159e",
+  "comparisonCommit": "35ce33ed1f893fb5d6adc83f5d14ab8289ee63bd",
+  "prespecifiedPanel": "evals/providers/wider-repeat-v1.jsonl",
+  "thresholdMs": 5000,
+  "strictThreshold": true,
+  "repeats": 3,
+  "delayMs": 1500,
+  "maxHttpRequests": 100,
+  "concurrency": 1,
+  "selection": "Unchanged ten-query panel from issue #278; one live invocation; no discarded or rerun observation.",
+  "hashes": {
+    "evals/providers/wider-repeat-v1.jsonl": "68cba780ef8de2d3e418986f0cdaef83b83a4e00ec1fd357e7f75b323e0c5c25",
+    "evals/providers/latency-budget-v2-fallback.json": "47948535a2a2598276407266e73a25cfe6c9d7c85a34acd3ca51a82d9eb12848",
+    "evals/providers/latency-budget-v2-summary.json": "12f26471d864b7c9829bb6363880444a0091be532bebe194deb8fe4202a2b1b4",
+    "src/providers/marginalia.ts": "14952965be37765ea2739208f2ae0085076276b4fe69951a1134dc652149c5a5",
+    "src/search/executor.ts": "d6238cc527d9bff3d4d5a10b0caf04630ca6a46a8b28255802ea412d413ac96b",
+    "build/providers/marginalia.js": "defece85406e04f962a11a7519cdd7a76ace6040bb9d41bc725d236db87691af",
+    "build/search/executor.js": "f6b4a873dcc196f23713907a3b58553c7af5c019fc88fd1e64a60e4ae55ca0f8",
+    "src/security/guarded-fetch.ts": "18f3e66809a99b8764066d4d5171ffac6a0210ebe4b70a6a391feb83d279f9ac",
+    "build/security/guarded-fetch.js": "4b1c7f09e0c357db37187eb00f99bc0284761bb8bdc40cc091c2c3536e3b3d8c",
+    "build/providers/health.js": "0e06099c08eabe8557b7bb7ffe030fb553dda6c9fdcf105e685131a53005d25f",
+    "build/providers/html-outcome.js": "68c42b3e6eeb0113a88ae9bf03ad47a983a51bc66fcedfc830d164d463b89ced",
+    "build/search-utils.js": "d0d02fc70c0b533e21b4585580ec7ef811ced0036df28eb04a83828fed372457"
+  }
+}

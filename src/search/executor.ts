@@ -176,7 +176,16 @@ export async function executeProviderSearch({
 }: ExecuteProviderSearchOptions): Promise<SearchResultItem[]> {
   throwIfAborted(signal);
   if (strategy === "fallback") {
-    for (const provider of providers) {
+    // Recover on demand after healthy alternatives, so an expired cooldown does
+    // not put a previously blocked provider back on the foreground critical path.
+    const deferred = new Set(
+      providers.filter((provider) => healthTracker.getSnapshot(provider.name).state === "half-open"),
+    );
+    const ordered = [
+      ...providers.filter((provider) => !deferred.has(provider)),
+      ...providers.filter((provider) => deferred.has(provider)),
+    ];
+    for (const provider of ordered) {
       throwIfAborted(signal);
       const results = applyResultFilter(
         await runProvider(provider, query, locale, healthTracker, onAttempt, signal),

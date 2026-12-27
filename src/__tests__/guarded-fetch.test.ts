@@ -3,6 +3,9 @@ import { promises as dns, type lookup as systemLookup, type LookupAddress } from
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Agent } from "undici";
+import { searchMarginalia } from "../providers/marginalia.js";
+import { fetchProvider } from "../providers/shared.js";
+import { withProviderRequestBudget } from "../providers/request-budget.js";
 import {
   BlockedFetchUrlError,
   createGuardedHttpFetcher,
@@ -26,7 +29,33 @@ describe("guarded outbound HTTP fetch", () => {
     vi.spyOn(dns, "resolve6").mockResolvedValue([] as never);
   });
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it("enforces Marginalia's real precheck deadline and releases the sequential HTTP budget", async () => {
+    vi.useFakeTimers();
+    let complete!: (addresses: string[]) => void;
+    vi.mocked(dns.resolve4).mockImplementationOnce(
+      () =>
+        new Promise<string[]>((resolve) => {
+          complete = resolve;
+        }) as never,
+    );
+    undiciFetchMock.mockResolvedValue(new Response("synthetic"));
+    const pending = withProviderRequestBudget(2, async () => {
+      await expect(searchMarginalia("synthetic", { acceptLanguage: "en-US", market: "en-US" })).rejects.toThrow(
+        "marginalia exceeded 2500 ms budget",
+      );
+      expect(undiciFetchMock).not.toHaveBeenCalled();
+      complete(["93.184.216.34"]);
+      const response = await fetchProvider("https://example.com/fallback");
+      await response.text();
+    });
+    await vi.advanceTimersByTimeAsync(2500);
+    const measured = await pending;
+    expect(measured.network).toMatchObject({ requests: 2, rejected: 0, peakConcurrency: 1 });
+    expect(undiciFetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("uses a per-request dispatcher while retaining the URL and headers", async () => {
@@ -43,6 +72,49 @@ describe("guarded outbound HTTP fetch", () => {
     expect(init.headers).toEqual({ Accept: "text/html" });
     expect(init.redirect).toBe("manual");
     expect(init.dispatcher).toBeInstanceOf(Agent);
+  });
+
+  it("cancels a pending DNS precheck without dispatching after late DNS completion", async () => {
+    let complete!: (addresses: string[]) => void;
+    vi.mocked(dns.resolve4).mockImplementation(
+      () =>
+        new Promise<string[]>((resolve) => {
+          complete = resolve;
+        }) as never,
+    );
+    undiciFetchMock.mockResolvedValue(new Response("synthetic"));
+    const controller = new AbortController();
+    const reason = new Error("synthetic deadline");
+    const pending = guardedHttpFetch("https://example.com/test", { signal: controller.signal }).then(
+      () => "dispatched",
+      (error) => error,
+    );
+    controller.abort(reason);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const observed = await Promise.race([
+        pending,
+        new Promise((resolve) => {
+          timer = setTimeout(() => resolve("still waiting for DNS"), 100);
+        }),
+      ]);
+      expect(observed).toBe(reason);
+    } finally {
+      clearTimeout(timer);
+      complete(["93.184.216.34"]);
+      await pending;
+    }
+    expect(undiciFetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not start DNS validation for an already cancelled request", async () => {
+    const controller = new AbortController();
+    controller.abort(new Error("synthetic cancellation"));
+    await expect(guardedHttpFetch("https://example.com", { signal: controller.signal })).rejects.toThrow(
+      "synthetic cancellation",
+    );
+    expect(dns.resolve4).not.toHaveBeenCalled();
+    expect(undiciFetchMock).not.toHaveBeenCalled();
   });
 
   it("rejects non-public literals and unsupported protocols before fetch", async () => {
