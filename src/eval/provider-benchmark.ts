@@ -1,11 +1,39 @@
 import type { SearchProvider } from "../providers/base.js";
 import { ProviderHealthTracker } from "../providers/health.js";
 import { executeProviderSearch, type ProviderAttempt } from "../search/executor.js";
-import { resolveSearchLocale } from "../search-utils.js";
+import { resolveSearchLocale, type SearchLocale } from "../search-utils.js";
 
 export type BenchmarkQuery = { query: string; locale?: string };
 
-export type BaselineAttempt = ProviderAttempt & {
+export type BenchmarkLocale = SearchLocale & { language: string; source: "fixture" | "heuristic" };
+export type BenchmarkAttempt = ProviderAttempt & { locale: BenchmarkLocale };
+
+/** Benchmark fixture labels are a separate input contract from production detector labels. */
+export function resolveBenchmarkLocale(query: string, label?: string): BenchmarkLocale {
+  const aliases: Record<string, string> = {
+    en: "eng",
+    tr: "tur",
+    de: "deu",
+    fr: "fra",
+    es: "spa",
+    it: "ita",
+    pt: "por",
+    nl: "nld",
+  };
+  let detector: string | undefined;
+  if (label !== undefined) {
+    const normalized = typeof label === "string" ? label.trim().toLowerCase() : "";
+    const primary = normalized.replace(/_latn$/, "");
+    detector = Object.hasOwn(aliases, normalized)
+      ? aliases[normalized]
+      : Object.values(aliases).find((value) => value === primary);
+    if (!detector) throw new Error("Unsupported benchmark language label");
+  }
+  const locale = resolveSearchLocale(query, detector);
+  return { ...locale, language: locale.market.slice(0, 2), source: label === undefined ? "heuristic" : "fixture" };
+}
+
+export type BaselineAttempt = BenchmarkAttempt & {
   queryId: string;
   repetition: number;
   phase: "first-use" | "repeat-use";
@@ -48,6 +76,11 @@ export async function runProviderBaseline({
   ) {
     throw new Error("Invalid benchmark attempt budget or configuration");
   }
+  // Resolve every label before starting: a later invalid fixture must not cause partial live traffic.
+  const resolvedQueries = queries.map(({ query, locale }) => ({
+    query,
+    locale: resolveBenchmarkLocale(query, locale),
+  }));
   const startedAt = new Date().toISOString();
   const attempts: BaselineAttempt[] = [];
   const runs: Array<{
@@ -58,6 +91,7 @@ export async function runProviderBaseline({
     durationMs: number;
     outcome: string;
     resultCount: number;
+    locale: BenchmarkLocale;
   }> = [];
   const healthTracker = new ProviderHealthTracker();
   const uses = new Map<string, number>();
@@ -73,7 +107,7 @@ export async function runProviderBaseline({
     },
   }));
   for (let repetition = 1; repetition <= repeats; repetition++) {
-    for (const [index, { query, locale }] of queries.entries()) {
+    for (const [index, { query, locale }] of resolvedQueries.entries()) {
       const queryId = `q${String(index + 1).padStart(3, "0")}`;
       for (const group of mode === "isolated" ? paced.map((p) => [p]) : [paced]) {
         const offset = attempts.length;
@@ -82,7 +116,7 @@ export async function runProviderBaseline({
         const results = await executeProviderSearch({
           providers: group,
           query,
-          locale: resolveSearchLocale(query, locale ?? null),
+          locale: { market: locale.market, acceptLanguage: locale.acceptLanguage },
           strategy: "fallback",
           healthTracker,
           onAttempt: (attempt) => {
@@ -97,6 +131,7 @@ export async function runProviderBaseline({
               ...(attempt.error ? { error: safeBenchmarkError(attempt.error) } : {}),
               queryId,
               repetition,
+              locale: { ...locale },
               phase: count === 0 ? "first-use" : "repeat-use",
               startedAt: attemptStarted,
               finishedAt,
@@ -124,12 +159,13 @@ export async function runProviderBaseline({
           durationMs: Math.round(performance.now() - clock),
           outcome,
           resultCount: results.length,
+          locale: { ...locale },
         });
       }
     }
   }
   return {
-    evidenceVersion: 1,
+    evidenceVersion: 2,
     startedAt,
     finishedAt: new Date().toISOString(),
     mode,
@@ -202,21 +238,25 @@ export async function runProviderBenchmark({
   delayMs?: number;
   sleep?: (ms: number) => Promise<void>;
   /** Called after each provider call, for example to save the raw page of an empty result. */
-  onAttempt?: (attempt: ProviderAttempt, query: string) => void | Promise<void>;
-}): Promise<ProviderAttempt[]> {
-  const attempts: ProviderAttempt[] = [];
+  onAttempt?: (attempt: BenchmarkAttempt, query: string) => void | Promise<void>;
+}): Promise<BenchmarkAttempt[]> {
+  const resolvedQueries = queries.map(({ query, locale }) => ({
+    query,
+    locale: resolveBenchmarkLocale(query, locale),
+  }));
+  const attempts: BenchmarkAttempt[] = [];
   let first = true;
-  for (const { query, locale } of queries) {
+  for (const { query, locale } of resolvedQueries) {
     for (const provider of providers) {
       if (!first && delayMs > 0) await sleep(delayMs);
       first = false;
       await executeProviderSearch({
         providers: [provider],
         query,
-        locale: resolveSearchLocale(query, locale ?? null),
+        locale: { market: locale.market, acceptLanguage: locale.acceptLanguage },
         strategy: "fallback",
         healthTracker: new ProviderHealthTracker(),
-        onAttempt: (attempt) => attempts.push(attempt),
+        onAttempt: (attempt) => attempts.push({ ...attempt, locale: { ...locale } }),
       });
       if (onAttempt) await onAttempt(attempts[attempts.length - 1], query);
     }

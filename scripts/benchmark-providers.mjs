@@ -130,6 +130,10 @@ async function main() {
   process.stdout.write(
     `Mode: ${report.mode}; HTTP requests: ${report.network.requests}/${maxRequests}; concurrency: 1; paid request ceiling: USD ${report.cost.observedRequestCostUpperBound}\n`,
   );
+  const locales = new Map(report.runs.map((run) => [run.queryId, run.locale]));
+  process.stdout.write(
+    `Resolved locales: ${[...locales].map(([id, locale]) => `${id}=${locale.language}/${locale.market} (${locale.source})`).join("; ")}\n`,
+  );
   if (values.json) writeFileSync(values.json, `${JSON.stringify(report, null, 2)}\n`, { flag: "wx" });
 }
 
