@@ -4,6 +4,8 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Agent } from "undici";
 import { searchMarginalia } from "../providers/marginalia.js";
+import { searchBing } from "../providers/bing.js";
+import { createProviderTimings, withProviderTimings, snapshotProviderTimings } from "../runtime/provider-timing.js";
 import { fetchProvider } from "../providers/shared.js";
 import { withProviderRequestBudget } from "../providers/request-budget.js";
 import {
@@ -31,6 +33,48 @@ describe("guarded outbound HTTP fetch", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it("attributes real provider prevalidation, headers, body and parsing without adding overlapping DNS durations", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    vi.mocked(dns.resolve4).mockImplementation(
+      () => new Promise<string[]>((resolve) => setTimeout(() => resolve(["93.184.216.34"]), 60)) as never,
+    );
+    vi.mocked(dns.resolve6).mockImplementation(
+      () => new Promise<string[]>((resolve) => setTimeout(() => resolve([]), 80)) as never,
+    );
+    undiciFetchMock.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            setTimeout(() => {
+              controller.enqueue(
+                new TextEncoder().encode(
+                  '<ol id="b_results"><li class="b_algo"><h2><a href="https://example.org/">Synthetic</a></h2></li></ol>',
+                ),
+              );
+              controller.close();
+            }, 5);
+          },
+        }),
+      );
+    });
+    const timing = createProviderTimings();
+    const pending = withProviderTimings(timing, () =>
+      searchBing("synthetic", { market: "en-US", acceptLanguage: "en-US" }),
+    );
+    await vi.advanceTimersByTimeAsync(95);
+    expect(await pending).toHaveLength(1);
+    expect(snapshotProviderTimings(timing)).toMatchObject({
+      transportAttempts: 1,
+      urlValidationMs: 80,
+      dns4Ms: 60,
+      dns6Ms: 80,
+      connectAndHeadersMs: 10,
+      bodyMs: 5,
+      parseMs: 0,
+    });
   });
 
   it("enforces Marginalia's real precheck deadline and releases the sequential HTTP budget", async () => {

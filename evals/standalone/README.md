@@ -2,6 +2,8 @@
 
 This directory records #259 qualification evidence. Real-model download, inference and network-isolated restart have been measured; actual application tests distinguish successful discovery from blocked tool-call phases. Existing hosted HOLD/NO-GO requirements are unchanged. See [the measured real-model report](model-results.v1.md) and [machine-readable evidence](model-evidence.v1.json).
 
+Latest actual application snapshot: [#284 phase-aware MCP latency](mcp-latency-v2.md) and [receipt](mcp-latency-v2.json). Claude Code + DeepSeek completed four resultful calls at 3,485 / 726 / 105 / 2,501 ms; the phase/error contract and actual cache hits are explicit. The wider panel still missed its p95 target, and the prior adverse v1 observations are retained.
+
 Latest separate provider-path timing evidence: [#282 actual MCP-client latency with DeepSeek](mcp-latency-v1.md) and [redacted machine-readable receipt](mcp-latency-v1.json). Installed Claude Code completed four real searches using the user-selected DeepSeek API; two returned results, two failed, and no resultful call was under five seconds. Model/API/client wall time is separated from MCP RPC duration; Cursor evidence is discovery-only. Historical #259 results below are preserved.
 
 ## Reproducible offline baseline

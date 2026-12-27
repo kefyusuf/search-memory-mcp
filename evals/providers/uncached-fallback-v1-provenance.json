@@ -1,0 +1,32 @@
+{
+  "issue": 284,
+  "executedCommit": "06fb529723e623e2caddc0cc40fbbef5094917c8",
+  "thresholdMs": 5000,
+  "strictThreshold": true,
+  "repeats": 3,
+  "delayMs": 1500,
+  "maxHttpRequests": 100,
+  "concurrency": 1,
+  "selection": "Unchanged #278 ten-query panel; one retained invocation, including every failure and no-result run; actual-provider pacing unchanged, local cache hits separately marked.",
+  "hashes": {
+    "evals/providers/wider-repeat-v1.jsonl": "68cba780ef8de2d3e418986f0cdaef83b83a4e00ec1fd357e7f75b323e0c5c25",
+    "evals/providers/uncached-fallback-v1.json": "e7049343287301670d084c936296918e5c3a333d33fede20877dd2ea25f60d85",
+    "evals/providers/uncached-fallback-v1-summary.json": "43acf6b9406f2dd90558ed2ab747c26306ff0e1de3869b4c9084bca3ac612ce7",
+    "src/providers/marginalia-cache.ts": "479e7ad4360d0af57c71eaf01c50842a5e914f27f15fd1f529d95c91a933731d",
+    "src/providers/marginalia.ts": "f8505e0c50895932c97506130782e56c8831087b434215c9a4319f0e105d7bc8",
+    "src/providers/registry.ts": "a41737b611d296ca3b08a3b65155a12360a9235badbe25638cbc09aa7c70256f",
+    "src/search/executor.ts": "6fac9484c8595203ec78c9f7d86e6587e96c76a5e49fc91316b568bad8be9c7a",
+    "build/providers/marginalia-cache.js": "46ddce85c5c0dfbeefd8c2b01d28d3fd378232393e22214960b5ba83430f3914",
+    "build/providers/marginalia.js": "00dfe8de8f86078ec4419b86d21b81cdfc6a55feb9257da9a6446bf3ce2cdb9f",
+    "build/providers/registry.js": "6e16feafe06e05abb79587e45a4e16be2f4c961a874cef96668d6b6b1e5bf3e5",
+    "build/search/executor.js": "14401f2dbc8b0ede057bce8835e2e520146f90d779c294b265206a05402a8319",
+    "build/eval/provider-benchmark.js": "de5e22c95f1e61663efa99620d43c64b9eeaa439650d53e5a5395b62de9780e9",
+    "build/security/guarded-fetch.js": "ff1bfd671afba18020a6b21d2f36d48311fa05e25e4ec7438656697278f4b918",
+    "build/providers/health.js": "0e06099c08eabe8557b7bb7ffe030fb553dda6c9fdcf105e685131a53005d25f",
+    "build/search-utils.js": "16215309a7e5f6f0b9989573b34d15c92d7ecd8b119e3a40c89a93f700181da4",
+    "src/ssrf.ts": "13ab296f31799d03342893ac70f8ef3f3ec29ae196eededa163ed05a3cbcfe34",
+    "src/runtime/provider-timing.ts": "a24ed7ad670994e655d7e484dbe1b3ffafa28a67b3ed83cd37bb0365aaf97a3a",
+    "build/ssrf.js": "1f4f0beb55763a3094ba66548958cfddd2188cc693daf5322c01477ed053ad95",
+    "build/runtime/provider-timing.js": "c3868b366ad01c2a23c5931373eddd41c27f945e779aedd2d4c8625280107e47"
+  }
+}

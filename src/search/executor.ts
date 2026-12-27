@@ -7,6 +7,13 @@ import { ProviderRateLimitError } from "../security/politeness.js";
 import { removeInvisibleCharacters } from "../security/untrusted.js";
 import { fuseSearchResults } from "./fusion.js";
 import type { SearchPlan } from "./planner.js";
+import {
+  createProviderTimings,
+  withProviderTimings,
+  snapshotProviderTimings,
+  publishProviderPhaseObservation,
+  type ProviderTimings,
+} from "../runtime/provider-timing.js";
 
 export type SearchStrategy = "fallback" | "aggregate";
 export type SearchResultFilter = (results: SearchResultItem[]) => SearchResultItem[];
@@ -19,6 +26,7 @@ export type ProviderAttempt = {
   durationMs: number;
   error?: string;
   cachedEmpty?: boolean;
+  phaseTimings?: ProviderTimings;
 };
 export type ProviderAttemptListener = (attempt: ProviderAttempt) => void;
 
@@ -108,15 +116,19 @@ async function runProvider(
 ): Promise<SearchResultItem[]> {
   throwIfAborted(signal);
   const startedAt = Date.now();
+  let phaseTimings: ProviderTimings | undefined;
   const report = (status: ProviderAttempt["status"], resultCount: number, error?: string, cachedEmpty?: boolean) => {
-    onAttempt?.({
+    const attempt: ProviderAttempt = {
       provider: provider.name,
       status,
       resultCount,
       durationMs: Date.now() - startedAt,
       ...(error === undefined ? {} : { error }),
       ...(cachedEmpty ? { cachedEmpty: true } : {}),
-    });
+      ...(phaseTimings ? { phaseTimings: snapshotProviderTimings(phaseTimings) } : {}),
+    };
+    onAttempt?.(attempt);
+    publishProviderPhaseObservation(attempt);
   };
 
   if (!healthTracker.tryAcquire(provider.name)) {
@@ -131,7 +143,10 @@ async function runProvider(
       report("empty", 0, undefined, true);
       return [];
     }
-    const results = signal ? await provider.execute(query, locale, signal) : await provider.execute(query, locale);
+    phaseTimings = createProviderTimings();
+    const results = await withProviderTimings(phaseTimings, () =>
+      signal ? provider.execute(query, locale, signal) : provider.execute(query, locale),
+    );
     throwIfAborted(signal);
     const deduped = dedupeProviderResults(results);
 

@@ -21,6 +21,25 @@ export function createRpcTimingObserver({ now = () => performance.now() } = {}) 
           status: ["ok", "empty", "error", "backoff"].includes(attempt.status) ? attempt.status : "unknown",
           ...(Number.isFinite(attempt.durationMs) ? { durationMs: attempt.durationMs } : {}),
           ...(attempt.cachedEmpty === true ? { cachedEmpty: true } : {}),
+          ...(attempt.phaseTimings && typeof attempt.phaseTimings === "object"
+            ? {
+                phaseTimings: Object.fromEntries(
+                  [
+                    "transportAttempts",
+                    "urlValidationMs",
+                    "dns4Ms",
+                    "dns6Ms",
+                    "socketLookupMs",
+                    "connectAndHeadersMs",
+                    "bodyMs",
+                    "parseMs",
+                    "waitMs",
+                  ]
+                    .filter((key) => Number.isFinite(attempt.phaseTimings[key]) && attempt.phaseTimings[key] >= 0)
+                    .map((key) => [key, attempt.phaseTimings[key]]),
+                ),
+              }
+            : {}),
         }));
       }
     }

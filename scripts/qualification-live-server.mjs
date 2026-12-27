@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { appendFileSync, readFileSync } from "node:fs";
 import { WebSearchServer } from "../build/index.js";
 import { withProviderRequestBudget } from "../build/providers/request-budget.js";
+import { withProviderPhaseObserver } from "../build/runtime/provider-timing.js";
 
 const maxRequests = Number(process.env.QUALIFICATION_LIVE_PROVIDER_BUDGET);
 assert(
@@ -43,7 +44,13 @@ server.callTool = async (name, args, context) => {
   searchCalls++;
   busy = true;
   try {
-    const measured = await withProviderRequestBudget(remaining, () => invoke(name, args, context));
+    const attempts = [];
+    const measured = await withProviderRequestBudget(remaining, () =>
+      withProviderPhaseObserver(
+        (attempt) => attempts.push(attempt),
+        () => invoke(name, args, context),
+      ),
+    );
     remaining -= measured.network.requests;
     appendFileSync(
       process.env.QUALIFICATION_TRACE,
@@ -53,6 +60,7 @@ server.callTool = async (name, args, context) => {
         searchCall: searchCalls,
         remaining,
         network: measured.network,
+        providerAttempts: attempts,
       }) + "\n",
     );
     return measured.result;

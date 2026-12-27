@@ -1,4 +1,5 @@
 import { promises as dns } from "node:dns";
+import { measureProviderPhase } from "./runtime/provider-timing.js";
 import { isIP } from "node:net";
 import { isPublicConnectionAddress } from "./security/guarded-lookup.js";
 
@@ -31,8 +32,10 @@ export async function isPrivateHost(hostname: string): Promise<boolean> {
     return isPrivateIP(host);
   }
 
-  const addresses = await dns.resolve4(host).catch(() => []);
-  const addresses6 = await dns.resolve6(host).catch(() => []);
+  const [addresses, addresses6] = await Promise.all([
+    measureProviderPhase("dns4Ms", () => dns.resolve4(host).catch(() => [])),
+    measureProviderPhase("dns6Ms", () => dns.resolve6(host).catch(() => [])),
+  ]);
   const allAddresses = [...addresses, ...addresses6];
 
   // Fail closed if DNS supplies no addresses. A failed lookup must not
