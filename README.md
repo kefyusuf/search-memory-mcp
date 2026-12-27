@@ -213,9 +213,11 @@ For package-runner based clients, use the `npx` configuration from [Quick start]
 
 | Strategy                 | Behavior                                                                                                             | Semantic query cache                                       |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `fallback` **(default)** | Tries configured providers in order and stops at the first usable result set.                                        | Enabled (namespace: `fallback`)                            |
+| `fallback` **(default)** | Tries configured providers in health-aware order and stops at the first usable result set.                           | Enabled (namespace: `fallback`)                            |
 | `aggregate`              | Queries all currently available configured providers in parallel, deduplicates URLs, and fuses rankings with RRF.    | Enabled (namespace: `aggregate`)                           |
 | `auto`                   | Detects intent, builds a routing plan from profile `v3`, then delegates to the existing fallback/aggregate executor. | Enabled (namespace: `auto:{profile}:{intent}:{providers}`) |
+
+Fallback retains configured order among healthy providers and defers half-open recovery probes until other providers fail to return usable results. Recovery can remain deferred while healthy alternatives succeed; aggregate still includes available probes. Marginalia has a 2,500 ms total call budget, including its optional server-requested wait; slow responses can be lost even in Marginalia-only or aggregate configurations. These are cooperative deadlines, not a hard real-time guarantee. See the [latency policy, tradeoffs and measured limitations](evals/providers/latency-budget-v1.md).
 
 Semantic query cache keys are namespaced by execution strategy (and by plan fingerprint for `auto`), so a cached `fallback` result is never reused for `aggregate` or a different auto plan. Deep-search page content continues to use the normal content cache.
 

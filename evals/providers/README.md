@@ -2,6 +2,8 @@
 
 Issue #260 extends `benchmark:providers`, the existing provider executor, attempt summary and health tracker. It does not change routing order or introduce telemetry. CI runs deterministic fixtures only; live provider runs remain explicit.
 
+Latest latency follow-up: [#280 Marginalia deadline and deferred recovery](latency-budget-v1.md). The final unchanged ten-query/three-repeat panel returned **30/30** results, **28/30 (93.3%)** strictly under five seconds, full p95 **5,000 ms**, maximum **5,087 ms**. The strict p95 objective remains unmet. Both invocations are retained, including a failed first qualification that exposed uncancellable DNS prevalidation. The final live run did not reach the Marginalia deadline or DDG cooldown expiry; regression tests establish those behaviors, and upstream variation prevents full causal attribution.
+
 Latest consistency evidence: [#278 wider repeated panel](wider-repeat-v1.md), ten queries × three repetitions in one bounded process. Results were 30/30, but only **20/30 (66.7%)** were strictly below five seconds including pacing; pooled p95 **7,787 ms**, maximum **9,638 ms**. The earlier three-query success is not generalized into a consistency/SLA claim; raw evidence, per-query/per-repeat rates and failures/skips remain visible.
 
 The [#276 single-DOM snapshot](single-dom-v1.md) removes duplicate Bing/DDG DOM parsing while preserving structural validation. The first bounded run stayed resultful on 3/3 queries with **4,499 ms including-pacing p95**, under the user's five-second measurement objective. The report also retains the higher excluding-pacing percentile, changed HTTP-hop count and time-varying limitations; it does not claim a sustained SLA or assign the entire observed difference to the optimization.
