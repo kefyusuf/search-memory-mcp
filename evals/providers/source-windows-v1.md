@@ -1,0 +1,13 @@
+# Time-separated fallback latency and provider sources — issue #292
+
+## Prespecified protocol
+
+Source: the user's request after merging #291. Execute **three fresh-process windows starting at least five minutes apart**. Each uses the unchanged ten-query `wider-repeat-v1.jsonl` panel (five English/five Turkish), three repetitions, default configured DDG/Marginalia/Bing, concurrency one, shared application cache/health inside a window and **1,500 ms pacing per actual provider invocation**. State resets between windows, but OS/network/upstream state is uncontrolled. First repetition does not imply cold OS/TLS/DNS.
+
+Limits: **100 actual HTTP per window, 300 total**, no paid API/model calls, only three prespecified invocations and no favorable reruns. Retain every error, empty response, slow/resultless run, cache hit and backoff record. Freeze implementation/build/corpus before execution, finish main-merge CI first and do not launch local tests/builds during windows. Actual raw UTC starts determine spacing. This is same-evening sampling on one workstation/network, not cross-day/hour/region qualification or an independent-trial confidence experiment.
+
+Primary success remains resultful completion **strictly below 5,000 ms including pacing**; exactly 5,000 fails. Publish window/pooled p50/p95/max and resultful-under-threshold rates, every query/repetition and first-versus-later breakdown, provider phases and network/cache/backoff counts. Preserve excluding-pacing metrics as secondary. Do not blend historical runs into the 90-search denominator.
+
+For every query/repetition/window, attribute the returned source to its actual successful provider attempt, retain returned-item counts and the full safe attempt path, and mark whether DDG challenge was immediately followed by Bing before Marginalia. Show first-call and later preference behavior. Compare the retained #288 three windows and #290 single window descriptively with separate denominators. A provider-source count is not result-domain diversity, relevance, overlap, correctness or source equivalence; raw result content is not collected. Uncalled Marginalia outcomes are unknown. No new routing, timeout, release gate or sustained SLO is introduced.
+
+Implementation is frozen at merge commit `34b1c43509ba411698298743a749cfd219ae7fa3`; source/build/corpus identities accompany retained receipts. The request-local #290 preference tradeoff remains explicit: after a same-call typed DDG challenge, eligible configured Bing can provide the first usable result instead of pending Marginalia; Bing empty/error/filtered recovery is covered by existing deterministic tests, not assumed to occur in these windows.
