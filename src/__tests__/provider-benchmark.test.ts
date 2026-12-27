@@ -39,6 +39,7 @@ describe("provider benchmark summary", () => {
         empty: 1,
         error: 3,
         backoff: 0,
+        cachedEmpty: 0,
         successRate: 2 / 6,
         p50Ms: 300,
         p95Ms: 600,
@@ -55,6 +56,7 @@ describe("provider benchmark summary", () => {
         empty: 0,
         error: 0,
         backoff: 0,
+        cachedEmpty: 0,
         successRate: 1,
         p50Ms: 50,
         p95Ms: 50,
@@ -116,8 +118,10 @@ describe("provider benchmark report", () => {
       summarizeProviderBenchmark([attempt("bing", "ok", 120), attempt("bing", "error", 80, "HTTP 403")]),
       { queries: 1, date: "2026-10-09" },
     );
-    expect(report).toContain("| Provider | Attempts | OK | Empty | Error | Success | p50 ms | p95 ms | Top errors |");
-    expect(report).toContain("| bing | 2 | 1 | 0 | 1 | 50% | 80 | 120 | HTTP 403 (1) |");
+    expect(report).toContain(
+      "| Provider | Attempts | OK | Empty | Error | Cached empty | Success | p50 ms | p95 ms | Top errors |",
+    );
+    expect(report).toContain("| bing | 2 | 1 | 0 | 1 | 0 | 50% | 80 | 120 | HTTP 403 (1) |");
     expect(report).toContain("2026-10-09");
   });
 });

@@ -215,6 +215,7 @@ export class WebSearchServer {
     const clearCache = createClearCacheHandler({
       cache: () => this.cache,
       sessionMemory: () => this.sessionMemory,
+      providers: () => this.providers,
     });
     this.searchTool = createSearchHandler({
       searchLimiter: this.searchLimiter,

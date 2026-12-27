@@ -18,6 +18,7 @@ export type ProviderAttempt = {
   resultCount: number;
   durationMs: number;
   error?: string;
+  cachedEmpty?: boolean;
 };
 export type ProviderAttemptListener = (attempt: ProviderAttempt) => void;
 
@@ -107,13 +108,14 @@ async function runProvider(
 ): Promise<SearchResultItem[]> {
   throwIfAborted(signal);
   const startedAt = Date.now();
-  const report = (status: ProviderAttempt["status"], resultCount: number, error?: string) => {
+  const report = (status: ProviderAttempt["status"], resultCount: number, error?: string, cachedEmpty?: boolean) => {
     onAttempt?.({
       provider: provider.name,
       status,
       resultCount,
       durationMs: Date.now() - startedAt,
       ...(error === undefined ? {} : { error }),
+      ...(cachedEmpty ? { cachedEmpty: true } : {}),
     });
   };
 
@@ -124,6 +126,11 @@ async function runProvider(
   }
 
   try {
+    if (provider.hasCachedEmpty?.(query, locale)) {
+      healthTracker.releaseProbe(provider.name);
+      report("empty", 0, undefined, true);
+      return [];
+    }
     const results = signal ? await provider.execute(query, locale, signal) : await provider.execute(query, locale);
     throwIfAborted(signal);
     const deduped = dedupeProviderResults(results);

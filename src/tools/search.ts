@@ -59,7 +59,9 @@ function describeAttempt(attempt: ProviderAttempt): string {
     case "error":
       return `${attempt.provider} failed (${attempt.error || "unknown error"})`;
     case "empty":
-      return `${attempt.provider} returned no results`;
+      return attempt.cachedEmpty
+        ? `${attempt.provider} reused a recent empty result`
+        : `${attempt.provider} returned no results`;
     case "backoff":
       return `${attempt.provider} skipped (temporarily disabled after repeated failures)`;
     default:
