@@ -34,6 +34,10 @@ export const WEB_SEARCH_OUTPUT_SCHEMA = {
           status: { type: "string", enum: ["ok", "empty", "error", "backoff"] },
           resultCount: { type: "number" },
           durationMs: { type: "number" },
+          cachedEmpty: {
+            type: "boolean",
+            description: "A process-local exact empty-result reuse; no provider request",
+          },
           error: { type: "string" },
         },
         required: ["provider", "status", "resultCount", "durationMs"],

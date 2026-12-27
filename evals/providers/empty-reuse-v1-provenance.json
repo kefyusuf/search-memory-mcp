@@ -1,0 +1,28 @@
+{
+  "issue": 282,
+  "executedCommit": "0ac1363ec41ca26bcc53a781c5ee6fe6bde04a03",
+  "thresholdMs": 5000,
+  "strictThreshold": true,
+  "repeats": 3,
+  "delayMs": 1500,
+  "maxHttpRequests": 100,
+  "concurrency": 1,
+  "selection": "Unchanged #278 ten-query panel; one retained invocation, including every failure and no-result run; actual-provider pacing unchanged, local cache hits separately marked.",
+  "hashes": {
+    "evals/providers/wider-repeat-v1.jsonl": "68cba780ef8de2d3e418986f0cdaef83b83a4e00ec1fd357e7f75b323e0c5c25",
+    "evals/providers/empty-reuse-v1-fallback.json": "776f9e891ee49ed5a5b465f3a533acc28bb17293110a62afbc38f4c50db7e4b9",
+    "evals/providers/empty-reuse-v1-summary.json": "a4d58e5d7b1530df557d7ff7cdedebea17ba0a8f0a9e5bd2811846a95ffba442",
+    "src/providers/marginalia-cache.ts": "479e7ad4360d0af57c71eaf01c50842a5e914f27f15fd1f529d95c91a933731d",
+    "src/providers/marginalia.ts": "46b08d94e5041c2b42c3971d46b0632e7861518842a143e3fe682bd1c98bb10a",
+    "src/providers/registry.ts": "a41737b611d296ca3b08a3b65155a12360a9235badbe25638cbc09aa7c70256f",
+    "src/search/executor.ts": "aa5b46d5050f1d3c61770b303c6099763d4d68774ec7eef993c8a8361e6a0994",
+    "build/providers/marginalia-cache.js": "46ddce85c5c0dfbeefd8c2b01d28d3fd378232393e22214960b5ba83430f3914",
+    "build/providers/marginalia.js": "c5231e155733d1e9d2de6893fa633d1c7ed8277a54720ca68e01eb7f0de2178e",
+    "build/providers/registry.js": "6e16feafe06e05abb79587e45a4e16be2f4c961a874cef96668d6b6b1e5bf3e5",
+    "build/search/executor.js": "20c4af188e7899cb93a465676a79c47077ca1f002215412ec77ebaa93f903cb6",
+    "build/eval/provider-benchmark.js": "de5e22c95f1e61663efa99620d43c64b9eeaa439650d53e5a5395b62de9780e9",
+    "build/security/guarded-fetch.js": "4b1c7f09e0c357db37187eb00f99bc0284761bb8bdc40cc091c2c3536e3b3d8c",
+    "build/providers/health.js": "0e06099c08eabe8557b7bb7ffe030fb553dda6c9fdcf105e685131a53005d25f",
+    "build/search-utils.js": "16215309a7e5f6f0b9989573b34d15c92d7ecd8b119e3a40c89a93f700181da4"
+  }
+}

@@ -1,4 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
+import { WEB_SEARCH_OUTPUT_SCHEMA } from "../tools/output-schemas.js";
 import { createMarginaliaProvider } from "../providers/marginalia-cache.js";
 import { searchMarginalia } from "../providers/marginalia.js";
 import { buildProviders } from "../providers/registry.js";
@@ -18,6 +20,13 @@ const result = [{ title: "Synthetic", url: "https://example.org/", snippet: "tes
 beforeEach(() => {
   fetchMock.mockReset();
   fetchMock.mockResolvedValue(empty);
+});
+
+it("advertises boolean cache-hit metadata in the serialized MCP output contract", () => {
+  const validate = new AjvJsonSchemaValidator().getValidator(JSON.parse(JSON.stringify(WEB_SEARCH_OUTPUT_SCHEMA)));
+  const attempt = { provider: "marginalia", status: "empty", resultCount: 0, durationMs: 0, cachedEmpty: true };
+  expect(validate({ query: "synthetic", providerAttempts: [attempt] }).valid).toBe(true);
+  expect(validate({ query: "synthetic", providerAttempts: [{ ...attempt, cachedEmpty: "true" }] }).valid).toBe(false);
 });
 
 it("reuses exact empty results without extending TTL, then refetches at expiry", async () => {

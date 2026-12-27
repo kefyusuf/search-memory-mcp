@@ -2,6 +2,8 @@
 
 This directory records #259 qualification evidence. Real-model download, inference and network-isolated restart have been measured; actual application tests distinguish successful discovery from blocked tool-call phases. Existing hosted HOLD/NO-GO requirements are unchanged. See [the measured real-model report](model-results.v1.md) and [machine-readable evidence](model-evidence.v1.json).
 
+Latest separate provider-path timing evidence: [#282 actual MCP-client latency with DeepSeek](mcp-latency-v1.md) and [redacted machine-readable receipt](mcp-latency-v1.json). Installed Claude Code completed four real searches using the user-selected DeepSeek API; two returned results, two failed, and no resultful call was under five seconds. Model/API/client wall time is separated from MCP RPC duration; Cursor evidence is discovery-only. Historical #259 results below are preserved.
+
 ## Reproducible offline baseline
 
 Use the project's supported Node runtime and lockfile dependencies, then:
