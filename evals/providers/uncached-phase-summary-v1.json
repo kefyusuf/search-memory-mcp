@@ -1,0 +1,143 @@
+{
+  "issue": 284,
+  "measurements": [
+    {
+      "phase": "before",
+      "commit": "e922572b16bf4d82774253cfd6b1b7136a13ec16",
+      "startedAt": "2026-12-27T17:06:49.681Z",
+      "finishedAt": "2026-12-27T17:06:58.732Z",
+      "total": 6,
+      "resultful": 6,
+      "attemptP50Ms": 200,
+      "attemptP95Ms": 452,
+      "runP95IncludingPacingMs": 1767,
+      "network": {
+        "requests": 6,
+        "rejected": 0,
+        "failures": 0,
+        "peakConcurrency": 1
+      },
+      "phases": {
+        "urlValidationMs": {
+          "observed": 6,
+          "p50Ms": 8,
+          "p95Ms": 29
+        },
+        "dns4Ms": {
+          "observed": 6,
+          "p50Ms": 4,
+          "p95Ms": 15
+        },
+        "dns6Ms": {
+          "observed": 6,
+          "p50Ms": 4,
+          "p95Ms": 9
+        },
+        "socketLookupMs": {
+          "observed": 1,
+          "p50Ms": 6,
+          "p95Ms": 6
+        },
+        "connectAndHeadersMs": {
+          "observed": 6,
+          "p50Ms": 99,
+          "p95Ms": 177
+        },
+        "bodyMs": {
+          "observed": 6,
+          "p50Ms": 55,
+          "p95Ms": 94
+        },
+        "parseMs": {
+          "observed": 6,
+          "p50Ms": 35,
+          "p95Ms": 185
+        }
+      },
+      "queryMapping": {
+        "q001": "wider-panel-q002",
+        "q002": "wider-panel-q009"
+      }
+    },
+    {
+      "phase": "after",
+      "commit": "06fb529723e623e2caddc0cc40fbbef5094917c8",
+      "startedAt": "2026-12-27T17:15:26.943Z",
+      "finishedAt": "2026-12-27T17:15:36.079Z",
+      "total": 6,
+      "resultful": 6,
+      "attemptP50Ms": 222,
+      "attemptP95Ms": 397,
+      "runP95IncludingPacingMs": 1796,
+      "network": {
+        "requests": 6,
+        "rejected": 0,
+        "failures": 0,
+        "peakConcurrency": 1
+      },
+      "phases": {
+        "urlValidationMs": {
+          "observed": 6,
+          "p50Ms": 8,
+          "p95Ms": 59
+        },
+        "dns4Ms": {
+          "observed": 6,
+          "p50Ms": 8,
+          "p95Ms": 59
+        },
+        "dns6Ms": {
+          "observed": 6,
+          "p50Ms": 7,
+          "p95Ms": 58
+        },
+        "socketLookupMs": {
+          "observed": 1,
+          "p50Ms": 7,
+          "p95Ms": 7
+        },
+        "connectAndHeadersMs": {
+          "observed": 6,
+          "p50Ms": 102,
+          "p95Ms": 194
+        },
+        "bodyMs": {
+          "observed": 6,
+          "p50Ms": 56,
+          "p95Ms": 94
+        },
+        "parseMs": {
+          "observed": 6,
+          "p50Ms": 33,
+          "p95Ms": 150
+        }
+      },
+      "queryMapping": {
+        "q001": "wider-panel-q002",
+        "q002": "wider-panel-q009"
+      }
+    }
+  ],
+  "hashes": {
+    "evals/providers/uncached-phase-before-v1.json": "8e606414f844866d6bbd03c807677059fd585da905dc2e8a033158e56dba1b09",
+    "evals/providers/uncached-phase-after-v1.json": "0c26f81b182d37ec5454c7792fe0490b274e6ba2ec32669c0e7c5f8907fada99",
+    "evals/providers/uncached-phase-v1.jsonl": "ee36e47f23a2e97a361c8597b92cad3221307cf3a6a0f174109dee5feadb9085"
+  },
+  "sourceHashes": {
+    "before": {
+      "src/ssrf.ts": "5ec8b1ebf8fc9970cc3a617811851f1234e1302e3eaedcf3caddeb55c8aa6e44",
+      "src/runtime/provider-timing.ts": "7b9d0bc11dda27a63c5e9b5b633376bffbb6b10dfb1d44d84d8b55e04e2f9896",
+      "src/security/guarded-fetch.ts": "6045d664fbd424789c2af9d900ccffb6be0ef5b56abd854c59990ee0c49d30a8",
+      "src/providers/shared.ts": "7d50ebd7aa4982bdf36349bf0d919048876cf8ceb99ec27acec198dd2ace5af6",
+      "src/providers/bing.ts": "843e27ff56c511ca5259d794f8b41c3fbe92e72ba75587889b465ee9544b1cfa"
+    },
+    "after": {
+      "src/ssrf.ts": "13ab296f31799d03342893ac70f8ef3f3ec29ae196eededa163ed05a3cbcfe34",
+      "src/runtime/provider-timing.ts": "a24ed7ad670994e655d7e484dbe1b3ffafa28a67b3ed83cd37bb0365aaf97a3a",
+      "src/security/guarded-fetch.ts": "6045d664fbd424789c2af9d900ccffb6be0ef5b56abd854c59990ee0c49d30a8",
+      "src/providers/shared.ts": "7d50ebd7aa4982bdf36349bf0d919048876cf8ceb99ec27acec198dd2ace5af6",
+      "src/providers/bing.ts": "843e27ff56c511ca5259d794f8b41c3fbe92e72ba75587889b465ee9544b1cfa"
+    }
+  },
+  "note": "Nested DNS/socket fields overlap their parent phase and must not be summed; six observations per implementation are time-separated and are not a paired causal latency guarantee."
+}
