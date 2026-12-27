@@ -1,5 +1,5 @@
 import type { SearchResultItem } from "../cache/types.js";
-import type { SearchProvider } from "../providers/base.js";
+import { ProviderChallengeError, type SearchProvider } from "../providers/base.js";
 import type { ProviderHealthTracker } from "../providers/health.js";
 import { InvocationError, throwIfAborted } from "../runtime/request-context.js";
 import { filterSearchResultsByDomain, type SearchLocale } from "../search-utils.js";
@@ -151,7 +151,9 @@ async function runProvider(
       healthTracker.releaseProbe(provider.name);
       throw new InvocationError("cancelled");
     }
-    if (error instanceof ProviderRateLimitError) {
+    if (error instanceof ProviderChallengeError) {
+      healthTracker.recordChallenge(provider.name);
+    } else if (error instanceof ProviderRateLimitError) {
       healthTracker.recordRateLimit(provider.name, error.retryAfterMs);
     } else {
       healthTracker.record(provider.name, false);

@@ -1,13 +1,52 @@
 import { describe, expect, it, vi } from "vitest";
-import type { SearchProvider } from "../providers/base.js";
+import { ProviderChallengeError, type SearchProvider } from "../providers/base.js";
 import { runProviderBaseline } from "../eval/provider-benchmark.js";
 
 const result = [{ title: "synthetic", url: "https://example.org", snippet: "test", source: "test" }];
 const provider = (name: string, execute: SearchProvider["execute"]): SearchProvider => ({ name, execute });
 
 describe("versioned provider reliability baseline", () => {
+  it("separates blocked-work savings from intentional pacing savings under a controlled clock", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "performance"] });
+    try {
+      const measure = async (typed: boolean) =>
+        runProviderBaseline({
+          providers: [
+            provider("blocked", async () => {
+              vi.advanceTimersByTime(100);
+              throw typed ? new ProviderChallengeError("blocked") : new Error("ordinary failure");
+            }),
+            provider("healthy", async () => {
+              vi.advanceTimersByTime(200);
+              return result;
+            }),
+          ],
+          queries: [{ query: "first" }, { query: "second" }, { query: "third" }],
+          mode: "fallback",
+          repeats: 1,
+          maxAttempts: 6,
+          delayMs: 1500,
+          sleep: async (ms) => {
+            vi.advanceTimersByTime(ms);
+          },
+        });
+      const ordinary = await measure(false);
+      const challenge = await measure(true);
+      expect(ordinary.runs.map((run) => run.durationMsExcludingPacing)).toEqual([300, 300, 300]);
+      expect(challenge.runs.map((run) => run.durationMsExcludingPacing)).toEqual([300, 200, 200]);
+      expect(ordinary.runs.map((run) => run.pacingMs)).toEqual([1500, 3000, 3000]);
+      expect(challenge.runs.map((run) => run.pacingMs)).toEqual([1500, 1500, 1500]);
+      expect(challenge.attempts.filter((row) => row.provider === "blocked").map((row) => row.status)).toEqual([
+        "error",
+        "backoff",
+        "backoff",
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("excludes intentional pacing from attempt latency while retaining end-to-end waiting", async () => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ["Date", "performance"] });
     try {
       const report = await runProviderBaseline({
         providers: [
@@ -26,6 +65,11 @@ describe("versioned provider reliability baseline", () => {
         },
       });
       expect(report.attempts.map((row) => row.durationMs)).toEqual([10, 10]);
+      expect(report.runs.map((row) => row.durationMs)).toEqual([10, 1510]);
+      expect(report.runs.map((row) => row.pacingMs)).toEqual([0, 1500]);
+      expect(report.runs.map((row) => row.durationMsExcludingPacing)).toEqual([10, 10]);
+      expect(report.sli.resultfulRunP95MsIncludingPacing).toBe(1510);
+      expect(report.sli.resultfulRunP95MsExcludingPacing).toBe(10);
     } finally {
       vi.useRealTimers();
     }

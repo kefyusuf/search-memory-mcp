@@ -134,6 +134,11 @@ async function main() {
   process.stdout.write(
     `Resolved locales: ${[...locales].map(([id, locale]) => `${id}=${locale.language}/${locale.market} (${locale.source})`).join("; ")}\n`,
   );
+  process.stdout.write(
+    report.sli.resultfulRuns > 0
+      ? `Resultful run p95 ms: ${report.sli.resultfulRunP95MsIncludingPacing} including pacing; ${report.sli.resultfulRunP95MsExcludingPacing} excluding measured benchmark pacing\n`
+      : "Resultful run latency: not measured (no resultful runs)\n",
+  );
   if (values.json) writeFileSync(values.json, `${JSON.stringify(report, null, 2)}\n`, { flag: "wx" });
 }
 

@@ -105,8 +105,8 @@ describe("HTML provider outcome classification", () => {
         healthTracker,
         onAttempt: (row) => statuses.push(row.status),
       });
-    expect(statuses).toEqual(["error", "error", "error", "error", "error", "backoff"]);
-    expect(guardedFetchMock).toHaveBeenCalledTimes(5);
+    expect(statuses).toEqual(["error", "backoff", "backoff", "backoff", "backoff", "backoff"]);
+    expect(guardedFetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("recognizes an explicit Bing verification form without using incidental keywords", async () => {

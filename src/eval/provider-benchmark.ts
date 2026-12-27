@@ -89,6 +89,8 @@ export async function runProviderBaseline({
     startedAt: string;
     finishedAt: string;
     durationMs: number;
+    pacingMs: number;
+    durationMsExcludingPacing: number;
     outcome: string;
     resultCount: number;
     locale: BenchmarkLocale;
@@ -97,10 +99,15 @@ export async function runProviderBaseline({
   const uses = new Map<string, number>();
   const starts = new Map<string, string>();
   let first = true;
+  let pacingMs = 0;
   const paced = providers.map((provider) => ({
     name: provider.name,
     execute: async (...args: Parameters<SearchProvider["execute"]>) => {
-      if (!first && delayMs > 0) await sleep(delayMs);
+      if (!first && delayMs > 0) {
+        const pacingStart = performance.now();
+        await sleep(delayMs);
+        pacingMs += performance.now() - pacingStart;
+      }
       first = false;
       starts.set(provider.name, new Date().toISOString());
       return provider.execute(...args);
@@ -113,6 +120,7 @@ export async function runProviderBaseline({
         const offset = attempts.length;
         const runStarted = new Date().toISOString();
         const clock = performance.now();
+        const pacingBefore = pacingMs;
         const results = await executeProviderSearch({
           providers: group,
           query,
@@ -151,12 +159,16 @@ export async function runProviderBaseline({
               ? "unavailable"
               : "error"
             : "empty";
+        const elapsed = Math.round(performance.now() - clock);
+        const runPacingMs = Math.min(elapsed, Math.round(pacingMs - pacingBefore));
         runs.push({
           queryId,
           repetition,
           startedAt: runStarted,
           finishedAt: new Date().toISOString(),
-          durationMs: Math.round(performance.now() - clock),
+          durationMs: elapsed,
+          pacingMs: runPacingMs,
+          durationMsExcludingPacing: elapsed - runPacingMs,
           outcome,
           resultCount: results.length,
           locale: { ...locale },
@@ -189,6 +201,13 @@ export async function runProviderBaseline({
         runs
           .filter((run) => run.resultCount > 0)
           .map((run) => run.durationMs)
+          .sort((a, b) => a - b),
+        0.95,
+      ),
+      resultfulRunP95MsExcludingPacing: percentile(
+        runs
+          .filter((run) => run.resultCount > 0)
+          .map((run) => run.durationMsExcludingPacing)
           .sort((a, b) => a - b),
         0.95,
       ),
