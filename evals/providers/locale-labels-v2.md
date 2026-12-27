@@ -1,5 +1,7 @@
 # Benchmark language labels and resolved-locale evidence — issue #270
 
+The subsequent [#272 live refresh](locale-live-v2.md) exercises these corrected labels with exact version-2 receipts. The offline propagation checks below remain separate from live provider availability and upstream regional behavior.
+
 ## Corrected behavior
 
 The versioned corpus uses fixture labels such as `en` and `tr`. Both provider benchmark runners previously passed them directly to the production detector-label resolver, which recognizes labels such as `eng` and `tur`. The ASCII query `SQLite WAL yedekleme belgeleri` with an explicit `tr` label therefore used the English heuristic fallback.

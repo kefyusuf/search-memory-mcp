@@ -2,6 +2,8 @@
 
 Issue #260 extends `benchmark:providers`, the existing provider executor, attempt summary and health tracker. It does not change routing order or introduce telemetry. CI runs deterministic fixtures only; live provider runs remain explicit.
 
+Latest live evidence with corrected fixture language labels: [#272 locale-aware refresh](locale-live-v2.md). Bing and the existing default fallback each returned results for all three measured queries; q002's `tr-TR` resolution is explicitly recorded. The report retains DDG challenges and the unmet proposed latency target. Historical reports/receipts are unchanged; this snapshot does not establish an SLA or general regional/relevance qualification.
+
 ## Reproduce
 
 Benchmark fixture language labels now use the [explicit #270 contract and version-2 locale metadata](locale-labels-v2.md): `en`, `tr`, `de`, `fr`, `es`, `it`, `pt`, `nl` plus their documented detector-label aliases. Explicit labels override heuristics; omitted labels retain heuristic resolution. Unsupported/empty labels fail before provider calls. Attempts/runs export the resolved language, market, Accept-Language and resolution source; the CLI prints an ID-only locale summary. Historical receipts remain unchanged and do not gain retrospective regional qualification.

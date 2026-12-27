@@ -1,0 +1,167 @@
+{
+  "evidenceVersion": 2,
+  "startedAt": "2026-12-27T07:26:01.539Z",
+  "finishedAt": "2026-12-27T07:26:06.054Z",
+  "mode": "isolated",
+  "concurrency": 1,
+  "repeats": 1,
+  "maxAttempts": 4,
+  "delayMs": 1500,
+  "attempts": [
+    {
+      "provider": "bing",
+      "status": "ok",
+      "resultCount": 10,
+      "durationMs": 776,
+      "queryId": "q001",
+      "repetition": 1,
+      "locale": {
+        "acceptLanguage": "en-US,en;q=0.9",
+        "market": "en-US",
+        "language": "en",
+        "source": "fixture"
+      },
+      "phase": "first-use",
+      "startedAt": "2026-12-27T07:26:01.540Z",
+      "finishedAt": "2026-12-27T07:26:02.316Z"
+    },
+    {
+      "provider": "bing",
+      "status": "ok",
+      "resultCount": 10,
+      "durationMs": 345,
+      "queryId": "q002",
+      "repetition": 1,
+      "locale": {
+        "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+        "market": "tr-TR",
+        "language": "tr",
+        "source": "fixture"
+      },
+      "phase": "repeat-use",
+      "startedAt": "2026-12-27T07:26:03.822Z",
+      "finishedAt": "2026-12-27T07:26:04.167Z"
+    },
+    {
+      "provider": "bing",
+      "status": "ok",
+      "resultCount": 10,
+      "durationMs": 375,
+      "queryId": "q003",
+      "repetition": 1,
+      "locale": {
+        "acceptLanguage": "en-US,en;q=0.9",
+        "market": "en-US",
+        "language": "en",
+        "source": "fixture"
+      },
+      "phase": "repeat-use",
+      "startedAt": "2026-12-27T07:26:05.679Z",
+      "finishedAt": "2026-12-27T07:26:06.054Z"
+    }
+  ],
+  "runs": [
+    {
+      "queryId": "q001",
+      "repetition": 1,
+      "startedAt": "2026-12-27T07:26:01.540Z",
+      "finishedAt": "2026-12-27T07:26:02.316Z",
+      "durationMs": 777,
+      "outcome": "ok",
+      "resultCount": 10,
+      "locale": {
+        "acceptLanguage": "en-US,en;q=0.9",
+        "market": "en-US",
+        "language": "en",
+        "source": "fixture"
+      }
+    },
+    {
+      "queryId": "q002",
+      "repetition": 1,
+      "startedAt": "2026-12-27T07:26:02.316Z",
+      "finishedAt": "2026-12-27T07:26:04.167Z",
+      "durationMs": 1851,
+      "outcome": "ok",
+      "resultCount": 10,
+      "locale": {
+        "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+        "market": "tr-TR",
+        "language": "tr",
+        "source": "fixture"
+      }
+    },
+    {
+      "queryId": "q003",
+      "repetition": 1,
+      "startedAt": "2026-12-27T07:26:04.167Z",
+      "finishedAt": "2026-12-27T07:26:06.054Z",
+      "durationMs": 1887,
+      "outcome": "ok",
+      "resultCount": 10,
+      "locale": {
+        "acceptLanguage": "en-US,en;q=0.9",
+        "market": "en-US",
+        "language": "en",
+        "source": "fixture"
+      }
+    }
+  ],
+  "sli": {
+    "resultfulRuns": 3,
+    "completedWithoutProviderError": 3,
+    "emptyRuns": 0,
+    "errorRuns": 0,
+    "recoveredEmptyRuns": 0,
+    "recoveredErrorRuns": 0,
+    "totalRuns": 3,
+    "resultfulRate": 1,
+    "resultfulRunP95MsIncludingPacing": 1887
+  },
+  "summary": [
+    {
+      "provider": "bing",
+      "attempts": 3,
+      "ok": 3,
+      "empty": 0,
+      "error": 0,
+      "backoff": 0,
+      "successRate": 1,
+      "p50Ms": 375,
+      "p95Ms": 776,
+      "avgResults": 10,
+      "topErrors": []
+    }
+  ],
+  "implementation": {
+    "scripts/benchmark-providers.mjs": "eecadf3a7cdf92bf0e72e7716bbc3eae72372d06250f085bac00a8c720cf074f",
+    "build/eval/provider-benchmark.js": "5b5d634e460848840314e799a01df9448d44be8edda0f377f115fa60233a8807",
+    "build/providers/request-budget.js": "84d0503e275a314b2d37795694b0af416b3d3a33cb5c32c3e7c50b039f95f0f8",
+    "build/providers/shared.js": "16d522dd9b197a6549e5c5aa5de7a5a1b3ea2c1694a9ae7153e8945349b54bec"
+  },
+  "corpus": {
+    "sha256": "aefc8b2892f2d6a8d8b1f04472d5cbde9495d5587de7300606fd1e52a90f0187",
+    "queryCount": 3,
+    "selectedIds": ["q001", "q002", "q003"]
+  },
+  "runtime": {
+    "node": "v24.22.0",
+    "platform": "win32",
+    "architecture": "x64"
+  },
+  "network": {
+    "requests": 3,
+    "rejected": 0,
+    "failures": 0,
+    "peakConcurrency": 1
+  },
+  "cost": {
+    "currency": "USD",
+    "approvedCap": 0,
+    "configuredMaxUsdPerHttpRequest": 0,
+    "reservedUpperBound": 0,
+    "observedRequestCostUpperBound": 0,
+    "basis": "no paid API selected; host/network costs excluded"
+  },
+  "scope": "Provider-only executor, no result cache, inference, deep fetch or relevance grading. First/repeat use is not cold OS/TLS cache qualification."
+}
