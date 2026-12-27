@@ -2,6 +2,8 @@
 
 Issue #260 extends `benchmark:providers`, the existing provider executor, attempt summary and health tracker. It does not change routing order or introduce telemetry. CI runs deterministic fixtures only; live provider runs remain explicit.
 
+The [#274 challenge-cooldown snapshot](challenge-cooldown-v1.md) immediately cools down structurally confirmed verification blocks using existing tracker timing and separates measured benchmark pacing from full run time. The observed fallback stayed resultful on 3/3 queries with one DDG challenge and two local backoff skips; full p95 was 5,066 ms, versus 2,049 ms excluding measured benchmark pacing. The including-pacing proposal remains unmet and historical evidence is unchanged.
+
 Latest live evidence with corrected fixture language labels: [#272 locale-aware refresh](locale-live-v2.md). Bing and the existing default fallback each returned results for all three measured queries; q002's `tr-TR` resolution is explicitly recorded. The report retains DDG challenges and the unmet proposed latency target. Historical reports/receipts are unchanged; this snapshot does not establish an SLA or general regional/relevance qualification.
 
 ## Reproduce

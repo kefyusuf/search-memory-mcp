@@ -1,4 +1,5 @@
 import { JSDOM } from "jsdom";
+import { ProviderChallengeError } from "./base.js";
 
 /** Validate adapter outcomes using page structure, never query/title keywords. */
 export function assertHtmlSearchOutcome(provider: "duckduckgo" | "bing", html: string, resultCount: number): void {
@@ -9,7 +10,7 @@ export function assertHtmlSearchOutcome(provider: "duckduckgo" | "bing", html: s
       provider === "duckduckgo"
         ? doc.querySelector('form#challenge-form, form[action*="/anomaly.js"]')
         : doc.querySelector('form[action*="/turing/captcha"]');
-    if (challenge) throw new Error(`${provider} returned a challenge page`);
+    if (challenge) throw new ProviderChallengeError(provider);
     if (resultCount > 0) return;
 
     // An explicit provider no-result region is different from an unknown layout.
