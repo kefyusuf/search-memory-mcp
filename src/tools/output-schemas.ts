@@ -1,3 +1,4 @@
+import { PROVIDER_PHASE_FIELDS } from "../runtime/provider-timing.js";
 // JSON Schemas for tools that return structuredContent. Payload builders live in
 // format/structured-output.ts and tools/status.ts; keep both in sync.
 
@@ -39,6 +40,15 @@ export const WEB_SEARCH_OUTPUT_SCHEMA = {
             description: "A process-local exact empty-result reuse; no provider request",
           },
           error: { type: "string" },
+          phaseTimings: {
+            type: "object",
+            properties: {
+              transportAttempts: { type: "integer", minimum: 0 },
+              ...Object.fromEntries(PROVIDER_PHASE_FIELDS.map((key) => [key, { type: "number", minimum: 0 }])),
+            },
+            required: ["transportAttempts"],
+            additionalProperties: false,
+          },
         },
         required: ["provider", "status", "resultCount", "durationMs"],
       },

@@ -12,7 +12,7 @@ export function createRpcTimingObserver({ now = () => performance.now() } = {}) 
     pending.delete(message.id);
     const metrics = { rpcDurationMs: Math.max(0, Math.round(now() - request.at)) };
     const payload = message.result?.structuredContent;
-    if (request.tool === "web_search" && !message.error && !message.result?.isError && payload) {
+    if (request.tool === "web_search" && !message.error && payload) {
       if (["hit", "miss"].includes(payload.meta?.cache)) metrics.searchCache = payload.meta.cache;
       if (Array.isArray(payload.results)) metrics.resultCount = payload.results.length;
       if (Array.isArray(payload.providerAttempts)) {
@@ -21,6 +21,25 @@ export function createRpcTimingObserver({ now = () => performance.now() } = {}) 
           status: ["ok", "empty", "error", "backoff"].includes(attempt.status) ? attempt.status : "unknown",
           ...(Number.isFinite(attempt.durationMs) ? { durationMs: attempt.durationMs } : {}),
           ...(attempt.cachedEmpty === true ? { cachedEmpty: true } : {}),
+          ...(attempt.phaseTimings && typeof attempt.phaseTimings === "object"
+            ? {
+                phaseTimings: Object.fromEntries(
+                  [
+                    "transportAttempts",
+                    "urlValidationMs",
+                    "dns4Ms",
+                    "dns6Ms",
+                    "socketLookupMs",
+                    "connectAndHeadersMs",
+                    "bodyMs",
+                    "parseMs",
+                    "waitMs",
+                  ]
+                    .filter((key) => Number.isFinite(attempt.phaseTimings[key]) && attempt.phaseTimings[key] >= 0)
+                    .map((key) => [key, attempt.phaseTimings[key]]),
+                ),
+              }
+            : {}),
         }));
       }
     }

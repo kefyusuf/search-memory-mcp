@@ -1,6 +1,7 @@
 import { combineTimeoutSignal, throwIfAborted } from "../runtime/request-context.js";
 import { guardedHttpFetch } from "../security/guarded-fetch.js";
 import { budgetProviderRequest } from "./request-budget.js";
+import { beginProviderPhase, recordProviderTransport } from "../runtime/provider-timing.js";
 
 export { combineTimeoutSignal };
 
@@ -49,7 +50,11 @@ export async function fetchProvider(
 
   let current = url;
   throwIfAborted(init.signal ?? undefined);
-  let response = await budgetProviderRequest(() => doFetch(current));
+  const dispatch = () => {
+    recordProviderTransport();
+    return doFetch(current);
+  };
+  let response = await budgetProviderRequest(dispatch);
   for (let hop = 0; hop < MAX_PROVIDER_REDIRECTS && isRedirectStatus(response.status); hop += 1) {
     throwIfAborted(init.signal ?? undefined);
     const location = response.headers.get("location");
@@ -62,7 +67,7 @@ export async function fetchProvider(
       throw new Error(`provider redirect blocked: ${next.origin} is cross-origin or insecure`);
     }
     current = next.toString();
-    response = await budgetProviderRequest(() => doFetch(current));
+    response = await budgetProviderRequest(dispatch);
   }
   if (isRedirectStatus(response.status)) throw new Error("provider redirect limit exceeded");
   return response;
@@ -73,27 +78,32 @@ export async function fetchProvider(
  * overflow, so a hostile or compromised endpoint cannot buffer unbounded heap.
  */
 export async function readCapped(response: Response, maxBytes = DEFAULT_PROVIDER_MAX_BYTES): Promise<string> {
-  const body = response.body;
-  if (!body) return "";
-  const reader = body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
+  const finish = beginProviderPhase("bodyMs");
   try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!value) continue;
-      total += value.byteLength;
-      if (total > maxBytes) throw new Error(`provider response too large (over ${maxBytes} bytes)`);
-      chunks.push(value);
+    const body = response.body;
+    if (!body) return "";
+    const reader = body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        total += value.byteLength;
+        if (total > maxBytes) throw new Error(`provider response too large (over ${maxBytes} bytes)`);
+        chunks.push(value);
+      }
+    } finally {
+      // Release the connection on overflow/error; a no-op after a clean read.
+      await reader.cancel().catch(() => {
+        /* ignore stream cancel errors after clean read or abort */
+      });
     }
+    return Buffer.concat(chunks).toString("utf8");
   } finally {
-    // Release the connection on overflow/error; a no-op after a clean read.
-    await reader.cancel().catch(() => {
-      /* ignore stream cancel errors after clean read or abort */
-    });
+    finish();
   }
-  return Buffer.concat(chunks).toString("utf8");
 }
 
 const DEFAULT_HTML_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";

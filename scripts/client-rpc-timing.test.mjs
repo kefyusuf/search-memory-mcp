@@ -56,3 +56,28 @@ test("does not treat tool failure or uncorrelated notifications as successful ti
   assert.equal(row.resultCount, undefined);
   assert.equal(typeof row.rpcDurationMs, "number");
 });
+
+test("preserves failed-tool phase metadata while dropping unallowlisted timing fields", () => {
+  const observe = createRpcTimingObserver();
+  observe("client", { id: 7, method: "tools/call", params: { name: "web_search" } });
+  const result = observe("server", {
+    id: 7,
+    result: {
+      isError: true,
+      structuredContent: {
+        results: [],
+        providerAttempts: [
+          {
+            provider: "bing",
+            status: "error",
+            phaseTimings: { transportAttempts: 1, bodyMs: 12, urlValidationMs: 5, privateUrl: "secret" },
+            error: "secret",
+          },
+        ],
+      },
+    },
+  });
+  assert.equal(result.resultCount, 0);
+  assert.deepEqual(result.providerAttempts[0].phaseTimings, { transportAttempts: 1, bodyMs: 12, urlValidationMs: 5 });
+  assert.doesNotMatch(JSON.stringify(result), /secret|privateUrl/);
+});

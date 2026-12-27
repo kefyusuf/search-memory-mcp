@@ -104,6 +104,14 @@ describe("web_search provider report", () => {
   it("explains why every provider failed", async () => {
     const result = await handler([failing("bing", "HTTP 429"), empty("duckduckgo")])({ query: "example" });
     expect(result.isError).toBe(true);
+    expect(result.structuredContent).toMatchObject({
+      query: "example",
+      resultCount: 0,
+      providerAttempts: [
+        { provider: "bing", status: "error", phaseTimings: { transportAttempts: 0 } },
+        { provider: "duckduckgo", status: "empty", phaseTimings: { transportAttempts: 0 } },
+      ],
+    });
     expect(result.content[0].text).toBe(
       "Web search is currently unavailable (all providers returned no results: bing failed (HTTP 429); duckduckgo returned no results). " +
         "Try using fetch_content with a direct URL instead, or retry the search later.",

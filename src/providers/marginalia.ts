@@ -3,6 +3,7 @@ import { parseMarginaliaResults, type SearchLocale } from "../search-utils.js";
 import type { SearchResultItem } from "../cache/types.js";
 import { InvocationError, throwIfAborted } from "../runtime/request-context.js";
 import { fetchSearchHtml } from "./shared.js";
+import { measureProviderPhase, measureProviderPhaseSync } from "../runtime/provider-timing.js";
 
 const MARGINALIA_ORIGIN = "https://marginalia-search.com";
 const MAX_WAIT_MS = 5_000;
@@ -82,29 +83,31 @@ export async function searchMarginalia(
     if (wait) {
       // Respect the upstream delay; abandon this attempt instead of fetching early.
       if (wait.waitMs >= TOTAL_BUDGET_MS - (performance.now() - startedAt)) throw budgetError();
-      await sleep(wait.waitMs);
+      await measureProviderPhase("waitMs", () => sleep(wait.waitMs));
       throwIfAborted(signal);
       html = await fetchPage(wait.continueUrl, locale, signal);
       if (readWaitPage(html)) throw new Error("marginalia served a bot-check page");
     }
 
     throwIfAborted(signal);
-    const results = parseMarginaliaResults(html, (doc, count) => {
-      if (count > 0) return;
-      doc.querySelectorAll("script,style,noscript").forEach((element) => {
-        element.remove();
-      });
-      const main = doc.querySelector("main");
-      const heading = main?.querySelector("h1.sr-only")?.textContent?.trim();
-      const message = main?.textContent?.replace(/\s+/g, " ").trim() ?? "";
-      // Observed clean-empty UI, not an arbitrary page with zero parsed anchors.
-      if (
-        heading === "Results" &&
-        /^No search results found\.\s+Try different search terms, or spelling variations\./.test(message)
-      )
-        return;
-      throw new Error("marginalia returned an unrecognized response with no parsed results");
-    });
+    const results = measureProviderPhaseSync("parseMs", () =>
+      parseMarginaliaResults(html, (doc, count) => {
+        if (count > 0) return;
+        doc.querySelectorAll("script,style,noscript").forEach((element) => {
+          element.remove();
+        });
+        const main = doc.querySelector("main");
+        const heading = main?.querySelector("h1.sr-only")?.textContent?.trim();
+        const message = main?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+        // Observed clean-empty UI, not an arbitrary page with zero parsed anchors.
+        if (
+          heading === "Results" &&
+          /^No search results found\.\s+Try different search terms, or spelling variations\./.test(message)
+        )
+          return;
+        throw new Error("marginalia returned an unrecognized response with no parsed results");
+      }),
+    );
     if (performance.now() - startedAt >= TOTAL_BUDGET_MS) throw budgetError();
     return results;
   } catch (error) {

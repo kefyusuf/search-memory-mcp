@@ -401,11 +401,15 @@ export function createSearchHandler(deps: SearchToolDeps) {
     if (results.length === 0) {
       trace.endStage("filters", { status: "empty", resultCount: 0 });
       finalizeTrace(trace, 0);
-      return errorResult(
+      const failure = errorResult(
         normalizedDomain
           ? `No results matched the domain filter "${normalizedDomain}". Try a broader search or fetch_content with a direct URL.`
           : `Web search is currently unavailable (all providers returned no results${attempts.length > 0 ? `: ${attempts.map(describeAttempt).join("; ")}` : ""}). Try using fetch_content with a direct URL instead, or retry the search later.`,
       );
+      return {
+        ...failure,
+        structuredContent: { ...buildSearchJson(query, [], { strategy, cache: "miss" }), providerAttempts: attempts },
+      };
     }
 
     trace.endStage("filters", { status: "ok", resultCount: results.length });

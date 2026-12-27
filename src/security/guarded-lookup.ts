@@ -1,5 +1,6 @@
 import { lookup as systemLookup, type LookupAddress } from "node:dns";
 import { BlockList, isIP, type LookupFunction } from "node:net";
+import { beginProviderPhase } from "../runtime/provider-timing.js";
 
 // Deliberately conservative: these addresses are not normal public egress targets.
 // The allow/deny policy must be independently reviewed before wiring this into fetch.
@@ -68,10 +69,12 @@ function blockedLookupError(): NodeJS.ErrnoException {
  */
 export function createGuardedLookup(resolver: typeof systemLookup = systemLookup): LookupFunction {
   return (hostname, options, callback) => {
+    const finish = beginProviderPhase("socketLookupMs");
     resolver(
       hostname,
       { all: true, family: options.family, hints: options.hints },
       (error, addresses: LookupAddress[]) => {
+        finish();
         if (error) {
           callback(error, "", 0);
           return;

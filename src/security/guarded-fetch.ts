@@ -3,6 +3,7 @@ import { lookup as systemLookup } from "node:dns";
 import { isIP } from "node:net";
 import { createGuardedLookup, isPublicConnectionAddress } from "./guarded-lookup.js";
 import { validatePublicHttpUrl } from "../ssrf.js";
+import { measureProviderPhase } from "../runtime/provider-timing.js";
 
 /**
  * Per-request dispatcher; never change the process-wide Node/Undici dispatcher.
@@ -50,23 +51,27 @@ export function createGuardedHttpFetcher(
     signal?.throwIfAborted();
     // Platform DNS promises cannot be cancelled individually. Stop awaiting
     // validation on abort; late completion must never proceed to HTTP dispatch.
-    const validation = await new Promise<Awaited<ReturnType<typeof validatePublicHttpUrl>>>((resolve, reject) => {
-      const onAbort = () => {
-        signal?.removeEventListener("abort", onAbort);
-        reject(signal?.reason);
-      };
-      signal?.addEventListener("abort", onAbort, { once: true });
-      validatePublicHttpUrl(url).then(
-        (value) => {
-          signal?.removeEventListener("abort", onAbort);
-          resolve(value);
-        },
-        (error) => {
-          signal?.removeEventListener("abort", onAbort);
-          reject(error);
-        },
-      );
-    });
+    const validation = await measureProviderPhase(
+      "urlValidationMs",
+      () =>
+        new Promise<Awaited<ReturnType<typeof validatePublicHttpUrl>>>((resolve, reject) => {
+          const onAbort = () => {
+            signal?.removeEventListener("abort", onAbort);
+            reject(signal?.reason);
+          };
+          signal?.addEventListener("abort", onAbort, { once: true });
+          validatePublicHttpUrl(url).then(
+            (value) => {
+              signal?.removeEventListener("abort", onAbort);
+              resolve(value);
+            },
+            (error) => {
+              signal?.removeEventListener("abort", onAbort);
+              reject(error);
+            },
+          );
+        }),
+    );
     signal?.throwIfAborted();
     if (!validation.ok) throw new BlockedFetchUrlError();
 
@@ -81,7 +86,10 @@ export function createGuardedHttpFetcher(
     // Node's built-in fetch rejects an external undici 8 dispatcher (handler
     // contract); the casts bridge undici's Node-typed fetch declarations.
     const options = { ...init, redirect: "manual" as const, dispatcher: httpAgent };
-    return undiciFetch(url, options as unknown as UndiciRequestInit) as unknown as Promise<Response>;
+    return measureProviderPhase(
+      "connectAndHeadersMs",
+      () => undiciFetch(url, options as unknown as UndiciRequestInit) as unknown as Promise<Response>,
+    );
   };
 }
 
