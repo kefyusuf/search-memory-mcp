@@ -2,6 +2,8 @@
 
 Issue #260 extends `benchmark:providers`, the existing provider executor, attempt summary and health tracker. It does not change routing order or introduce telemetry. CI runs deterministic fixtures only; live provider runs remain explicit.
 
+The [#276 single-DOM snapshot](single-dom-v1.md) removes duplicate Bing/DDG DOM parsing while preserving structural validation. The first bounded run stayed resultful on 3/3 queries with **4,499 ms including-pacing p95**, under the user's five-second measurement objective. The report also retains the higher excluding-pacing percentile, changed HTTP-hop count and time-varying limitations; it does not claim a sustained SLA or assign the entire observed difference to the optimization.
+
 The [#274 challenge-cooldown snapshot](challenge-cooldown-v1.md) immediately cools down structurally confirmed verification blocks using existing tracker timing and separates measured benchmark pacing from full run time. The observed fallback stayed resultful on 3/3 queries with one DDG challenge and two local backoff skips; full p95 was 5,066 ms, versus 2,049 ms excluding measured benchmark pacing. The including-pacing proposal remains unmet and historical evidence is unchanged.
 
 Latest live evidence with corrected fixture language labels: [#272 locale-aware refresh](locale-live-v2.md). Bing and the existing default fallback each returned results for all three measured queries; q002's `tr-TR` resolution is explicitly recorded. The report retains DDG challenges and the unmet proposed latency target. Historical reports/receipts are unchanged; this snapshot does not establish an SLA or general regional/relevance qualification.
