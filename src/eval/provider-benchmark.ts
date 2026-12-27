@@ -101,6 +101,7 @@ export async function runProviderBaseline({
   let first = true;
   let pacingMs = 0;
   const paced = providers.map((provider) => ({
+    ...provider,
     name: provider.name,
     execute: async (...args: Parameters<SearchProvider["execute"]>) => {
       if (!first && delayMs > 0) {
@@ -129,10 +130,12 @@ export async function runProviderBaseline({
           healthTracker,
           onAttempt: (attempt) => {
             const count = uses.get(attempt.provider) ?? 0;
-            if (attempt.status !== "backoff") uses.set(attempt.provider, count + 1);
+            if (attempt.status !== "backoff" && !attempt.cachedEmpty) uses.set(attempt.provider, count + 1);
             const finishedAt = new Date().toISOString();
             const attemptStarted =
-              attempt.status === "backoff" ? finishedAt : (starts.get(attempt.provider) ?? finishedAt);
+              attempt.status === "backoff" || attempt.cachedEmpty
+                ? finishedAt
+                : (starts.get(attempt.provider) ?? finishedAt);
             attempts.push({
               ...attempt,
               durationMs: Math.max(0, Date.parse(finishedAt) - Date.parse(attemptStarted)),
@@ -233,6 +236,7 @@ export type ProviderBenchmarkSummary = {
   empty: number;
   error: number;
   backoff: number;
+  cachedEmpty: number;
   successRate: number;
   p50Ms: number;
   p95Ms: number;
@@ -267,8 +271,10 @@ export async function runProviderBenchmark({
   let first = true;
   for (const { query, locale } of resolvedQueries) {
     for (const provider of providers) {
-      if (!first && delayMs > 0) await sleep(delayMs);
-      first = false;
+      if (!provider.hasCachedEmpty?.(query, locale)) {
+        if (!first && delayMs > 0) await sleep(delayMs);
+        first = false;
+      }
       await executeProviderSearch({
         providers: [provider],
         query,
@@ -310,6 +316,7 @@ export function summarizeProviderBenchmark(attempts: ProviderAttempt[]): Provide
         empty: count("empty"),
         error: count("error"),
         backoff: count("backoff"),
+        cachedEmpty: rows.filter((row) => row.cachedEmpty).length,
         successRate: count("ok") / rows.length,
         p50Ms: percentile(durations, 0.5),
         p95Ms: percentile(durations, 0.95),
@@ -334,6 +341,7 @@ export function formatProviderBenchmarkReport(
       row.ok,
       row.empty,
       row.error,
+      row.cachedEmpty,
       `${Math.round(row.successRate * 100)}%`,
       row.p50Ms,
       row.p95Ms,
@@ -343,8 +351,8 @@ export function formatProviderBenchmarkReport(
   return [
     `Provider benchmark, ${date}: ${queries} queries per provider.`,
     "",
-    "| Provider | Attempts | OK | Empty | Error | Success | p50 ms | p95 ms | Top errors |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| Provider | Attempts | OK | Empty | Error | Cached empty | Success | p50 ms | p95 ms | Top errors |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...rows.map((row) => `| ${row} |`),
   ].join("\n");
 }

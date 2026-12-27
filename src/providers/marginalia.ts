@@ -89,7 +89,22 @@ export async function searchMarginalia(
     }
 
     throwIfAborted(signal);
-    const results = parseMarginaliaResults(html);
+    const results = parseMarginaliaResults(html, (doc, count) => {
+      if (count > 0) return;
+      doc.querySelectorAll("script,style,noscript").forEach((element) => {
+        element.remove();
+      });
+      const main = doc.querySelector("main");
+      const heading = main?.querySelector("h1.sr-only")?.textContent?.trim();
+      const message = main?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+      // Observed clean-empty UI, not an arbitrary page with zero parsed anchors.
+      if (
+        heading === "Results" &&
+        /^No search results found\.\s+Try different search terms, or spelling variations\./.test(message)
+      )
+        return;
+      throw new Error("marginalia returned an unrecognized response with no parsed results");
+    });
     if (performance.now() - startedAt >= TOTAL_BUDGET_MS) throw budgetError();
     return results;
   } catch (error) {

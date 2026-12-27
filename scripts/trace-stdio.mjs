@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { StringDecoder } from "node:string_decoder";
+import { createRpcTimingObserver } from "./client-rpc-timing.mjs";
 
 const trace = process.env.QUALIFICATION_TRACE;
 if (!trace) throw new Error("Explicit QUALIFICATION_TRACE is required");
@@ -12,11 +13,17 @@ const child = spawn(
   [
     "--import",
     new URL("./qualification-cache.mjs", import.meta.url).href,
-    fileURLToPath(new URL("../build/cli.js", import.meta.url)),
+    fileURLToPath(
+      new URL(
+        process.env.QUALIFICATION_LIVE_PROVIDER_BUDGET ? "./qualification-live-server.mjs" : "../build/cli.js",
+        import.meta.url,
+      ),
+    ),
   ],
   { stdio: ["pipe", "pipe", "pipe"], env: process.env },
 );
 const requests = new Map();
+const timing = createRpcTimingObserver();
 const decoder = { client: new StringDecoder("utf8"), server: new StringDecoder("utf8") };
 const buffers = { client: "", server: "" };
 record({ event: "start", pid: process.pid, serverPid: child.pid });
@@ -69,7 +76,7 @@ function observe(direction, chunk) {
     buffers[direction] = buffers[direction].slice(newline + 1);
     try {
       const message = JSON.parse(line);
-      const info = { direction, id: message.id, method: message.method };
+      const info = { direction, id: message.id, method: message.method, ...timing(direction, message) };
       if (direction === "client" && message.id !== undefined)
         requests.set(message.id, { method: message.method, name: message.params?.name });
       if (message.method === "initialize")

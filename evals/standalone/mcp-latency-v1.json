@@ -1,0 +1,422 @@
+{
+  "evidenceVersion": 1,
+  "issue": 282,
+  "executedCommit": "0ac1363ec41ca26bcc53a781c5ee6fe6bde04a03",
+  "scope": "Actual installed Claude Code with DeepSeek Flash: four real web_search calls; Cursor CLI discovery-only is separate. No model text, queries, URLs, keys or private application streams are exported.",
+  "runtime": {
+    "node": "v24.22.0",
+    "platform": "win32",
+    "architecture": "x64"
+  },
+  "priorAttempt": {
+    "client": "claude-code",
+    "modelAccess": "Claude subscription",
+    "status": "rejected-before-launch-by-automatic-permission-review",
+    "modelRequests": 0,
+    "reason": "Potential paid model usage required explicit approval; the user subsequently selected their existing paid DeepSeek API."
+  },
+  "claudeCode": {
+    "version": "2.1.358",
+    "modelProvider": "DeepSeek",
+    "requestedModel": "deepseek-flash",
+    "thinking": "disabled",
+    "status": "real-tool-interop-passed-provider-availability-partial-latency-target-missed",
+    "startedAt": "2026-12-27T14:30:34.560Z",
+    "finishedAt": "2026-12-27T14:33:07.145Z",
+    "runnerWallMs": 152583,
+    "cliReportedDurationMs": 148134,
+    "cliReportedApiRoundTripMs": 55871,
+    "modelOnlyInferenceMs": null,
+    "cliExitCode": 0,
+    "timedOut": false,
+    "protocolVersion": "2025-11-25",
+    "initializeRpcMs": 6,
+    "toolsListRpcMs": 1326,
+    "statusRpcMs": 6,
+    "searchCalls": [
+      {
+        "sequence": 1,
+        "queryId": "q002",
+        "fromDate": null,
+        "strategy": "fallback",
+        "format": "json",
+        "maxResults": 3,
+        "deep": false,
+        "expandQuery": false,
+        "rpcDurationMs": 27562,
+        "isError": true
+      },
+      {
+        "sequence": 2,
+        "queryId": "q002",
+        "fromDate": "2020-01-01",
+        "strategy": "fallback",
+        "format": "json",
+        "maxResults": 3,
+        "deep": false,
+        "expandQuery": false,
+        "rpcDurationMs": 25940,
+        "isError": true
+      },
+      {
+        "sequence": 3,
+        "queryId": "q002",
+        "fromDate": "2020-01-01",
+        "strategy": "fallback",
+        "format": "json",
+        "maxResults": 3,
+        "deep": false,
+        "expandQuery": false,
+        "rpcDurationMs": 13541,
+        "isError": false,
+        "resultCount": 3,
+        "searchCache": "miss",
+        "providerAttempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "durationMs": 0
+          },
+          {
+            "provider": "marginalia",
+            "status": "error",
+            "durationMs": 2516
+          },
+          {
+            "provider": "bing",
+            "status": "ok",
+            "durationMs": 10966
+          }
+        ]
+      },
+      {
+        "sequence": 4,
+        "queryId": "q009",
+        "fromDate": null,
+        "strategy": "fallback",
+        "format": "json",
+        "maxResults": 3,
+        "deep": false,
+        "expandQuery": false,
+        "rpcDurationMs": 15015,
+        "isError": false,
+        "resultCount": 3,
+        "searchCache": "miss",
+        "providerAttempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "durationMs": 0
+          },
+          {
+            "provider": "marginalia",
+            "status": "error",
+            "durationMs": 2510
+          },
+          {
+            "provider": "bing",
+            "status": "ok",
+            "durationMs": 12395
+          }
+        ]
+      }
+    ],
+    "summary": {
+      "total": 4,
+      "resultful": 2,
+      "toolErrors": 2,
+      "resultfulUnder5s": 0,
+      "providerHttp": 10,
+      "networkFailures": 3,
+      "budgetRejections": 0
+    },
+    "network": [
+      {
+        "searchCall": 1,
+        "remaining": 21,
+        "network": {
+          "requests": 3,
+          "rejected": 0,
+          "failures": 1,
+          "peakConcurrency": 1
+        }
+      },
+      {
+        "searchCall": 2,
+        "remaining": 18,
+        "network": {
+          "requests": 3,
+          "rejected": 0,
+          "failures": 0,
+          "peakConcurrency": 1
+        }
+      },
+      {
+        "searchCall": 3,
+        "remaining": 16,
+        "network": {
+          "requests": 2,
+          "rejected": 0,
+          "failures": 1,
+          "peakConcurrency": 1
+        }
+      },
+      {
+        "searchCall": 4,
+        "remaining": 14,
+        "network": {
+          "requests": 2,
+          "rejected": 0,
+          "failures": 1,
+          "peakConcurrency": 1
+        }
+      }
+    ],
+    "modelAccess": {
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "thinking": "disabled",
+      "budget": {
+        "capUsd": 0.35,
+        "reservedUpperBoundUsd": 0.08421659999999999,
+        "requests": 6,
+        "maxRequests": 8,
+        "maxRequestBytes": 131072,
+        "framingAllowanceTokens": 8192,
+        "maxOutputTokensPerRequest": 4096,
+        "inputPeakUsdPerMillion": 0.3,
+        "outputPeakUsdPerMillion": 1.2
+      },
+      "modelRequests": [
+        {
+          "request": 1,
+          "reservedUsd": 0.0130344,
+          "requestBytes": 18872,
+          "status": 200,
+          "usage": {
+            "input_tokens": 4626,
+            "output_tokens": 27,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0
+          }
+        },
+        {
+          "request": 2,
+          "reservedUsd": 0.0135231,
+          "requestBytes": 20501,
+          "status": 200,
+          "usage": {
+            "input_tokens": 424,
+            "output_tokens": 143,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 4608
+          }
+        },
+        {
+          "request": 3,
+          "reservedUsd": 0.01377,
+          "requestBytes": 21324,
+          "status": 200,
+          "usage": {
+            "input_tokens": 158,
+            "output_tokens": 165,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 5120
+          }
+        },
+        {
+          "request": 4,
+          "reservedUsd": 0.014026499999999999,
+          "requestBytes": 22179,
+          "status": 200,
+          "usage": {
+            "input_tokens": 175,
+            "output_tokens": 165,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 5376
+          }
+        },
+        {
+          "request": 5,
+          "reservedUsd": 0.014639999999999999,
+          "requestBytes": 24224,
+          "status": 200,
+          "usage": {
+            "input_tokens": 509,
+            "output_tokens": 130,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 5632
+          }
+        },
+        {
+          "request": 6,
+          "reservedUsd": 0.0152226,
+          "requestBytes": 26166,
+          "status": 200,
+          "usage": {
+            "input_tokens": 503,
+            "output_tokens": 157,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 6144
+          }
+        }
+      ],
+      "clientRunnerExitCode": 0,
+      "pricingSource": "https://api-docs.deepseek.com/quick_start/pricing/",
+      "compatibilitySource": "https://api-docs.deepseek.com/quick_start/agent_integrations/claude_code/",
+      "usageTotalsConservativelyIncludingCachedInput": {
+        "input": 33275,
+        "output": 787
+      },
+      "peakUsageCostUpperBoundUsd": 0.0109269,
+      "cliReportedCostUsd": 0.06509000000000001,
+      "invoiceVerified": false,
+      "note": "CLI API duration is not isolated inference time. CLI reported cost uses its own custom-model accounting; neither it nor the conservative DeepSeek estimates are an invoice."
+    },
+    "shutdown": {
+      "taskOwnedProxyOrServerProcessesRemaining": 0,
+      "events": [
+        {
+          "event": "client-eof"
+        },
+        {
+          "event": "server-exit",
+          "code": 0,
+          "signal": null
+        }
+      ]
+    }
+  },
+  "cursorCli": {
+    "version": "2026.09.10-fd3934a",
+    "status": "native-mcp-discovery-passed-web-search-unmeasured",
+    "modelInvocations": 0,
+    "webSearchCalls": 0,
+    "providerHttpRequests": 0,
+    "runner": {
+      "client": "cursor-cli",
+      "version": "2026.09.10-fd3934a",
+      "modelCalls": 0,
+      "providerSearchCalls": 0,
+      "rows": [
+        {
+          "phase": "disable",
+          "status": 0,
+          "wallMs": 654
+        },
+        {
+          "phase": "enable",
+          "status": 0,
+          "wallMs": 537
+        },
+        {
+          "phase": "native-mcp-list-tools-no-model",
+          "status": 0,
+          "wallMs": 6349
+        }
+      ]
+    },
+    "trace": [
+      {
+        "at": "2026-12-27T14:22:58.271Z",
+        "event": "start"
+      },
+      {
+        "at": "2026-12-27T14:22:58.274Z",
+        "direction": "client",
+        "method": "initialize",
+        "protocolVersion": "2025-11-25"
+      },
+      {
+        "at": "2026-12-27T14:22:59.158Z",
+        "direction": "server",
+        "method": "initialize",
+        "protocolVersion": "2025-11-25",
+        "rpcDurationMs": 884
+      },
+      {
+        "at": "2026-12-27T14:22:59.161Z",
+        "direction": "client",
+        "method": "notifications/initialized"
+      },
+      {
+        "at": "2026-12-27T14:22:59.162Z",
+        "direction": "client",
+        "method": "tools/list"
+      },
+      {
+        "at": "2026-12-27T14:23:00.206Z",
+        "direction": "server",
+        "method": "tools/list",
+        "rpcDurationMs": 1044
+      },
+      {
+        "at": "2026-12-27T14:23:00.236Z",
+        "event": "client-eof"
+      },
+      {
+        "at": "2026-12-27T14:23:01.262Z",
+        "event": "server-exit",
+        "code": 0,
+        "signal": null
+      },
+      {
+        "at": "2026-12-27T14:23:01.315Z",
+        "event": "start"
+      },
+      {
+        "at": "2026-12-27T14:23:01.318Z",
+        "direction": "client",
+        "method": "initialize",
+        "protocolVersion": "2025-11-25"
+      },
+      {
+        "at": "2026-12-27T14:23:02.288Z",
+        "direction": "server",
+        "method": "initialize",
+        "protocolVersion": "2025-11-25",
+        "rpcDurationMs": 970
+      },
+      {
+        "at": "2026-12-27T14:23:02.289Z",
+        "direction": "client",
+        "method": "notifications/initialized"
+      },
+      {
+        "at": "2026-12-27T14:23:02.289Z",
+        "direction": "client",
+        "method": "tools/list"
+      },
+      {
+        "at": "2026-12-27T14:23:02.289Z",
+        "event": "client-eof"
+      },
+      {
+        "at": "2026-12-27T14:23:02.294Z",
+        "direction": "server",
+        "method": "tools/list",
+        "rpcDurationMs": 5
+      }
+    ],
+    "initializationRpcMs": [884, 970],
+    "toolsListRpcMs": [1044, 5],
+    "note": "Enable validation and list-tools each initialized a server; 6349 ms is list-tools CLI wall time including startup/shutdown, not a web_search duration. No task-owned proxy/server remained after the probe."
+  },
+  "plannedApplicationSequence": {
+    "publicQueryIds": ["q002", "q002", "q002", "q009"],
+    "searchCallsMax": 4,
+    "maxHttpPerClient": 24
+  },
+  "hashes": {
+    "scripts/client-rpc-timing.mjs": "2218dce2380258fae3c5fe2989463449b6cc2c925c34666b730ee8fd9768971f",
+    "scripts/trace-stdio.mjs": "87dbfb855e8743a5cdd84f158ef18f6e7d59ba58aa97ca70e5e0659ba7516ba1",
+    "scripts/qualification-live-server.mjs": "4d70e375187bc08bf24ab1b54667614ba8a3a7dc85fbb321ac8e6f7a4b27431c",
+    "src/providers/marginalia-cache.ts": "479e7ad4360d0af57c71eaf01c50842a5e914f27f15fd1f529d95c91a933731d",
+    "build/providers/marginalia-cache.js": "46ddce85c5c0dfbeefd8c2b01d28d3fd378232393e22214960b5ba83430f3914",
+    "build/search/executor.js": "20c4af188e7899cb93a465676a79c47077ca1f002215412ec77ebaa93f903cb6",
+    "evals/providers/wider-repeat-v1.jsonl": "68cba780ef8de2d3e418986f0cdaef83b83a4e00ec1fd357e7f75b323e0c5c25",
+    "private-qualification-harness/run-deepseek.mjs": "d00ffdea3c6c87c344b355e1801cfcfa804129283095f3912e3f939862a86428",
+    "private-qualification-harness/deepseek-budget.mjs": "5a53dbbfacf2ad112273a065aff81af0f20482241e31a0de49177191f8197196",
+    "private-qualification-harness/deepseek-budget.test.mjs": "9307114498de9db4450e4cfa003d34c0b697510330ab6e4c5107ed888eac6eba"
+  }
+}

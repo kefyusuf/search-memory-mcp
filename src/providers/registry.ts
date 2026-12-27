@@ -7,6 +7,7 @@ import { searchDDG } from "./duckduckgo.js";
 import { searchExa } from "./exa.js";
 import { searchGoogle } from "./google.js";
 import { searchMarginalia } from "./marginalia.js";
+import { createMarginaliaProvider } from "./marginalia-cache.js";
 import { searchSearXng } from "./searxng.js";
 import { searchTavily } from "./tavily.js";
 import { searchWebz } from "./webz.js";
@@ -29,7 +30,10 @@ export function isProviderConfigurable(name: string): boolean {
   return false;
 }
 
-export function buildProviders(order: string[]): SearchProvider[] {
+export function buildProviders(
+  order: string[],
+  { cacheEmptyResults = true }: { cacheEmptyResults?: boolean } = {},
+): SearchProvider[] {
   const registry: Partial<Record<string, ProviderExecutor>> = {
     duckduckgo: searchDDG,
     bing: searchBing,
@@ -48,7 +52,7 @@ export function buildProviders(order: string[]): SearchProvider[] {
   for (const name of order) {
     const execute = registry[name];
     if (execute) {
-      providers.push({ name, execute });
+      providers.push(name === "marginalia" && cacheEmptyResults ? createMarginaliaProvider() : { name, execute });
       console.error(`Search provider registered: ${name}`);
     } else {
       console.error(`Unknown search provider in SEARCH_PROVIDERS: ${name}`);

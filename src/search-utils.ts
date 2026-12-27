@@ -302,9 +302,12 @@ export function parseYahooResults(html: string): SearchResultItem[] {
   );
 }
 
-export function parseMarginaliaResults(html: string): SearchResultItem[] {
-  return withDom(html, "https://marginalia-search.com", (doc) =>
-    Array.from(doc.querySelectorAll("main h2 a[href]"))
+export function parseMarginaliaResults(
+  html: string,
+  validate?: (doc: Document, resultCount: number) => void,
+): SearchResultItem[] {
+  return withDom(html, "https://marginalia-search.com", (doc) => {
+    const results = Array.from(doc.querySelectorAll("main h2 a[href]"))
       .map((anchor) => {
         const url = anchor.getAttribute("href") || "";
         const title = cleanText(anchor.textContent);
@@ -315,6 +318,8 @@ export function parseMarginaliaResults(html: string): SearchResultItem[] {
       .filter(
         (result) => result.title && isLikelyUrl(result.url) && !isHostOrSubdomain(result.url, "marginalia-search.com"),
       )
-      .slice(0, 10),
-  );
+      .slice(0, 10);
+    validate?.(doc, results.length);
+    return results;
+  });
 }

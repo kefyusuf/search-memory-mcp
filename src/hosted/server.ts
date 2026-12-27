@@ -169,6 +169,7 @@ const sharedProviders: SearchProvider[] = buildProviders(
     .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter((name) => Boolean(name) && isProviderConfigurable(name)),
+  { cacheEmptyResults: false },
 );
 
 // Shared Chromium process + authenticated loopback egress proxy; every hosted
