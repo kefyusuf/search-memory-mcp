@@ -32,6 +32,8 @@ export type ProviderFetchOptions = {
   reuseValidation?: boolean;
   /** Fail closed on a stalled precheck; never bypass socket address checks. */
   validationTimeoutMs?: number;
+  /** Bounded non-sliding reuse horizon; socket-time DNS checks remain fresh. */
+  validationReuseMs?: number;
 };
 
 function isRedirectStatus(status: number): boolean {
@@ -66,6 +68,7 @@ export async function fetchProvider(
         guardedHttpFetch(target, init, {
           reuseValidation: options.reuseValidation ?? false,
           ...(options.validationTimeoutMs === undefined ? {} : { validationTimeoutMs: options.validationTimeoutMs }),
+          ...(options.validationReuseMs === undefined ? {} : { validationReuseMs: options.validationReuseMs }),
         });
 
   let current = url;
@@ -164,6 +167,7 @@ export async function fetchSearchHtml(
     },
     {
       reuseValidation: true,
+      ...(provider === "bing" ? { validationReuseMs: 30_000 } : {}),
       ...(provider === "duckduckgo" || provider === "marginalia" ? { validationTimeoutMs: 1_000 } : {}),
     },
   );
