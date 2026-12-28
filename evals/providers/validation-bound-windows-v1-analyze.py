@@ -84,7 +84,10 @@ if __name__ == "__main__":
     spacings = [(datetime.fromisoformat(raw[n]["startedAt"]) - datetime.fromisoformat(raw[n-1]["startedAt"])).total_seconds() for n in (1, 2)]
     assert min(spacings) >= 300
     assert all(datetime.fromisoformat(raw[n]["startedAt"]) > datetime.fromisoformat(raw[n-1]["finishedAt"]) for n in (1, 2))
-    frozen = json.loads((ROOT / ".cache/312/frozen.json").read_text())
+    saved_provenance = HERE / "validation-bound-windows-v1-provenance.json"
+    saved = json.loads(saved_provenance.read_text()) if saved_provenance.exists() else {}
+    private_freeze = ROOT / ".cache/312/frozen.json"
+    frozen = json.loads(private_freeze.read_text()) if private_freeze.exists() else saved["frozenIdentities"]
     for file, digest in frozen.items():
         assert hashlib.sha256((ROOT / file).read_bytes()).hexdigest() == digest, file
     for r in raw:
@@ -98,7 +101,8 @@ if __name__ == "__main__":
                       ("initialBoundPanel", "initial-validation-v1-live.json"),
                       *[(f"preBoundWindow{n}", f"retry-windows-v1-w{n}.json") for n in (1, 2, 3)]]})
     (HERE / "validation-bound-windows-v1-summary.json").write_text(json.dumps(result, indent=2) + "\n")
-    provenance = dict(instrumentationCommit=(ROOT / ".cache/312/implementation.txt").read_text().strip(),
+    private_commit = ROOT / ".cache/312/implementation.txt"
+    provenance = dict(instrumentationCommit=private_commit.read_text().strip() if private_commit.exists() else saved["instrumentationCommit"],
                       productBase="b1cfa66", frozenIdentities=frozen)
     (HERE / "validation-bound-windows-v1-provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
     print(json.dumps(dict(pooled={k:v for k,v in result["pooled"].items() if k not in ("ledger","adverseRuns","q002Paths","providerStates","perQuery","perLocale")}, networkTotals=result["networkTotals"], spacings=spacings), indent=2))

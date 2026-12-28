@@ -1,5 +1,6 @@
 """Offline reducer fixtures; never interpreted as live exposure."""
 import importlib.util
+import json
 from pathlib import Path
 import unittest
 
@@ -19,6 +20,12 @@ def row(counter=None, duration=1000, result=1):
 
 
 class ExposureFixtures(unittest.TestCase):
+    def test_window_locale_matches_the_actual_unchanged_corpus(self):
+        raw = json.loads(Path(__file__).with_name("initial-validation-v1-live.json").read_text())
+        out = analysis.window(raw, "historical", False)
+        self.assertEqual(out["q002Paths"][0]["locale"]["language"], "tr")
+        self.assertEqual({k: v["total"] for k, v in out["perLocale"].items()}, {"en": 15, "tr": 15})
+
     def test_exact_counter_and_downstream_source(self):
         out = analysis.reduce_ledger([row(1)], True)["validationExposure"]
         self.assertEqual(out["timerExpiries"], 1)

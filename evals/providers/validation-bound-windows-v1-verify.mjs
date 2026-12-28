@@ -178,6 +178,12 @@ if (process.argv.includes("--fixtures")) {
   assert.equal(reduce([fixture(1000, 1)], false).validationExposure, null);
   assert.equal(reduce([fixture(1000, 1, 1)], true).validationExposure.withoutTimeout.p95Ms, null);
   for (const value of [true, -1, 0.5, 2]) assert.throws(() => reduce([fixture(1000, 1, value)], true));
+  const historical = window(read("initial-validation-v1-live.json"), "historical", false);
+  assert.equal(historical.q002Paths[0].locale.language, "tr");
+  assert.deepEqual(Object.fromEntries(Object.entries(historical.perLocale).map(([key, value]) => [key, value.total])), {
+    en: 15,
+    tr: 15,
+  });
   console.log(
     "Independent exact-counter, missing/historical, empty, strict-boundary and malformed-counter fixtures passed.",
   );
