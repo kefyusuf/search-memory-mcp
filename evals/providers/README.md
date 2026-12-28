@@ -92,3 +92,5 @@ Respect existing cooldown, Retry-After, outbound policy and robots controls wher
 Latest time-separated validation-bound observations: [issue #312](validation-bound-windows-v1.md).
 
 Recovered-provider availability and Bing prevalidation reuse: [issue #314](bing-recovery-v1.md).
+
+Time-separated exact Bing reuse and recovery observations: [issue #316](reuse-recovery-windows-v1.md).
