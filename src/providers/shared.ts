@@ -28,6 +28,8 @@ export type ProviderFetchOptions = {
    * Never set for fixed-host public providers.
    */
   allowPrivate?: boolean;
+  /** Short positive precheck reuse; new sockets always retain DNS peer checks. */
+  reuseValidation?: boolean;
 };
 
 function isRedirectStatus(status: number): boolean {
@@ -58,7 +60,7 @@ export async function fetchProvider(
 ): Promise<Response> {
   const doFetch = options.allowPrivate
     ? (target: string) => fetch(target, { ...init, redirect: "manual" })
-    : (target: string) => guardedHttpFetch(target, init);
+    : (target: string) => guardedHttpFetch(target, init, { reuseValidation: options.reuseValidation ?? false });
 
   let current = url;
   throwIfAborted(init.signal ?? undefined);
@@ -139,14 +141,18 @@ export async function fetchSearchHtml(
   locale: { acceptLanguage: string },
   options: { timeoutMs?: number; accept?: string; signal?: AbortSignal | undefined } = {},
 ): Promise<string> {
-  const response = await fetchProvider(url, {
-    headers: {
-      "User-Agent": BROWSER_USER_AGENT,
-      Accept: options.accept ?? DEFAULT_HTML_ACCEPT,
-      "Accept-Language": locale.acceptLanguage,
+  const response = await fetchProvider(
+    url,
+    {
+      headers: {
+        "User-Agent": BROWSER_USER_AGENT,
+        Accept: options.accept ?? DEFAULT_HTML_ACCEPT,
+        "Accept-Language": locale.acceptLanguage,
+      },
+      signal: combineTimeoutSignal(options.timeoutMs ?? 10_000, options.signal),
     },
-    signal: combineTimeoutSignal(options.timeoutMs ?? 10_000, options.signal),
-  });
+    { reuseValidation: true },
+  );
   if (!response.ok) {
     // A block (403/429) or outage must surface as an error, not as "no results".
     discardResponse(response);
