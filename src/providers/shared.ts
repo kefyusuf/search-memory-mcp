@@ -139,7 +139,12 @@ export async function fetchSearchHtml(
   provider: string,
   url: string,
   locale: { acceptLanguage: string },
-  options: { timeoutMs?: number; accept?: string; signal?: AbortSignal | undefined } = {},
+  options: {
+    timeoutMs?: number;
+    accept?: string;
+    signal?: AbortSignal | undefined;
+    onResponseMetadata?: (metadata: { retryAfterPresent: boolean }) => void;
+  } = {},
 ): Promise<string> {
   const response = await fetchProvider(
     url,
@@ -162,5 +167,9 @@ export async function fetchSearchHtml(
       throw new ProviderRateLimitError(message, retryAfterMs);
     throw new Error(message);
   }
-  return readCapped(response);
+  const html = await readCapped(response);
+  // Notify only after consuming/cancelling the body, so observer failure cannot
+  // strand a connection. Never expose header/cookie values to timing observers.
+  options.onResponseMetadata?.({ retryAfterPresent: response.headers.has("retry-after") });
+  return html;
 }

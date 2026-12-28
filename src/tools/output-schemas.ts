@@ -53,6 +53,11 @@ export const WEB_SEARCH_OUTPUT_SCHEMA = {
             type: "object",
             properties: {
               transportAttempts: { type: "integer", minimum: 0 },
+              emptyRetries: {
+                type: "integer",
+                minimum: 0,
+                description: "Clean-empty retry starts; transport hops are counted separately",
+              },
               ...Object.fromEntries(PROVIDER_PHASE_FIELDS.map((key) => [key, { type: "number", minimum: 0 }])),
             },
             required: ["transportAttempts"],

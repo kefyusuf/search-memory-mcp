@@ -41,7 +41,12 @@ const ddgResult =
 it.each([
   { name: "bing result", search: searchBing, html: bingResult, source: "bing" },
   { name: "ddg result", search: searchDDG, html: ddgResult, source: "duckduckgo" },
-  { name: "bing empty", search: searchBing, html: '<ol id="b_results"><li class="b_no">No results</li></ol>' },
+  {
+    name: "bing empty",
+    search: searchBing,
+    html: '<ol id="b_results"><li class="b_no">No results</li></ol>',
+    requests: 2,
+  },
   { name: "ddg empty", search: searchDDG, html: '<div class="no-results">No results found</div>' },
   {
     name: "bing challenge",
@@ -57,8 +62,8 @@ it.each([
   },
   { name: "bing unknown", search: searchBing, html: "<main>Unknown layout</main>", error: "unrecognized response" },
   { name: "ddg unknown", search: searchDDG, html: "<main>Unknown layout</main>", error: "unrecognized response" },
-])("constructs and closes one DOM for $name without changing outcome", async ({ search, html, source, error }) => {
-  guardedFetchMock.mockResolvedValue(new Response(html));
+])("constructs and closes one DOM per HTTP page for $name", async ({ search, html, source, error, requests = 1 }) => {
+  guardedFetchMock.mockImplementation(async () => new Response(html));
   if (error) await expect(search("synthetic", locale)).rejects.toThrow(error);
   else
     expect(await search("synthetic", locale)).toEqual(
@@ -66,8 +71,9 @@ it.each([
         ? [{ title: "Synthetic title", url: "https://example.org/documentation", snippet: "Synthetic snippet", source }]
         : [],
     );
-  expect(constructed).toHaveBeenCalledTimes(1);
-  expect(closed).toHaveBeenCalledTimes(1);
+  expect(guardedFetchMock).toHaveBeenCalledTimes(requests);
+  expect(constructed).toHaveBeenCalledTimes(requests);
+  expect(closed).toHaveBeenCalledTimes(requests);
 });
 
 it.each([parseBingResults, parseDuckDuckGoResults])(
