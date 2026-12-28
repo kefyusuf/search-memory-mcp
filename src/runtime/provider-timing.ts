@@ -19,6 +19,8 @@ export type ProviderPhaseObservation = {
   durationMs: number;
   resultCount: number;
   cachedEmpty?: boolean;
+  requestedWaitMs?: number;
+  resumed?: boolean;
   phaseTimings?: ProviderTimings;
 };
 const observer = new AsyncLocalStorage<(observation: ProviderPhaseObservation) => void>();
@@ -33,10 +35,18 @@ export function publishProviderPhaseObservation(observation: ProviderPhaseObserv
   if (!listener) return;
   listener({
     provider: ["duckduckgo", "marginalia", "bing"].includes(observation.provider) ? observation.provider : "other",
-    status: ["ok", "empty", "error", "backoff"].includes(observation.status) ? observation.status : "unknown",
+    status: ["ok", "empty", "error", "backoff", "deferred"].includes(observation.status)
+      ? observation.status
+      : "unknown",
     durationMs: observation.durationMs,
     resultCount: observation.resultCount,
     ...(observation.cachedEmpty ? { cachedEmpty: true } : {}),
+    ...(observation.resumed ? { resumed: true } : {}),
+    ...(typeof observation.requestedWaitMs === "number" &&
+    Number.isFinite(observation.requestedWaitMs) &&
+    observation.requestedWaitMs >= 0
+      ? { requestedWaitMs: observation.requestedWaitMs }
+      : {}),
     ...(observation.phaseTimings ? { phaseTimings: snapshotProviderTimings(observation.phaseTimings) } : {}),
   });
 }

@@ -29,7 +29,8 @@ describe("explicit benchmark language labels", () => {
       const expected = { language, market, acceptLanguage, source: "fixture" };
       expect(report.attempts[0]).toHaveProperty("locale", expected);
       expect(report.runs[0]).toHaveProperty("locale", expected);
-      expect(report.evidenceVersion).toBe(2);
+      // Version 3 adds wait/continuation observations while retaining the explicit locale contract.
+      expect(report.evidenceVersion).toBe(3);
       const legacy = await runProviderBenchmark({
         providers: [{ name: "synthetic", execute }],
         queries: [{ query: "ASCII query", locale: language }],

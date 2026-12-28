@@ -1,5 +1,5 @@
 import type { SearchResultItem } from "../cache/types.js";
-import { ProviderChallengeError, type SearchProvider } from "../providers/base.js";
+import { ProviderChallengeError, ProviderWaitDeferred, type SearchProvider } from "../providers/base.js";
 import type { ProviderHealthTracker } from "../providers/health.js";
 import { InvocationError, throwIfAborted } from "../runtime/request-context.js";
 import { filterSearchResultsByDomain, type SearchLocale } from "../search-utils.js";
@@ -21,11 +21,13 @@ export type SearchResultFilter = (results: SearchResultItem[]) => SearchResultIt
 /** One provider call, reported so responses can explain empty or partial results. */
 export type ProviderAttempt = {
   provider: string;
-  status: "ok" | "empty" | "error" | "backoff";
+  status: "ok" | "empty" | "error" | "backoff" | "deferred";
   resultCount: number;
   durationMs: number;
   error?: string;
   cachedEmpty?: boolean;
+  requestedWaitMs?: number;
+  resumed?: boolean;
   phaseTimings?: ProviderTimings;
 };
 export type ProviderAttemptListener = (attempt: ProviderAttempt) => void;
@@ -113,12 +115,23 @@ async function runProvider(
   healthTracker: ProviderHealthTracker,
   onAttempt?: ProviderAttemptListener,
   signal?: AbortSignal,
-  onChallenge?: () => void,
+  options: {
+    onChallenge?: () => void;
+    onDeferred?: (wait: ProviderWaitDeferred) => void;
+    deferWait?: boolean;
+    resumed?: boolean;
+  } = {},
 ): Promise<SearchResultItem[]> {
   throwIfAborted(signal);
   const startedAt = Date.now();
   let phaseTimings: ProviderTimings | undefined;
-  const report = (status: ProviderAttempt["status"], resultCount: number, error?: string, cachedEmpty?: boolean) => {
+  const report = (
+    status: ProviderAttempt["status"],
+    resultCount: number,
+    error?: string,
+    cachedEmpty?: boolean,
+    requestedWaitMs?: number,
+  ) => {
     const attempt: ProviderAttempt = {
       provider: provider.name,
       status,
@@ -126,6 +139,8 @@ async function runProvider(
       durationMs: Date.now() - startedAt,
       ...(error === undefined ? {} : { error }),
       ...(cachedEmpty ? { cachedEmpty: true } : {}),
+      ...(requestedWaitMs === undefined ? {} : { requestedWaitMs }),
+      ...(options.resumed ? { resumed: true } : {}),
       ...(phaseTimings ? { phaseTimings: snapshotProviderTimings(phaseTimings) } : {}),
     };
     onAttempt?.(attempt);
@@ -145,8 +160,10 @@ async function runProvider(
       return [];
     }
     phaseTimings = createProviderTimings();
+    const execute =
+      options.deferWait && provider.executeWithDeferredWait ? provider.executeWithDeferredWait : provider.execute;
     const results = await withProviderTimings(phaseTimings, () =>
-      signal ? provider.execute(query, locale, signal) : provider.execute(query, locale),
+      signal ? execute.call(provider, query, locale, signal) : execute.call(provider, query, locale),
     );
     throwIfAborted(signal);
     const deduped = dedupeProviderResults(results);
@@ -174,9 +191,15 @@ async function runProvider(
       healthTracker.releaseProbe(provider.name);
       throw new InvocationError("cancelled");
     }
+    if (error instanceof ProviderWaitDeferred && options.onDeferred) {
+      healthTracker.releaseProbe(provider.name);
+      report("deferred", 0, undefined, undefined, error.requestedWaitMs);
+      options.onDeferred(error);
+      return [];
+    }
     if (error instanceof ProviderChallengeError) {
       healthTracker.recordChallenge(provider.name);
-      onChallenge?.();
+      options.onChallenge?.();
     } else if (error instanceof ProviderRateLimitError) {
       healthTracker.recordRateLimit(provider.name, error.retryAfterMs);
     } else {
@@ -209,6 +232,7 @@ export async function executeProviderSearch({
       ...providers.filter((provider) => !deferred.has(provider)),
       ...providers.filter((provider) => deferred.has(provider)),
     ];
+    const continuations = new Set<SearchProvider>();
     let ddgChallenged = false;
     while (ordered.length > 0) {
       throwIfAborted(signal);
@@ -217,6 +241,7 @@ export async function executeProviderSearch({
       if (
         ddgChallenged &&
         provider.name === "marginalia" &&
+        !continuations.has(provider) &&
         !deferred.has(provider) &&
         healthTracker.getSnapshot(provider.name).state === "closed" &&
         !provider.hasCachedEmpty?.(query, locale)
@@ -234,9 +259,37 @@ export async function executeProviderSearch({
           continue;
         }
       }
+      const bingIndex = ordered.findIndex(
+        (candidate) =>
+          candidate.name === "bing" &&
+          !deferred.has(candidate) &&
+          healthTracker.getSnapshot(candidate.name).state === "closed",
+      );
+      const canDefer =
+        provider.name === "marginalia" &&
+        !continuations.has(provider) &&
+        !deferred.has(provider) &&
+        healthTracker.getSnapshot(provider.name).state === "closed" &&
+        bingIndex !== -1;
       const results = applyResultFilter(
-        await runProvider(provider, query, locale, healthTracker, onAttempt, signal, () => {
-          if (provider.name === "duckduckgo") ddgChallenged = true;
+        await runProvider(provider, query, locale, healthTracker, onAttempt, signal, {
+          onChallenge: () => {
+            if (provider.name === "duckduckgo") ddgChallenged = true;
+          },
+          deferWait: canDefer,
+          resumed: continuations.has(provider),
+          ...(canDefer
+            ? {
+                onDeferred: (wait: ProviderWaitDeferred) => {
+                  const continuation: SearchProvider = {
+                    ...provider,
+                    execute: (_query, _locale, resumeSignal) => wait.resume(resumeSignal),
+                  };
+                  continuations.add(continuation);
+                  ordered.splice(bingIndex + 1, 0, continuation);
+                },
+              }
+            : {}),
         }),
         resultFilter,
       );

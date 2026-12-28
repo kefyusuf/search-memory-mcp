@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { SemanticCache } from "../cache/semantic-cache.js";
-import type { SearchProvider } from "../providers/base.js";
+import { ProviderWaitDeferred, type SearchProvider } from "../providers/base.js";
 import { ProviderHealthTracker } from "../providers/health.js";
 import { TokenBucket } from "../rate-limiter.js";
 import { executeProviderSearch, type ProviderAttempt } from "../search/executor.js";
@@ -84,6 +84,19 @@ function handler(providers: SearchProvider[]) {
 }
 
 describe("web_search provider report", () => {
+  it("describes a deferred wait honestly in text and structured output without serializing continuation state", async () => {
+    const marginalia: SearchProvider = {
+      name: "marginalia",
+      execute: async () => [],
+      executeWithDeferredWait: async () => {
+        throw new ProviderWaitDeferred(2000, async () => [hit("https://private-continuation.example/")]);
+      },
+    };
+    const response = await handler([marginalia, ok("bing")])({ query: "wait fixture", format: "text" });
+    expect(JSON.stringify(response.content)).toContain("deferred a requested wait");
+    expect(JSON.stringify(response.structuredContent)).toContain('"status":"deferred"');
+    expect(JSON.stringify(response)).not.toContain("private-continuation");
+  });
   it("includes attempts in structured content and notes failures in text", async () => {
     const result = await handler([failing("bing", "timeout"), ok("duckduckgo")])({ query: "example" });
     expect(result.structuredContent?.providerAttempts).toEqual([

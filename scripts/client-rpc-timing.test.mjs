@@ -2,6 +2,28 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createRpcTimingObserver } from "./client-rpc-timing.mjs";
 
+test("preserves wait handoff and resumed-segment metadata without exporting continuation details", () => {
+  const observe = createRpcTimingObserver();
+  observe("client", { id: 10, method: "tools/call", params: { name: "web_search" } });
+  const row = observe("server", {
+    id: 10,
+    result: {
+      structuredContent: {
+        results: [],
+        providerAttempts: [
+          { provider: "marginalia", status: "deferred", requestedWaitMs: 2000, continuationUrl: "private-token" },
+          { provider: "marginalia", status: "empty", resumed: true, requestedWaitMs: "private-token" },
+        ],
+      },
+    },
+  });
+  assert.deepEqual(row.providerAttempts, [
+    { provider: "marginalia", status: "deferred", requestedWaitMs: 2000 },
+    { provider: "marginalia", status: "empty", resumed: true },
+  ]);
+  assert.doesNotMatch(JSON.stringify(row), /private-token|continuationUrl/);
+});
+
 test("correlates out-of-order responses with monotonic tool durations, never model wall time", () => {
   let now = 0;
   const observe = createRpcTimingObserver({ now: () => now });

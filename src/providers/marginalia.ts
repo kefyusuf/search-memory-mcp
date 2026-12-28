@@ -4,11 +4,13 @@ import type { SearchResultItem } from "../cache/types.js";
 import { InvocationError, throwIfAborted } from "../runtime/request-context.js";
 import { fetchSearchHtml } from "./shared.js";
 import { measureProviderPhase, measureProviderPhaseSync } from "../runtime/provider-timing.js";
-import { ProviderChallengeError } from "./base.js";
+import { ProviderChallengeError, ProviderWaitDeferred } from "./base.js";
 
 const MARGINALIA_ORIGIN = "https://marginalia-search.com";
 const MAX_WAIT_MS = 5_000;
 const TOTAL_BUDGET_MS = 2_500;
+// Only hand off a validated wait when less than one second remains for its HTTP continuation.
+const CONTINUATION_RESERVE_MS = 1_000;
 
 type WaitPage = { continueUrl: string; waitMs: number };
 
@@ -56,25 +58,88 @@ function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+const budgetError = () => new Error(`marginalia exceeded ${TOTAL_BUDGET_MS} ms budget`);
+
+async function withinBudget<T>(
+  callerSignal: AbortSignal | undefined,
+  budgetMs: number,
+  operation: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  throwIfAborted(callerSignal);
+  if (budgetMs <= 0) throw budgetError();
+  const controller = new AbortController();
+  const signal = callerSignal ? AbortSignal.any([callerSignal, controller.signal]) : controller.signal;
+  const startedAt = performance.now();
+  const timer = setTimeout(() => controller.abort(budgetError()), budgetMs);
+  try {
+    const result = await operation(signal);
+    throwIfAborted(callerSignal);
+    if (performance.now() - startedAt >= budgetMs) throw budgetError();
+    return result;
+  } catch (error) {
+    throwIfAborted(callerSignal);
+    if (controller.signal.aborted) throw budgetError();
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function readResults(html: string): SearchResultItem[] {
+  return measureProviderPhaseSync("parseMs", () =>
+    parseMarginaliaResults(html, (doc, count) => {
+      if (count > 0) return;
+      doc.querySelectorAll("script,style,noscript").forEach((element) => {
+        element.remove();
+      });
+      const main = doc.querySelector("main");
+      const heading = main?.querySelector("h1.sr-only")?.textContent?.trim();
+      const message = main?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+      if (
+        heading === "Results" &&
+        /^No search results found\.\s+Try different search terms, or spelling variations\./.test(message)
+      )
+        return;
+      throw new Error("marginalia returned an unrecognized response with no parsed results");
+    }),
+  );
+}
+
+async function continueWait(
+  wait: WaitPage,
+  remainingWaitMs: number,
+  locale: SearchLocale,
+  signal: AbortSignal,
+  sleep?: (ms: number) => Promise<void>,
+): Promise<SearchResultItem[]> {
+  if (remainingWaitMs > 0)
+    await measureProviderPhase("waitMs", () =>
+      sleep ? sleep(Math.ceil(remainingWaitMs)) : abortableSleep(Math.ceil(remainingWaitMs), signal),
+    );
+  throwIfAborted(signal);
+  const html = await fetchPage(wait.continueUrl, locale, signal);
+  if (readWaitPage(html)) {
+    const challenge = new ProviderChallengeError("marginalia");
+    challenge.message = "marginalia served a bot-check page";
+    throw challenge;
+  }
+  throwIfAborted(signal);
+  return readResults(html);
+}
+
 /** Marginalia: an independent index that favours non-commercial, text-heavy sites. */
 export async function searchMarginalia(
   query: string,
   locale: SearchLocale,
-  optionsOrSignal: AbortSignal | { sleep?: (ms: number) => Promise<void>; signal?: AbortSignal } = {},
+  optionsOrSignal:
+    | AbortSignal
+    | { sleep?: (ms: number) => Promise<void>; signal?: AbortSignal; deferWait?: boolean } = {},
 ): Promise<SearchResultItem[]> {
-  const isSignal = optionsOrSignal instanceof AbortSignal;
-  const callerSignal = isSignal ? optionsOrSignal : optionsOrSignal.signal;
-  throwIfAborted(callerSignal);
-  const controller = new AbortController();
-  const signal = callerSignal ? AbortSignal.any([callerSignal, controller.signal]) : controller.signal;
+  const options = optionsOrSignal instanceof AbortSignal ? { signal: optionsOrSignal } : optionsOrSignal;
+  const callerSignal = options.signal;
   const startedAt = performance.now();
-  const budgetError = () => new Error(`marginalia exceeded ${TOTAL_BUDGET_MS} ms budget`);
-  const timer = setTimeout(() => controller.abort(budgetError()), TOTAL_BUDGET_MS);
-  const sleep = isSignal
-    ? (ms: number) => abortableSleep(ms, signal)
-    : (optionsOrSignal.sleep ?? ((ms: number) => abortableSleep(ms, signal)));
-  try {
-    let html = await fetchPage(
+  return withinBudget(callerSignal, TOTAL_BUDGET_MS, async (signal) => {
+    const html = await fetchPage(
       `https://marginalia-search.com/search?query=${encodeURIComponent(query)}`,
       locale,
       signal,
@@ -83,43 +148,28 @@ export async function searchMarginalia(
     const wait = readWaitPage(html);
     if (wait) {
       // Respect the upstream delay; abandon this attempt instead of fetching early.
-      if (wait.waitMs >= TOTAL_BUDGET_MS - (performance.now() - startedAt)) throw budgetError();
-      await measureProviderPhase("waitMs", () => sleep(wait.waitMs));
-      throwIfAborted(signal);
-      html = await fetchPage(wait.continueUrl, locale, signal);
-      if (readWaitPage(html)) {
-        const challenge = new ProviderChallengeError("marginalia");
-        challenge.message = "marginalia served a bot-check page";
-        throw challenge;
+      const detectedAt = performance.now();
+      const remainingBudget = TOTAL_BUDGET_MS - (detectedAt - startedAt);
+      if (wait.waitMs >= remainingBudget) throw budgetError();
+      if (options.deferWait && remainingBudget - wait.waitMs < CONTINUATION_RESERVE_MS) {
+        throw new ProviderWaitDeferred(wait.waitMs, async (resumeSignal) => {
+          const caller =
+            callerSignal && resumeSignal
+              ? AbortSignal.any([callerSignal, resumeSignal])
+              : (callerSignal ?? resumeSignal);
+          const elapsed = Math.max(0, performance.now() - detectedAt);
+          // Charge all requested upstream wait, including time overlapped by the peer.
+          // Only peer time beyond that wait is excluded; never grant a fresh 2.5-second budget.
+          const budget = remainingBudget - Math.min(wait.waitMs, elapsed);
+          return withinBudget(caller, budget, (resumedSignal) =>
+            continueWait(wait, Math.max(0, wait.waitMs - elapsed), locale, resumedSignal, options.sleep),
+          );
+        });
       }
+      return continueWait(wait, wait.waitMs, locale, signal, options.sleep);
     }
 
     throwIfAborted(signal);
-    const results = measureProviderPhaseSync("parseMs", () =>
-      parseMarginaliaResults(html, (doc, count) => {
-        if (count > 0) return;
-        doc.querySelectorAll("script,style,noscript").forEach((element) => {
-          element.remove();
-        });
-        const main = doc.querySelector("main");
-        const heading = main?.querySelector("h1.sr-only")?.textContent?.trim();
-        const message = main?.textContent?.replace(/\s+/g, " ").trim() ?? "";
-        // Observed clean-empty UI, not an arbitrary page with zero parsed anchors.
-        if (
-          heading === "Results" &&
-          /^No search results found\.\s+Try different search terms, or spelling variations\./.test(message)
-        )
-          return;
-        throw new Error("marginalia returned an unrecognized response with no parsed results");
-      }),
-    );
-    if (performance.now() - startedAt >= TOTAL_BUDGET_MS) throw budgetError();
-    return results;
-  } catch (error) {
-    throwIfAborted(callerSignal);
-    if (controller.signal.aborted) throw budgetError();
-    throw error;
-  } finally {
-    clearTimeout(timer);
-  }
+    return readResults(html);
+  });
 }
