@@ -8,7 +8,18 @@ import {
   beginProviderPhase,
   withProviderPhaseObserver,
   publishProviderPhaseObservation,
+  recordProviderEmptyRetry,
 } from "../runtime/provider-timing.js";
+
+it("keeps retry counters local and drops malformed or unallowlisted state", () => {
+  const a = createProviderTimings(),
+    b = createProviderTimings();
+  withProviderTimings(a, () => recordProviderEmptyRetry());
+  expect(snapshotProviderTimings(a)).toEqual({ transportAttempts: 0, emptyRetries: 1 });
+  expect(snapshotProviderTimings(b)).toEqual({ transportAttempts: 0 });
+  for (const value of [-1, 0.5, Number.NaN])
+    expect(snapshotProviderTimings({ transportAttempts: 1, emptyRetries: value })).toEqual({ transportAttempts: 1 });
+});
 
 afterEach(() => vi.useRealTimers());
 it("keeps concurrent request scopes separate and captures failed phase durations", async () => {

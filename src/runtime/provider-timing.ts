@@ -11,7 +11,9 @@ export const PROVIDER_PHASE_FIELDS = [
   "waitMs",
 ] as const;
 export type ProviderPhase = (typeof PROVIDER_PHASE_FIELDS)[number];
-export type ProviderTimings = { transportAttempts: number } & Partial<Record<ProviderPhase, number>>;
+export type ProviderTimings = { transportAttempts: number; emptyRetries?: number } & Partial<
+  Record<ProviderPhase, number>
+>;
 const scope = new AsyncLocalStorage<ProviderTimings>();
 export type ProviderPhaseObservation = {
   provider: string;
@@ -60,6 +62,11 @@ export function recordProviderTransport(): void {
   const timing = scope.getStore();
   if (timing) timing.transportAttempts++;
 }
+/** Retry starts are separate from transport hops, which can fail admission or redirect. */
+export function recordProviderEmptyRetry(): void {
+  const timing = scope.getStore();
+  if (timing) timing.emptyRetries = (timing.emptyRetries ?? 0) + 1;
+}
 export function beginProviderPhase(phase: ProviderPhase): () => void {
   const timing = scope.getStore();
   if (!timing || !allowed.has(phase))
@@ -92,6 +99,8 @@ export function measureProviderPhaseSync<T>(phase: ProviderPhase, operation: () 
 }
 export function snapshotProviderTimings(timing: ProviderTimings): ProviderTimings {
   const snapshot: ProviderTimings = { transportAttempts: timing.transportAttempts };
+  if (typeof timing.emptyRetries === "number" && Number.isSafeInteger(timing.emptyRetries) && timing.emptyRetries >= 0)
+    snapshot.emptyRetries = timing.emptyRetries;
   for (const key of PROVIDER_PHASE_FIELDS) {
     const value = timing[key];
     if (typeof value === "number" && Number.isFinite(value) && value >= 0) snapshot[key] = Math.round(value);

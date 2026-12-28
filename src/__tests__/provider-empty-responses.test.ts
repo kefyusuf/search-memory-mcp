@@ -34,12 +34,14 @@ describe("HTML provider outcome classification", () => {
   );
 
   it("retains explicit Bing no-result responses without treating script keywords as an active challenge", async () => {
-    guardedFetchMock.mockResolvedValue(
-      new Response(
-        '<ol id="b_results"><li class="b_no">There are no results. Try different keywords.</li></ol><script>const asset="turnstile captcha challenge";</script>',
-      ),
+    guardedFetchMock.mockImplementation(
+      async () =>
+        new Response(
+          '<ol id="b_results"><li class="b_no">There are no results. Try different keywords.</li></ol><script>const asset="turnstile captcha challenge";</script>',
+        ),
     );
     await expect(searchBing("synthetic", locale)).resolves.toEqual([]);
+    expect(guardedFetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("does not call an unfamiliar Bing interstitial in a no-result container an empty search", async () => {

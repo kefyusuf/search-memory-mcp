@@ -1,0 +1,192 @@
+{
+  "issue": 306,
+  "mode": "fixed-exhaustion-structure",
+  "recordedAt": "2026-12-28T07:47:19.759Z",
+  "maxRequests": 12,
+  "corpusSha256": "68cba780ef8de2d3e418986f0cdaef83b83a4e00ec1fd357e7f75b323e0c5c25",
+  "result": [
+    {
+      "provider": "bing",
+      "queryId": "q005",
+      "phase": "encoded",
+      "httpStatus": 200,
+      "bytes": 117625,
+      "responseSha256": "66e5a410d7c20f789066ab10f0b8f6ce31ea8dcf9fbb9b3e4ad8976cc7ed2ad6",
+      "htmlContentType": true,
+      "resultCount": 10,
+      "classification": "results",
+      "structure": {
+        ".b_algo": 10,
+        ".b_algo h2 a[href]": 10,
+        "#b_results h2 a[href]": 10,
+        "#b_results .b_no": 0,
+        "form[action*=\"/turing/captcha\"]": 0
+      },
+      "setCookieCount": 11,
+      "retryAfterPresent": false,
+      "queryInputMatches": true,
+      "requestedWaitMs": null,
+      "continuationQueryMatches": null
+    },
+    {
+      "provider": "bing",
+      "queryId": "q007",
+      "phase": "form",
+      "httpStatus": 200,
+      "bytes": 116268,
+      "responseSha256": "75a8ba49086dddb70558cf21ae10fad6c898d2950f1f95c3442548be02175188",
+      "htmlContentType": true,
+      "resultCount": 10,
+      "classification": "results",
+      "structure": {
+        ".b_algo": 10,
+        ".b_algo h2 a[href]": 10,
+        "#b_results h2 a[href]": 10,
+        "#b_results .b_no": 0,
+        "form[action*=\"/turing/captcha\"]": 0
+      },
+      "setCookieCount": 11,
+      "retryAfterPresent": false,
+      "queryInputMatches": true,
+      "requestedWaitMs": null,
+      "continuationQueryMatches": null
+    },
+    {
+      "provider": "bing",
+      "queryId": "q005",
+      "phase": "form",
+      "httpStatus": 200,
+      "bytes": 117389,
+      "responseSha256": "def200905ad7d5d8d5e746a78490956608cba48f0110f0726655389f4eb99f20",
+      "htmlContentType": true,
+      "resultCount": 10,
+      "classification": "results",
+      "structure": {
+        ".b_algo": 10,
+        ".b_algo h2 a[href]": 10,
+        "#b_results h2 a[href]": 10,
+        "#b_results .b_no": 0,
+        "form[action*=\"/turing/captcha\"]": 0
+      },
+      "setCookieCount": 11,
+      "retryAfterPresent": false,
+      "queryInputMatches": true,
+      "requestedWaitMs": null,
+      "continuationQueryMatches": null
+    },
+    {
+      "provider": "bing",
+      "queryId": "q007",
+      "phase": "encoded",
+      "httpStatus": 200,
+      "bytes": 119896,
+      "responseSha256": "a0c202edfcb0d62f19b757bf7e7278d5e1816eb62817de8280cfea29c19ab1eb",
+      "htmlContentType": true,
+      "resultCount": 10,
+      "classification": "results",
+      "structure": {
+        ".b_algo": 10,
+        ".b_algo h2 a[href]": 10,
+        "#b_results h2 a[href]": 10,
+        "#b_results .b_no": 0,
+        "form[action*=\"/turing/captcha\"]": 0
+      },
+      "setCookieCount": 11,
+      "retryAfterPresent": false,
+      "queryInputMatches": true,
+      "requestedWaitMs": null,
+      "continuationQueryMatches": null
+    },
+    {
+      "provider": "marginalia",
+      "queryId": "q005",
+      "phase": "initial",
+      "httpStatus": 200,
+      "bytes": 38540,
+      "responseSha256": "a36c3be8790cb6b6422ad64452e603c70d23626bf7233eaf64a1e45dae14b11c",
+      "htmlContentType": true,
+      "resultCount": 0,
+      "classification": "wait",
+      "structure": {
+        "main h2 a[href]": 0,
+        "main noscript a[href]": 1,
+        "#countdown": 1
+      },
+      "setCookieCount": 0,
+      "retryAfterPresent": false,
+      "queryInputMatches": null,
+      "requestedWaitMs": 1000,
+      "continuationQueryMatches": true
+    },
+    {
+      "provider": "marginalia",
+      "queryId": "q005",
+      "phase": "continuation",
+      "httpStatus": 200,
+      "bytes": 180067,
+      "responseSha256": "e6662b61b1d85981d353b818cfce8e8d79ef6c7f0b8df865b2cde194ff41dc7b",
+      "htmlContentType": true,
+      "resultCount": 10,
+      "classification": "results",
+      "structure": {
+        "main h2 a[href]": 25,
+        "main noscript a[href]": 0,
+        "#countdown": 0
+      },
+      "setCookieCount": 1,
+      "retryAfterPresent": false,
+      "queryInputMatches": null,
+      "requestedWaitMs": null,
+      "continuationQueryMatches": null
+    },
+    {
+      "provider": "marginalia",
+      "queryId": "q007",
+      "phase": "initial",
+      "httpStatus": 200,
+      "bytes": 38186,
+      "responseSha256": "004c7450689f720c90b7d9e9e1a37232758f912e3cc7142ff4f13bd8b9d47668",
+      "htmlContentType": true,
+      "resultCount": 0,
+      "classification": "wait",
+      "structure": {
+        "main h2 a[href]": 0,
+        "main noscript a[href]": 1,
+        "#countdown": 1
+      },
+      "setCookieCount": 0,
+      "retryAfterPresent": false,
+      "queryInputMatches": null,
+      "requestedWaitMs": 1000,
+      "continuationQueryMatches": true
+    },
+    {
+      "provider": "marginalia",
+      "queryId": "q007",
+      "phase": "continuation",
+      "httpStatus": 200,
+      "bytes": 184591,
+      "responseSha256": "c6d95c17022ab0da0e45a5a53418b732aba8f2a74dc79acc6a22b4f6ea453653",
+      "htmlContentType": true,
+      "resultCount": 10,
+      "classification": "results",
+      "structure": {
+        "main h2 a[href]": 25,
+        "main noscript a[href]": 0,
+        "#countdown": 0
+      },
+      "setCookieCount": 1,
+      "retryAfterPresent": false,
+      "queryInputMatches": null,
+      "requestedWaitMs": null,
+      "continuationQueryMatches": null
+    }
+  ],
+  "network": {
+    "requests": 8,
+    "rejected": 0,
+    "failures": 0,
+    "peakConcurrency": 1
+  },
+  "scope": "Fixed queries/locales, unchanged identity and guarded transport; metadata only. Stops provider diagnostics after block/retry-after. No raw pages, query/result/cookie/header/continuation values, paid APIs or challenge bypass."
+}
