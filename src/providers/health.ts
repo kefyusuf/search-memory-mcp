@@ -28,6 +28,7 @@ export class ProviderHealthTracker {
 
   private readonly states = new Map<string, CircuitState>();
   private readonly probeInFlight = new Set<string>();
+  private readonly challengeCooldowns = new Set<string>();
   private readonly backoffLevels = new Map<string, number>();
 
   private readonly now: () => number;
@@ -57,6 +58,7 @@ export class ProviderHealthTracker {
     const until = this.backoffUntil.get(name);
     if (until === undefined || until <= this.now()) {
       this.backoffUntil.delete(name);
+      this.challengeCooldowns.delete(name);
       this.states.set(name, "half-open");
       this.probeInFlight.delete(name);
     }
@@ -74,6 +76,7 @@ export class ProviderHealthTracker {
 
     if (state === "half-open") {
       this.probeInFlight.delete(name);
+      this.challengeCooldowns.delete(name);
       if (success) {
         // Recovery probe succeeded: close circuit and clear stale failure history
         // so the first post-recovery success never re-triggers backoff.
@@ -116,6 +119,7 @@ export class ProviderHealthTracker {
       if (success && state === "closed" && successRate <= ProviderHealthTracker.THRESHOLD)
         recordProviderRecoveryTripAvoided();
       if (!success && successRate <= ProviderHealthTracker.THRESHOLD) {
+        this.challengeCooldowns.delete(name);
         this.states.set(name, "open");
         this.backoffLevels.set(name, 0);
         this.probeInFlight.delete(name);
@@ -130,6 +134,7 @@ export class ProviderHealthTracker {
     const state = this.states.get(name) ?? "closed";
     if (state === "half-open") {
       this.record(name, false);
+      this.challengeCooldowns.add(name);
       return;
     }
     const attempts = this.history.get(name) ?? [];
@@ -138,6 +143,7 @@ export class ProviderHealthTracker {
       attempts.splice(0, attempts.length - ProviderHealthTracker.WINDOW);
     this.history.set(name, attempts);
     // Already dispatched concurrent responses do not keep extending the cooldown.
+    this.challengeCooldowns.add(name);
     if (state === "open") return;
     this.probeInFlight.delete(name);
     this.backoffLevels.set(name, 0);
@@ -150,6 +156,7 @@ export class ProviderHealthTracker {
    * returns HTTP 429/503 with a server-specified Retry-After delay (RFC 9110 §10.2.3).
    */
   recordRateLimit(name: string, retryAfterMs: number): void {
+    this.challengeCooldowns.delete(name);
     this.probeInFlight.delete(name);
     const delay = Math.max(1_000, Math.min(this.maxBackoffMs, Math.round(retryAfterMs)));
     this.states.set(name, "open");
@@ -160,6 +167,12 @@ export class ProviderHealthTracker {
       attempts.splice(0, attempts.length - ProviderHealthTracker.WINDOW);
     }
     this.history.set(name, attempts);
+  }
+
+  /** Read-only routing provenance; never acquires a probe or extends a cooldown. */
+  isChallengeCoolingDown(name: string): boolean {
+    this.advanceIfExpired(name);
+    return this.states.get(name) === "open" && this.challengeCooldowns.has(name);
   }
 
   isAvailable(name: string): boolean {

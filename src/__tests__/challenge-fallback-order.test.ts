@@ -40,10 +40,92 @@ const setup = (ddg: SearchProvider["execute"] = challenge, bing?: SearchProvider
   return { providers, calls, attempts, healthTracker, run, provider };
 };
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
-describe("same-invocation DDG challenge recovery", () => {
-  it("tries healthy configured Bing before Marginalia only on the challenged invocation, without changing caller order or inventing attempts", async () => {
+describe("DDG challenge cooldown recovery", () => {
+  it.each(["generic", "rate-limit", "expired", "absent"])(
+    "does not extend the preference to %s DDG state",
+    async (state) => {
+      const s = setup();
+      let now = 0;
+      const tracker = new ProviderHealthTracker({ now: () => now, baseBackoffMs: 100 });
+      if (state === "generic") for (let i = 0; i < 5; i++) tracker.record("duckduckgo", false);
+      else if (state === "rate-limit") tracker.recordRateLimit("duckduckgo", 1000);
+      else tracker.recordChallenge("duckduckgo");
+      if (state === "expired") now = 100;
+      if (state === "absent") s.providers.shift();
+      expect(await s.run({ healthTracker: tracker })).toEqual(result("marginalia"));
+      expect(s.calls).toEqual(["marginalia"]);
+    },
+  );
+
+  it("retains cancellation semantics on a later challenge-cooldown request", async () => {
+    const s = setup();
+    await s.run();
+    s.calls.length = 0;
+    const controller = new AbortController();
+    s.providers[2]!.execute = async () => {
+      s.calls.push("bing");
+      controller.abort();
+      throw new Error("cancelled");
+    };
+    await expect(s.run({ signal: controller.signal })).rejects.toMatchObject({ code: "cancelled" });
+    expect(s.calls).toEqual(["bing"]);
+    expect(s.healthTracker.getSnapshot("bing").recentFailures).toBe(0);
+  });
+
+  it("adds q002 headroom under identical 1181-ms Marginalia and 503-ms Bing fixtures and existing pacing", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance", "Date"] });
+    const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+    const measure = () =>
+      runProviderBaseline({
+        providers: [
+          { name: "duckduckgo", execute: challenge },
+          {
+            name: "marginalia",
+            execute: async () => {
+              await sleep(1181);
+              throw new Error("controlled first-page failure");
+            },
+          },
+          {
+            name: "bing",
+            execute: async () => {
+              await sleep(503);
+              return result("bing");
+            },
+          },
+        ],
+        queries: [{ query: "warmup" }, { query: "target" }],
+        mode: "fallback",
+        repeats: 1,
+        maxAttempts: 6,
+        delayMs: 1500,
+      });
+    const treated = measure();
+    await vi.advanceTimersByTimeAsync(10000);
+    const fast = await treated;
+    // Disable only the newly persisted preference to reproduce #317 routing.
+    vi.spyOn(ProviderHealthTracker.prototype, "isChallengeCoolingDown").mockReturnValue(false);
+    const control = measure();
+    await vi.advanceTimersByTimeAsync(10000);
+    const slow = await control;
+    expect(fast.runs[1]).toMatchObject({ durationMs: 2003, pacingMs: 1500, resultCount: 1 });
+    expect(slow.runs[1]).toMatchObject({ durationMs: 4684, pacingMs: 3000, resultCount: 1 });
+    expect(fast.sli.resultfulRuns).toBe(2);
+    expect(slow.sli.resultfulRuns).toBe(2);
+    expect(fast.attempts.filter((a) => a.queryId === "q002").map((a) => a.provider)).toEqual(["duckduckgo", "bing"]);
+    expect(slow.attempts.filter((a) => a.queryId === "q002").map((a) => a.provider)).toEqual([
+      "duckduckgo",
+      "marginalia",
+      "bing",
+    ]);
+  });
+
+  it("keeps healthy configured Bing ahead of Marginalia throughout confirmed cooldown without changing caller order or inventing attempts", async () => {
     const s = setup();
     const original = [...s.providers];
     expect(await s.run()).toEqual(result("bing"));
@@ -55,9 +137,29 @@ describe("same-invocation DDG challenge recovery", () => {
     expect(s.healthTracker.getSnapshot("marginalia").recentAttempts).toBe(0);
     expect(s.providers).toEqual(original);
     s.calls.length = 0;
-    expect(await s.run()).toEqual(result("marginalia"));
-    expect(s.calls).toEqual(["marginalia"]);
+    expect(await s.run()).toEqual(result("bing"));
+    expect(s.calls).toEqual(["bing"]);
   });
+
+  it.each(["empty", "error", "filtered"])(
+    "retains Marginalia after Bing %s on a later cooldown request",
+    async (outcome) => {
+      const s = setup();
+      await s.run();
+      s.calls.length = 0;
+      s.providers[2]!.execute = async () => {
+        s.calls.push("bing");
+        if (outcome === "error") throw new Error("controlled outage");
+        return outcome === "empty" ? [] : result("bing");
+      };
+      expect(
+        await s.run({
+          resultFilter: (rows) => (outcome === "filtered" ? rows.filter((r) => r.source !== "bing") : rows),
+        }),
+      ).toEqual(result("marginalia"));
+      expect(s.calls).toEqual(["bing", "marginalia"]);
+    },
+  );
 
   it.each(["empty", "error", "filtered"])("retains Marginalia recovery after Bing %s", async (outcome) => {
     const s = setup(challenge, async () => {

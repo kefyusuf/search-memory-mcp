@@ -233,7 +233,11 @@ export async function executeProviderSearch({
       ...providers.filter((provider) => deferred.has(provider)),
     ];
     const continuations = new Set<SearchProvider>();
-    let ddgChallenged = false;
+    // Keep the existing healthy-peer preference across requests only while a
+    // configured DDG provider remains in a confirmed challenge cooldown.
+    let ddgChallenged = providers.some(
+      (provider) => provider.name === "duckduckgo" && healthTracker.isChallengeCoolingDown(provider.name),
+    );
     while (ordered.length > 0) {
       throwIfAborted(signal);
       const provider = ordered.shift();

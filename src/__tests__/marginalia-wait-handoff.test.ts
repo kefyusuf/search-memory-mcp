@@ -77,6 +77,33 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it("honors Marginalia's full upstream wait after preferred Bing is empty during a persisted DDG challenge", async () => {
+  const s = setup({ waitSeconds: 1 });
+  s.healthTracker.recordChallenge("duckduckgo");
+  s.bing.execute.mockResolvedValue([]);
+  const pending = s.run({
+    providers: [
+      {
+        name: "duckduckgo",
+        execute: async () => {
+          throw new Error("must remain in cooldown");
+        },
+      },
+      s.marginalia,
+      s.bing,
+    ],
+  });
+  await vi.advanceTimersByTimeAsync(1299);
+  expect(s.calls.filter((c) => c.kind === "continuation")).toHaveLength(1);
+  expect(
+    s.calls.find((c) => c.kind === "continuation")!.at - s.calls.find((c) => c.kind === "initial")!.at,
+  ).toBeGreaterThanOrEqual(1200);
+  await vi.advanceTimersByTimeAsync(1);
+  expect((await pending)[0]?.source).toBe("marginalia");
+  expect(s.attempts.map((a) => a.provider)).toEqual(["duckduckgo", "bing", "marginalia"]);
+  expect(s.attempts[0]?.status).toBe("backoff");
+});
+
 describe("Marginalia wait-aware fallback", () => {
   it.each([true, false])(
     "defers a validated tight-budget wait, without false emptiness or health/cache poisoning (cache=%s)",
@@ -373,6 +400,8 @@ describe("Marginalia wait-aware fallback", () => {
   });
 
   it("paces each logical invocation once and reports continuation segments separately", async () => {
+    // Keep this fixture focused on wait/continuation pacing, not the new cross-request preference.
+    vi.spyOn(ProviderHealthTracker.prototype, "isChallengeCoolingDown").mockReturnValue(false);
     const s = setup();
     s.bing.execute.mockResolvedValueOnce(result).mockResolvedValue([]);
     const pending = runProviderBaseline({
@@ -411,6 +440,7 @@ describe("Marginalia wait-aware fallback", () => {
   it.each(["empty", "budget"])(
     "reduces a paced q002-style %s chain without changing the resultful denominator",
     async (mode) => {
+      vi.spyOn(ProviderHealthTracker.prototype, "isChallengeCoolingDown").mockReturnValue(false);
       const measure = (control: boolean) => {
         const s = setup({ html: empty, continuationMs: mode === "budget" ? 1000 : 100 });
         const marginalia: SearchProvider = control
@@ -453,6 +483,7 @@ describe("Marginalia wait-aware fallback", () => {
   );
 
   it("increases a paced first-use q002-style margin while retaining identical fixture results", async () => {
+    vi.spyOn(ProviderHealthTracker.prototype, "isChallengeCoolingDown").mockReturnValue(false);
     const measure = (control: boolean) => {
       const s = setup({ waitSeconds: 1, html: empty });
       return runProviderBaseline({
