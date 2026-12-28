@@ -37,3 +37,32 @@ Before freezing: **1,350 tests passed, three skipped**, across 142 passed/two sk
 After freezing implementation and completing local checks and main-merge workflows, run **one** unchanged ten-query/three-repeat `wider-repeat-v1.jsonl` default DDG/Marginalia/Bing fallback panel, concurrency one, **1,500-ms logical-invocation pacing**, shared within-process state and **100 actual HTTP maximum**. No paid provider/model call, query/locale change, local concurrent test/build or favorable-outcome rerun. Preserve every resultless/error/empty/cache/backoff/deferred/resumed observation and phase.
 
 Primary success remains resultful completion **strictly below 5,000 ms including pacing**, with exactly 5,000 failing. Report all-run percentiles/max, every query/repetition, source mix and q002's actual path, not just the resultful subset. If the conditional handoff does not fire, say so; deterministic evidence is not mislabeled as exercised live behavior. Keep #294's adverse single panel and #292's three windows as separate descriptive cohorts. One time-separated new window does not establish sustained SLO, causal live speedup or relevance equivalence. No new release gate or permanent sampling rule is adopted.
+
+## Retained live observation
+
+Executed frozen commit `df249b0eb7e8e827614968e10e394c8301b492f6`; UTC **2026-12-28 00:34:40.300–00:36:08.180**, Windows x64 / Node 24.22.0. All local checks and main-merge workflows completed before execution; no local concurrent tests/builds were launched. Exactly one invocation exited zero; no rerun was made. [Raw v3 receipt](wait-handoff-v1.json), [independent summary](wait-handoff-v1-summary.json), [all source paths and q002 phases](wait-handoff-v1-paths.json), [provenance](wait-handoff-v1-provenance.json).
+
+| Observation  | Resultful | Resultful strictly below 5 s | Full p50 ms | Full p95 ms | Maximum ms |
+| ------------ | --------- | ---------------------------- | ----------: | ----------: | ---------: |
+| Repetition 1 | 10/10     | 10/10                        |       3,143 |       4,596 |      4,596 |
+| Repetition 2 | 10/10     | 10/10                        |       2,740 |       3,190 |      3,190 |
+| Repetition 3 | 10/10     | 10/10                        |       2,814 |       3,845 |      3,845 |
+| Overall      | **30/30** | **30/30**                    |   **2,889** |   **4,463** |  **4,596** |
+
+Excluding-pacing p95 was 2,133 ms, secondary to the unchanged including-pacing objective. Used **55/100 HTTP**, zero failures/rejections and peak concurrency one. There were 34 logical provider starts and 69 observation records: DDG had one live challenge and 29 backoffs; Marginalia had 23 actual starts (20 positive, three live empty) plus six exact-empty hits; Bing had ten positive starts. Winning sources were **20 Marginalia /ten Bing**. No resultless/slow run was omitted; none occurred in this invocation.
+
+### Feature coverage is deterministic, not exercised live in this window
+
+**There were zero `deferred` and zero resumed/continuation records.** The actual wait/initial-page combinations did not reach the conditional reserve threshold, so this panel did not exercise the new handoff or its source-preference tradeoff. Its successful current timings cannot be attributed to the new branch. Controlled fixtures establish the tight-budget behavior; this live observation checks normal-path coexistence and current upstream conditions only. The unchanged observed source mix does not demonstrate source equivalence when handoff fires.
+
+| q002 repetition |   Full ms | Measured pacing ms | Excluding pacing ms | Actual path                                                            |
+| --------------- | --------: | -----------------: | ------------------: | ---------------------------------------------------------------------- |
+| 1               | **4,596** |              3,028 |               1,568 | DDG backoff → Marginalia live empty (1,416 ms) → Bing success (152 ms) |
+| 2               | **1,696** |              1,508 |                 188 | DDG backoff → exact-empty hit → Bing success (188 ms)                  |
+| 3               | **2,961** |              1,513 |               1,448 | DDG backoff → exact-empty hit → Bing success (1,448 ms)                |
+
+The first Marginalia call honored a 1,013-ms measured wait and completed cleanly within the ordinary budget; it created a legitimate empty-cache entry. Later repeats used that entry rather than a fabricated deferred-empty result. q002's third Bing span included 257-ms URL/DNS validation, 770-ms connection/headers and 403-ms body work; these nested phases are not assumed additive. The maximum q002 run leaves only **404 ms** below the threshold, and the larger Bing span illustrates remaining upstream variability.
+
+The previous [#294 transport panel](idle-reuse-v1.md) retained 29/30 resultful, 28/30 under five seconds, p95 4,842 ms and q002 maximum 5,768 ms, including a Marginalia failure and one resultless q006 call. Both earlier failures remain unchanged. Current clean-empty/cache availability and upstream variation differ; comparing these windows does not isolate a code effect. The earlier [#292 89/90 sample](source-windows-v1.md) remains a separate denominator. No native MCP application/model inference was run or charged in this qualification.
+
+Independent checks recompute every overall/query/repetition/provider count, strict threshold, percentile, logical-start/continuation distinction, source winner, q002 path and frozen source/build/dependency/corpus hash. The evidence retains explicit zero live feature coverage. Agent recommendation: after review, use broader bounded time-separated observations to assess tight-wait exposure and conditional source effects; do not lower the reserve or select a rerun merely to produce a positive exercised trace. Sustained consistency and relevance equivalence remain unproven.
