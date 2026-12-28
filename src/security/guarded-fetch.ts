@@ -1,9 +1,10 @@
 import { Agent, fetch as undiciFetch, type RequestInit as UndiciRequestInit } from "undici";
 import { lookup as systemLookup } from "node:dns";
 import { isIP } from "node:net";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createGuardedLookup, isPublicConnectionAddress } from "./guarded-lookup.js";
 import { validatePublicHttpUrl } from "../ssrf.js";
-import { measureProviderPhase } from "../runtime/provider-timing.js";
+import { measureProviderPhase, recordProviderValidationTimeout } from "../runtime/provider-timing.js";
 
 /**
  * Per-request dispatcher; never change the process-wide Node/Undici dispatcher.
@@ -73,11 +74,16 @@ export function createGuardedHttpFetcher(
       () =>
         new Promise<Awaited<ReturnType<typeof validatePublicHttpUrl>>>((resolve, reject) => {
           const controller = new AbortController();
+          // Bind the invocation scope when scheduling, including injected/fake timers.
+          const recordTimeout = AsyncLocalStorage.bind(recordProviderValidationTimeout);
           const validationSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
           const timer =
             options.validationTimeoutMs === undefined
               ? undefined
-              : setTimeout(() => controller.abort(new ProviderValidationTimeoutError()), options.validationTimeoutMs);
+              : setTimeout(() => {
+                  recordTimeout();
+                  controller.abort(new ProviderValidationTimeoutError());
+                }, options.validationTimeoutMs);
           const cleanup = () => {
             clearTimeout(timer);
             validationSignal.removeEventListener("abort", onAbort);

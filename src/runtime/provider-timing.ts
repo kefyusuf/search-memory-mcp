@@ -11,9 +11,11 @@ export const PROVIDER_PHASE_FIELDS = [
   "waitMs",
 ] as const;
 export type ProviderPhase = (typeof PROVIDER_PHASE_FIELDS)[number];
-export type ProviderTimings = { transportAttempts: number; emptyRetries?: number } & Partial<
-  Record<ProviderPhase, number>
->;
+export type ProviderTimings = {
+  transportAttempts: number;
+  emptyRetries?: number;
+  validationTimeouts?: number;
+} & Partial<Record<ProviderPhase, number>>;
 const scope = new AsyncLocalStorage<ProviderTimings>();
 export type ProviderPhaseObservation = {
   provider: string;
@@ -67,6 +69,11 @@ export function recordProviderEmptyRetry(): void {
   const timing = scope.getStore();
   if (timing) timing.emptyRetries = (timing.emptyRetries ?? 0) + 1;
 }
+/** Count only actual prevalidation timer expiry, never a caller or total-budget abort. */
+export function recordProviderValidationTimeout(): void {
+  const timing = scope.getStore();
+  if (timing) timing.validationTimeouts = (timing.validationTimeouts ?? 0) + 1;
+}
 export function beginProviderPhase(phase: ProviderPhase): () => void {
   const timing = scope.getStore();
   if (!timing || !allowed.has(phase))
@@ -101,6 +108,12 @@ export function snapshotProviderTimings(timing: ProviderTimings): ProviderTiming
   const snapshot: ProviderTimings = { transportAttempts: timing.transportAttempts };
   if (typeof timing.emptyRetries === "number" && Number.isSafeInteger(timing.emptyRetries) && timing.emptyRetries >= 0)
     snapshot.emptyRetries = timing.emptyRetries;
+  if (
+    typeof timing.validationTimeouts === "number" &&
+    Number.isSafeInteger(timing.validationTimeouts) &&
+    timing.validationTimeouts >= 0
+  )
+    snapshot.validationTimeouts = timing.validationTimeouts;
   for (const key of PROVIDER_PHASE_FIELDS) {
     const value = timing[key];
     if (typeof value === "number" && Number.isFinite(value) && value >= 0) snapshot[key] = Math.round(value);

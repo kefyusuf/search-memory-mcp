@@ -1,4 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
+import { WEB_SEARCH_OUTPUT_SCHEMA } from "../tools/output-schemas.js";
 import {
   createProviderTimings,
   withProviderTimings,
@@ -9,7 +11,34 @@ import {
   withProviderPhaseObserver,
   publishProviderPhaseObservation,
   recordProviderEmptyRetry,
+  recordProviderValidationTimeout,
 } from "../runtime/provider-timing.js";
+
+it("accepts the exact timeout counter in the SDK output schema and rejects malformed/private fields", () => {
+  const validate = new AjvJsonSchemaValidator().getValidator(WEB_SEARCH_OUTPUT_SCHEMA);
+  const payload = (phaseTimings: Record<string, unknown>) => ({
+    query: "fixture",
+    providerAttempts: [{ provider: "marginalia", status: "error", resultCount: 0, durationMs: 1000, phaseTimings }],
+  });
+  expect(validate(payload({ transportAttempts: 1, validationTimeouts: 1 })).valid).toBe(true);
+  expect(validate(payload({ transportAttempts: 1, validationTimeouts: 0.5 })).valid).toBe(false);
+  expect(validate(payload({ transportAttempts: 1, validationTimeouts: 1, privateUrl: "secret" })).valid).toBe(false);
+});
+
+it("keeps validation timeout counters scoped, integer-only and privacy allowlisted", () => {
+  const a = createProviderTimings(),
+    b = createProviderTimings();
+  withProviderTimings(a, () => {
+    recordProviderValidationTimeout();
+    recordProviderValidationTimeout();
+  });
+  expect(snapshotProviderTimings(a)).toEqual({ transportAttempts: 0, validationTimeouts: 2 });
+  expect(snapshotProviderTimings(b)).toEqual({ transportAttempts: 0 });
+  for (const value of [-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY])
+    expect(snapshotProviderTimings({ transportAttempts: 1, validationTimeouts: value })).toEqual({
+      transportAttempts: 1,
+    });
+});
 
 it("keeps retry counters local and drops malformed or unallowlisted state", () => {
   const a = createProviderTimings(),

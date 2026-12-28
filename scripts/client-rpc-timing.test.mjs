@@ -104,27 +104,28 @@ test("preserves successful-tool phase metadata while dropping unallowlisted timi
   assert.doesNotMatch(JSON.stringify(result), /secret|privateUrl/);
 });
 
-test("retains integer empty-retry counts without exporting malformed counters", () => {
-  const run = (value) => {
-    const observe = createRpcTimingObserver();
-    observe("client", { id: 12, method: "tools/call", params: { name: "web_search" } });
-    return observe("server", {
-      id: 12,
-      result: {
-        structuredContent: {
-          results: [],
-          providerAttempts: [
-            {
-              provider: "bing",
-              status: "empty",
-              phaseTimings: { transportAttempts: 2, emptyRetries: value, privateUrl: "secret" },
-            },
-          ],
+for (const counter of ["emptyRetries", "validationTimeouts"])
+  test(`retains integer ${counter} without exporting malformed counters`, () => {
+    const run = (value) => {
+      const observe = createRpcTimingObserver();
+      observe("client", { id: 12, method: "tools/call", params: { name: "web_search" } });
+      return observe("server", {
+        id: 12,
+        result: {
+          structuredContent: {
+            results: [],
+            providerAttempts: [
+              {
+                provider: "bing",
+                status: "empty",
+                phaseTimings: { transportAttempts: 2, [counter]: value, privateUrl: "secret" },
+              },
+            ],
+          },
         },
-      },
-    }).providerAttempts[0].phaseTimings;
-  };
-  assert.deepEqual(run(1), { transportAttempts: 2, emptyRetries: 1 });
-  assert.deepEqual(run(0.5), { transportAttempts: 2 });
-  assert.doesNotMatch(JSON.stringify(run("secret")), /secret|private/);
-});
+      }).providerAttempts[0].phaseTimings;
+    };
+    assert.deepEqual(run(1), { transportAttempts: 2, [counter]: 1 });
+    assert.deepEqual(run(0.5), { transportAttempts: 2 });
+    assert.doesNotMatch(JSON.stringify(run("secret")), /secret|private/);
+  });
