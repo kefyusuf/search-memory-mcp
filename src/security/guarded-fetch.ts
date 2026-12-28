@@ -40,7 +40,14 @@ export function isGuardedFetchRejection(error: unknown): boolean {
  */
 const createdAgents: Agent[] = [];
 
-type GuardedFetchOptions = { reuseValidation?: boolean };
+type GuardedFetchOptions = { reuseValidation?: boolean; validationTimeoutMs?: number };
+
+export class ProviderValidationTimeoutError extends Error {
+  constructor() {
+    super("Provider URL validation exceeded its wait budget");
+    this.name = "ProviderValidationTimeoutError";
+  }
+}
 const VALIDATION_REUSE_MS = 10_000;
 const MAX_VALIDATED_ORIGINS = 128;
 
@@ -65,11 +72,21 @@ export function createGuardedHttpFetcher(
       "urlValidationMs",
       () =>
         new Promise<Awaited<ReturnType<typeof validatePublicHttpUrl>>>((resolve, reject) => {
-          const onAbort = () => {
-            signal?.removeEventListener("abort", onAbort);
-            reject(signal?.reason);
+          const controller = new AbortController();
+          const validationSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
+          const timer =
+            options.validationTimeoutMs === undefined
+              ? undefined
+              : setTimeout(() => controller.abort(new ProviderValidationTimeoutError()), options.validationTimeoutMs);
+          const cleanup = () => {
+            clearTimeout(timer);
+            validationSignal.removeEventListener("abort", onAbort);
           };
-          signal?.addEventListener("abort", onAbort, { once: true });
+          const onAbort = () => {
+            cleanup();
+            reject(validationSignal.reason);
+          };
+          validationSignal.addEventListener("abort", onAbort, { once: true });
           const validate = async (): Promise<Awaited<ReturnType<typeof validatePublicHttpUrl>>> => {
             // Parse every URL, even on hits: cached origin permission cannot bless
             // an unsupported protocol or a different literal/hostname/port.
@@ -80,7 +97,7 @@ export function createGuardedHttpFetcher(
               return { ok: true, url: parsed };
             }
             const result = await validatePublicHttpUrl(url);
-            signal?.throwIfAborted();
+            validationSignal.throwIfAborted();
             if (reusable && result.ok) {
               validatedUntil.delete(parsed.origin);
               // Expired entries are never served; insertion order bounds storage.
@@ -94,11 +111,11 @@ export function createGuardedHttpFetcher(
           };
           validate().then(
             (value) => {
-              signal?.removeEventListener("abort", onAbort);
+              cleanup();
               resolve(value);
             },
             (error) => {
-              signal?.removeEventListener("abort", onAbort);
+              cleanup();
               reject(error);
             },
           );

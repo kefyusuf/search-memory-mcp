@@ -30,6 +30,8 @@ export type ProviderFetchOptions = {
   allowPrivate?: boolean;
   /** Short positive precheck reuse; new sockets always retain DNS peer checks. */
   reuseValidation?: boolean;
+  /** Fail closed on a stalled precheck; never bypass socket address checks. */
+  validationTimeoutMs?: number;
 };
 
 function isRedirectStatus(status: number): boolean {
@@ -60,7 +62,11 @@ export async function fetchProvider(
 ): Promise<Response> {
   const doFetch = options.allowPrivate
     ? (target: string) => fetch(target, { ...init, redirect: "manual" })
-    : (target: string) => guardedHttpFetch(target, init, { reuseValidation: options.reuseValidation ?? false });
+    : (target: string) =>
+        guardedHttpFetch(target, init, {
+          reuseValidation: options.reuseValidation ?? false,
+          ...(options.validationTimeoutMs === undefined ? {} : { validationTimeoutMs: options.validationTimeoutMs }),
+        });
 
   let current = url;
   throwIfAborted(init.signal ?? undefined);
@@ -156,7 +162,10 @@ export async function fetchSearchHtml(
       },
       signal: combineTimeoutSignal(options.timeoutMs ?? 10_000, options.signal),
     },
-    { reuseValidation: true },
+    {
+      reuseValidation: true,
+      ...(provider === "duckduckgo" || provider === "marginalia" ? { validationTimeoutMs: 1_000 } : {}),
+    },
   );
   if (!response.ok) {
     // A block (403/429) or outage must surface as an error, not as "no results".

@@ -89,14 +89,14 @@ describe("guarded outbound HTTP fetch", () => {
     undiciFetchMock.mockResolvedValue(new Response("synthetic"));
     const pending = withProviderRequestBudget(2, async () => {
       await expect(searchMarginalia("synthetic", { acceptLanguage: "en-US", market: "en-US" })).rejects.toThrow(
-        "marginalia exceeded 2500 ms budget",
+        "benchmark-network-error",
       );
       expect(undiciFetchMock).not.toHaveBeenCalled();
       complete(["93.184.216.34"]);
       const response = await fetchProvider("https://example.com/fallback");
       await response.text();
     });
-    await vi.advanceTimersByTimeAsync(2500);
+    await vi.advanceTimersByTimeAsync(1000);
     const measured = await pending;
     expect(measured.network).toMatchObject({ requests: 2, rejected: 0, peakConcurrency: 1 });
     expect(undiciFetchMock).toHaveBeenCalledTimes(1);
