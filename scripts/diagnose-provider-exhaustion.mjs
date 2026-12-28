@@ -170,7 +170,7 @@ try {
           "initial",
           signal,
         );
-        if (wait) {
+        if (wait && !blocked.has("marginalia")) {
           if (wait.ms >= 2500 - (performance.now() - start)) {
             rows.push({ provider: "marginalia", queryId: c.id, classification: "wait-exceeds-owned-budget" });
             continue;
