@@ -1,0 +1,5643 @@
+{
+  "current": {
+    "startedAt": "2026-12-28T15:27:36.243Z",
+    "finishedAt": "2026-12-28T15:29:13.838Z",
+    "network": {
+      "requests": 15,
+      "rejected": 0,
+      "failures": 13,
+      "peakConcurrency": 1
+    },
+    "overall": {
+      "total": 30,
+      "resultful": 2,
+      "resultfulUnder5s": 0,
+      "p50Ms": 0,
+      "p95Ms": 21549,
+      "maxMs": 21555
+    },
+    "first": {
+      "total": 10,
+      "resultful": 2,
+      "resultfulUnder5s": 0,
+      "p50Ms": 0,
+      "p95Ms": 21555,
+      "maxMs": 21555
+    },
+    "later": {
+      "total": 20,
+      "resultful": 0,
+      "resultfulUnder5s": 0,
+      "p50Ms": 0,
+      "p95Ms": 0,
+      "maxMs": 0
+    },
+    "perQuery": {
+      "q001": {
+        "total": 3,
+        "resultful": 1,
+        "resultfulUnder5s": 0,
+        "p50Ms": 0,
+        "p95Ms": 17412,
+        "maxMs": 17412
+      },
+      "q002": {
+        "total": 3,
+        "resultful": 1,
+        "resultfulUnder5s": 0,
+        "p50Ms": 0,
+        "p95Ms": 19844,
+        "maxMs": 19844
+      },
+      "q003": {
+        "total": 3,
+        "resultful": 0,
+        "resultfulUnder5s": 0,
+        "p50Ms": 0,
+        "p95Ms": 21549,
+        "maxMs": 21549
+      },
+      "q004": {
+        "total": 3,
+        "resultful": 0,
+        "resultfulUnder5s": 0,
+        "p50Ms": 0,
+        "p95Ms": 21555,
+        "maxMs": 21555
+      },
+      "q005": {
+        "total": 3,
+        "resultful": 0,
+        "resultfulUnder5s": 0,
+        "p50Ms": 0,
+        "p95Ms": 17233,
+        "maxMs": 17233
+      },
+      "q006": {
+        "total": 3,
+        "resultful": 0,
+        "resultfulUnder5s": 0,
+        "p50Ms": 0,
+        "p95Ms": 0,
+        "maxMs": 0
+      },
+      "q007": {
+        "total": 3,
+        "resultful": 0,
+        "resultfulUnder5s": 0,
+        "p50Ms": 0,
+        "p95Ms": 0,
+        "maxMs": 0
+      },
+      "q008": {
+        "total": 3,
+        "resultful": 0,
+        "resultfulUnder5s": 0,
+        "p50Ms": 0,
+        "p95Ms": 0,
+        "maxMs": 0
+      },
+      "q009": {
+        "total": 3,
+        "resultful": 0,
+        "resultfulUnder5s": 0,
+        "p50Ms": 0,
+        "p95Ms": 0,
+        "maxMs": 0
+      },
+      "q010": {
+        "total": 3,
+        "resultful": 0,
+        "resultfulUnder5s": 0,
+        "p50Ms": 0,
+        "p95Ms": 0,
+        "maxMs": 0
+      }
+    },
+    "perLocale": {
+      "en": {
+        "total": 15,
+        "resultful": 1,
+        "resultfulUnder5s": 0,
+        "p50Ms": 0,
+        "p95Ms": 21549,
+        "maxMs": 21549
+      },
+      "tr": {
+        "total": 15,
+        "resultful": 1,
+        "resultfulUnder5s": 0,
+        "p50Ms": 0,
+        "p95Ms": 21555,
+        "maxMs": 21555
+      }
+    },
+    "sources": {
+      "bing": 2,
+      "none": 28
+    },
+    "sourceItems": {
+      "bing": 20,
+      "none": 0
+    },
+    "providerStates": {
+      "duckduckgo": {
+        "statuses": {
+          "error": 5,
+          "backoff": 25
+        },
+        "cachedEmpty": 0,
+        "resumed": 0,
+        "requestedWaitMs": [],
+        "phaseFields": {
+          "transportAttempts": {
+            "observations": 5,
+            "total": 5,
+            "maximum": 1
+          },
+          "urlValidationMs": {
+            "observations": 5,
+            "total": 5058,
+            "maximum": 1016
+          },
+          "validationTimeouts": {
+            "observations": 5,
+            "total": 5,
+            "maximum": 1
+          }
+        }
+      },
+      "marginalia": {
+        "statuses": {
+          "error": 5,
+          "backoff": 25
+        },
+        "cachedEmpty": 0,
+        "resumed": 0,
+        "requestedWaitMs": [],
+        "phaseFields": {
+          "transportAttempts": {
+            "observations": 5,
+            "total": 5,
+            "maximum": 1
+          },
+          "urlValidationMs": {
+            "observations": 5,
+            "total": 5022,
+            "maximum": 1007
+          },
+          "validationTimeouts": {
+            "observations": 5,
+            "total": 5,
+            "maximum": 1
+          }
+        }
+      },
+      "bing": {
+        "statuses": {
+          "ok": 2,
+          "error": 3,
+          "backoff": 25
+        },
+        "cachedEmpty": 0,
+        "resumed": 0,
+        "requestedWaitMs": [],
+        "phaseFields": {
+          "bodyMs": {
+            "observations": 2,
+            "total": 3667,
+            "maximum": 2928
+          },
+          "connectAndHeadersMs": {
+            "observations": 4,
+            "total": 39275,
+            "maximum": 12510
+          },
+          "dns4Ms": {
+            "observations": 2,
+            "total": 8225,
+            "maximum": 6938
+          },
+          "dns6Ms": {
+            "observations": 2,
+            "total": 8239,
+            "maximum": 6952
+          },
+          "parseMs": {
+            "observations": 2,
+            "total": 172,
+            "maximum": 134
+          },
+          "socketLookupMs": {
+            "observations": 3,
+            "total": 5749,
+            "maximum": 2428
+          },
+          "transportAttempts": {
+            "observations": 5,
+            "total": 5,
+            "maximum": 1
+          },
+          "urlValidationMs": {
+            "observations": 5,
+            "total": 23244,
+            "maximum": 15004
+          }
+        }
+      }
+    },
+    "retryStarts": 0,
+    "validationTelemetryAvailable": true,
+    "validationExposure": {
+      "timerExpiries": 10,
+      "invocationRecords": 10,
+      "timedEligibleInvocations": 10,
+      "affectedRuns": 5,
+      "downstreamRecoveredRuns": 2,
+      "withTimeout": {
+        "total": 5,
+        "resultful": 2,
+        "resultfulUnder5s": 0,
+        "p50Ms": 19844,
+        "p95Ms": 21555,
+        "maxMs": 21555
+      },
+      "withoutTimeout": {
+        "total": 25,
+        "resultful": 0,
+        "resultfulUnder5s": 0,
+        "p50Ms": 0,
+        "p95Ms": 0,
+        "maxMs": 0
+      },
+      "events": [
+        {
+          "window": "current",
+          "queryId": "q001",
+          "repetition": 1,
+          "provider": "duckduckgo",
+          "startedAt": "2026-12-28T15:27:36.244Z",
+          "observedAt": "2026-12-28T15:27:37.250Z",
+          "durationMs": 1006,
+          "count": 1,
+          "status": "error",
+          "phaseTimings": {
+            "transportAttempts": 1,
+            "validationTimeouts": 1,
+            "urlValidationMs": 1005
+          },
+          "selectedSource": "bing",
+          "resultCount": 10,
+          "runDurationMs": 17412,
+          "resultfulUnder5s": false
+        },
+        {
+          "window": "current",
+          "queryId": "q001",
+          "repetition": 1,
+          "provider": "marginalia",
+          "startedAt": "2026-12-28T15:27:38.765Z",
+          "observedAt": "2026-12-28T15:27:39.773Z",
+          "durationMs": 1008,
+          "count": 1,
+          "status": "error",
+          "phaseTimings": {
+            "transportAttempts": 1,
+            "validationTimeouts": 1,
+            "urlValidationMs": 1007
+          },
+          "selectedSource": "bing",
+          "resultCount": 10,
+          "runDurationMs": 17412,
+          "resultfulUnder5s": false
+        },
+        {
+          "window": "current",
+          "queryId": "q002",
+          "repetition": 1,
+          "provider": "duckduckgo",
+          "startedAt": "2026-12-28T15:27:55.163Z",
+          "observedAt": "2026-12-28T15:27:56.179Z",
+          "durationMs": 1016,
+          "count": 1,
+          "status": "error",
+          "phaseTimings": {
+            "transportAttempts": 1,
+            "validationTimeouts": 1,
+            "urlValidationMs": 1016
+          },
+          "selectedSource": "bing",
+          "resultCount": 10,
+          "runDurationMs": 19844,
+          "resultfulUnder5s": false
+        },
+        {
+          "window": "current",
+          "queryId": "q002",
+          "repetition": 1,
+          "provider": "marginalia",
+          "startedAt": "2026-12-28T15:27:57.695Z",
+          "observedAt": "2026-12-28T15:27:58.702Z",
+          "durationMs": 1007,
+          "count": 1,
+          "status": "error",
+          "phaseTimings": {
+            "transportAttempts": 1,
+            "validationTimeouts": 1,
+            "urlValidationMs": 1007
+          },
+          "selectedSource": "bing",
+          "resultCount": 10,
+          "runDurationMs": 19844,
+          "resultfulUnder5s": false
+        },
+        {
+          "window": "current",
+          "queryId": "q003",
+          "repetition": 1,
+          "provider": "duckduckgo",
+          "startedAt": "2026-12-28T15:28:15.002Z",
+          "observedAt": "2026-12-28T15:28:16.014Z",
+          "durationMs": 1012,
+          "count": 1,
+          "status": "error",
+          "phaseTimings": {
+            "transportAttempts": 1,
+            "validationTimeouts": 1,
+            "urlValidationMs": 1012
+          },
+          "selectedSource": "none",
+          "resultCount": 0,
+          "runDurationMs": 21549,
+          "resultfulUnder5s": false
+        },
+        {
+          "window": "current",
+          "queryId": "q003",
+          "repetition": 1,
+          "provider": "marginalia",
+          "startedAt": "2026-12-28T15:28:17.526Z",
+          "observedAt": "2026-12-28T15:28:18.529Z",
+          "durationMs": 1003,
+          "count": 1,
+          "status": "error",
+          "phaseTimings": {
+            "transportAttempts": 1,
+            "validationTimeouts": 1,
+            "urlValidationMs": 1003
+          },
+          "selectedSource": "none",
+          "resultCount": 0,
+          "runDurationMs": 21549,
+          "resultfulUnder5s": false
+        },
+        {
+          "window": "current",
+          "queryId": "q004",
+          "repetition": 1,
+          "provider": "duckduckgo",
+          "startedAt": "2026-12-28T15:28:36.561Z",
+          "observedAt": "2026-12-28T15:28:37.572Z",
+          "durationMs": 1011,
+          "count": 1,
+          "status": "error",
+          "phaseTimings": {
+            "transportAttempts": 1,
+            "validationTimeouts": 1,
+            "urlValidationMs": 1011
+          },
+          "selectedSource": "none",
+          "resultCount": 0,
+          "runDurationMs": 21555,
+          "resultfulUnder5s": false
+        },
+        {
+          "window": "current",
+          "queryId": "q004",
+          "repetition": 1,
+          "provider": "marginalia",
+          "startedAt": "2026-12-28T15:28:39.084Z",
+          "observedAt": "2026-12-28T15:28:40.087Z",
+          "durationMs": 1003,
+          "count": 1,
+          "status": "error",
+          "phaseTimings": {
+            "transportAttempts": 1,
+            "validationTimeouts": 1,
+            "urlValidationMs": 1003
+          },
+          "selectedSource": "none",
+          "resultCount": 0,
+          "runDurationMs": 21555,
+          "resultfulUnder5s": false
+        },
+        {
+          "window": "current",
+          "queryId": "q005",
+          "repetition": 1,
+          "provider": "duckduckgo",
+          "startedAt": "2026-12-28T15:28:58.106Z",
+          "observedAt": "2026-12-28T15:28:59.120Z",
+          "durationMs": 1014,
+          "count": 1,
+          "status": "error",
+          "phaseTimings": {
+            "transportAttempts": 1,
+            "validationTimeouts": 1,
+            "urlValidationMs": 1014
+          },
+          "selectedSource": "none",
+          "resultCount": 0,
+          "runDurationMs": 17233,
+          "resultfulUnder5s": false
+        },
+        {
+          "window": "current",
+          "queryId": "q005",
+          "repetition": 1,
+          "provider": "marginalia",
+          "startedAt": "2026-12-28T15:29:00.632Z",
+          "observedAt": "2026-12-28T15:29:01.634Z",
+          "durationMs": 1002,
+          "count": 1,
+          "status": "error",
+          "phaseTimings": {
+            "transportAttempts": 1,
+            "validationTimeouts": 1,
+            "urlValidationMs": 1002
+          },
+          "selectedSource": "none",
+          "resultCount": 0,
+          "runDurationMs": 17233,
+          "resultfulUnder5s": false
+        }
+      ]
+    },
+    "adverseRuns": [
+      {
+        "queryId": "q001",
+        "repetition": 1,
+        "startedAt": "2026-12-28T15:27:36.244Z",
+        "finishedAt": "2026-12-28T15:27:53.656Z",
+        "durationMs": 17412,
+        "pacingMs": 3026,
+        "durationMsExcludingPacing": 14386,
+        "outcome": "recovered-error",
+        "resultCount": 10,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "bing",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1006,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1005
+            },
+            "queryId": "q001",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "first-use",
+            "startedAt": "2026-12-28T15:27:36.244Z",
+            "finishedAt": "2026-12-28T15:27:37.250Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1008,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1007
+            },
+            "queryId": "q001",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "first-use",
+            "startedAt": "2026-12-28T15:27:38.765Z",
+            "finishedAt": "2026-12-28T15:27:39.773Z"
+          },
+          {
+            "provider": "bing",
+            "status": "ok",
+            "resultCount": 10,
+            "durationMs": 12371,
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "urlValidationMs": 1287,
+              "dns4Ms": 1287,
+              "dns6Ms": 1287,
+              "socketLookupMs": 1467,
+              "connectAndHeadersMs": 8021,
+              "bodyMs": 2928,
+              "parseMs": 134
+            },
+            "queryId": "q001",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "first-use",
+            "startedAt": "2026-12-28T15:27:41.285Z",
+            "finishedAt": "2026-12-28T15:27:53.656Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q002",
+        "repetition": 1,
+        "startedAt": "2026-12-28T15:27:53.656Z",
+        "finishedAt": "2026-12-28T15:28:13.500Z",
+        "durationMs": 19844,
+        "pacingMs": 4533,
+        "durationMsExcludingPacing": 15311,
+        "outcome": "recovered-error",
+        "resultCount": 10,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "bing",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1016,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1016
+            },
+            "queryId": "q002",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:27:55.163Z",
+            "finishedAt": "2026-12-28T15:27:56.179Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1007,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1007
+            },
+            "queryId": "q002",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:27:57.695Z",
+            "finishedAt": "2026-12-28T15:27:58.702Z"
+          },
+          {
+            "provider": "bing",
+            "status": "ok",
+            "resultCount": 10,
+            "durationMs": 13288,
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "urlValidationMs": 0,
+              "connectAndHeadersMs": 12510,
+              "bodyMs": 739,
+              "parseMs": 38
+            },
+            "queryId": "q002",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:28:00.212Z",
+            "finishedAt": "2026-12-28T15:28:13.500Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q003",
+        "repetition": 1,
+        "startedAt": "2026-12-28T15:28:13.500Z",
+        "finishedAt": "2026-12-28T15:28:35.049Z",
+        "durationMs": 21549,
+        "pacingMs": 4529,
+        "durationMsExcludingPacing": 17020,
+        "outcome": "error",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1012,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1012
+            },
+            "queryId": "q003",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:28:15.002Z",
+            "finishedAt": "2026-12-28T15:28:16.014Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1003,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1003
+            },
+            "queryId": "q003",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:28:17.526Z",
+            "finishedAt": "2026-12-28T15:28:18.529Z"
+          },
+          {
+            "provider": "bing",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 15005,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "urlValidationMs": 15004
+            },
+            "queryId": "q003",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:28:20.044Z",
+            "finishedAt": "2026-12-28T15:28:35.049Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q004",
+        "repetition": 1,
+        "startedAt": "2026-12-28T15:28:35.049Z",
+        "finishedAt": "2026-12-28T15:28:56.603Z",
+        "durationMs": 21555,
+        "pacingMs": 4538,
+        "durationMsExcludingPacing": 17017,
+        "outcome": "error",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1011,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1011
+            },
+            "queryId": "q004",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:28:36.561Z",
+            "finishedAt": "2026-12-28T15:28:37.572Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1003,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1003
+            },
+            "queryId": "q004",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:28:39.084Z",
+            "finishedAt": "2026-12-28T15:28:40.087Z"
+          },
+          {
+            "provider": "bing",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 15002,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "urlValidationMs": 6953,
+              "dns4Ms": 6938,
+              "dns6Ms": 6952,
+              "socketLookupMs": 1854,
+              "connectAndHeadersMs": 8049
+            },
+            "queryId": "q004",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:28:41.601Z",
+            "finishedAt": "2026-12-28T15:28:56.603Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q005",
+        "repetition": 1,
+        "startedAt": "2026-12-28T15:28:56.603Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 17233,
+        "pacingMs": 4521,
+        "durationMsExcludingPacing": 12712,
+        "outcome": "error",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1014,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1014
+            },
+            "queryId": "q005",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:28:58.106Z",
+            "finishedAt": "2026-12-28T15:28:59.120Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1002,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1002
+            },
+            "queryId": "q005",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:00.632Z",
+            "finishedAt": "2026-12-28T15:29:01.634Z"
+          },
+          {
+            "provider": "bing",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 10696,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "urlValidationMs": 0,
+              "socketLookupMs": 2428,
+              "connectAndHeadersMs": 10695
+            },
+            "queryId": "q005",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:03.141Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q006",
+        "repetition": 1,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q006",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q006",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q006",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q007",
+        "repetition": 1,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q007",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q007",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q007",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q008",
+        "repetition": 1,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q008",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q008",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q008",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q009",
+        "repetition": 1,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q009",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q009",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q009",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q010",
+        "repetition": 1,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q010",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q010",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q010",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q001",
+        "repetition": 2,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q001",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q001",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q001",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q002",
+        "repetition": 2,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q002",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q002",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q002",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q003",
+        "repetition": 2,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q003",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q003",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q003",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q004",
+        "repetition": 2,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q004",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q004",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q004",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q005",
+        "repetition": 2,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q005",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q005",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q005",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q006",
+        "repetition": 2,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q006",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q006",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q006",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q007",
+        "repetition": 2,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q007",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q007",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q007",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q008",
+        "repetition": 2,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q008",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q008",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q008",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q009",
+        "repetition": 2,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q009",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q009",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q009",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q010",
+        "repetition": 2,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q010",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q010",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q010",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q001",
+        "repetition": 3,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q001",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q001",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q001",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q002",
+        "repetition": 3,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q002",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q002",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q002",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q003",
+        "repetition": 3,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q003",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q003",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q003",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q004",
+        "repetition": 3,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q004",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q004",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q004",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q005",
+        "repetition": 3,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q005",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q005",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q005",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q006",
+        "repetition": 3,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q006",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q006",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q006",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q007",
+        "repetition": 3,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q007",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q007",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q007",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q008",
+        "repetition": 3,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q008",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q008",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q008",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q009",
+        "repetition": 3,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q009",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q009",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q009",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q010",
+        "repetition": 3,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q010",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q010",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q010",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      }
+    ],
+    "q002Paths": [
+      {
+        "queryId": "q002",
+        "repetition": 1,
+        "startedAt": "2026-12-28T15:27:53.656Z",
+        "finishedAt": "2026-12-28T15:28:13.500Z",
+        "durationMs": 19844,
+        "pacingMs": 4533,
+        "durationMsExcludingPacing": 15311,
+        "outcome": "recovered-error",
+        "resultCount": 10,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "bing",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1016,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1016
+            },
+            "queryId": "q002",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:27:55.163Z",
+            "finishedAt": "2026-12-28T15:27:56.179Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1007,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1007
+            },
+            "queryId": "q002",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:27:57.695Z",
+            "finishedAt": "2026-12-28T15:27:58.702Z"
+          },
+          {
+            "provider": "bing",
+            "status": "ok",
+            "resultCount": 10,
+            "durationMs": 13288,
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "urlValidationMs": 0,
+              "connectAndHeadersMs": 12510,
+              "bodyMs": 739,
+              "parseMs": 38
+            },
+            "queryId": "q002",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:28:00.212Z",
+            "finishedAt": "2026-12-28T15:28:13.500Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q002",
+        "repetition": 2,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q002",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q002",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q002",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q002",
+        "repetition": 3,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q002",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q002",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q002",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      }
+    ],
+    "ledger": [
+      {
+        "queryId": "q001",
+        "repetition": 1,
+        "startedAt": "2026-12-28T15:27:36.244Z",
+        "finishedAt": "2026-12-28T15:27:53.656Z",
+        "durationMs": 17412,
+        "pacingMs": 3026,
+        "durationMsExcludingPacing": 14386,
+        "outcome": "recovered-error",
+        "resultCount": 10,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "bing",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1006,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1005
+            },
+            "queryId": "q001",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "first-use",
+            "startedAt": "2026-12-28T15:27:36.244Z",
+            "finishedAt": "2026-12-28T15:27:37.250Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1008,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1007
+            },
+            "queryId": "q001",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "first-use",
+            "startedAt": "2026-12-28T15:27:38.765Z",
+            "finishedAt": "2026-12-28T15:27:39.773Z"
+          },
+          {
+            "provider": "bing",
+            "status": "ok",
+            "resultCount": 10,
+            "durationMs": 12371,
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "urlValidationMs": 1287,
+              "dns4Ms": 1287,
+              "dns6Ms": 1287,
+              "socketLookupMs": 1467,
+              "connectAndHeadersMs": 8021,
+              "bodyMs": 2928,
+              "parseMs": 134
+            },
+            "queryId": "q001",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "first-use",
+            "startedAt": "2026-12-28T15:27:41.285Z",
+            "finishedAt": "2026-12-28T15:27:53.656Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q002",
+        "repetition": 1,
+        "startedAt": "2026-12-28T15:27:53.656Z",
+        "finishedAt": "2026-12-28T15:28:13.500Z",
+        "durationMs": 19844,
+        "pacingMs": 4533,
+        "durationMsExcludingPacing": 15311,
+        "outcome": "recovered-error",
+        "resultCount": 10,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "bing",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1016,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1016
+            },
+            "queryId": "q002",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:27:55.163Z",
+            "finishedAt": "2026-12-28T15:27:56.179Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1007,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1007
+            },
+            "queryId": "q002",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:27:57.695Z",
+            "finishedAt": "2026-12-28T15:27:58.702Z"
+          },
+          {
+            "provider": "bing",
+            "status": "ok",
+            "resultCount": 10,
+            "durationMs": 13288,
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "urlValidationMs": 0,
+              "connectAndHeadersMs": 12510,
+              "bodyMs": 739,
+              "parseMs": 38
+            },
+            "queryId": "q002",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:28:00.212Z",
+            "finishedAt": "2026-12-28T15:28:13.500Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q003",
+        "repetition": 1,
+        "startedAt": "2026-12-28T15:28:13.500Z",
+        "finishedAt": "2026-12-28T15:28:35.049Z",
+        "durationMs": 21549,
+        "pacingMs": 4529,
+        "durationMsExcludingPacing": 17020,
+        "outcome": "error",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1012,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1012
+            },
+            "queryId": "q003",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:28:15.002Z",
+            "finishedAt": "2026-12-28T15:28:16.014Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1003,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1003
+            },
+            "queryId": "q003",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:28:17.526Z",
+            "finishedAt": "2026-12-28T15:28:18.529Z"
+          },
+          {
+            "provider": "bing",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 15005,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "urlValidationMs": 15004
+            },
+            "queryId": "q003",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:28:20.044Z",
+            "finishedAt": "2026-12-28T15:28:35.049Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q004",
+        "repetition": 1,
+        "startedAt": "2026-12-28T15:28:35.049Z",
+        "finishedAt": "2026-12-28T15:28:56.603Z",
+        "durationMs": 21555,
+        "pacingMs": 4538,
+        "durationMsExcludingPacing": 17017,
+        "outcome": "error",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1011,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1011
+            },
+            "queryId": "q004",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:28:36.561Z",
+            "finishedAt": "2026-12-28T15:28:37.572Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1003,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1003
+            },
+            "queryId": "q004",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:28:39.084Z",
+            "finishedAt": "2026-12-28T15:28:40.087Z"
+          },
+          {
+            "provider": "bing",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 15002,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "urlValidationMs": 6953,
+              "dns4Ms": 6938,
+              "dns6Ms": 6952,
+              "socketLookupMs": 1854,
+              "connectAndHeadersMs": 8049
+            },
+            "queryId": "q004",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:28:41.601Z",
+            "finishedAt": "2026-12-28T15:28:56.603Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q005",
+        "repetition": 1,
+        "startedAt": "2026-12-28T15:28:56.603Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 17233,
+        "pacingMs": 4521,
+        "durationMsExcludingPacing": 12712,
+        "outcome": "error",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1014,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1014
+            },
+            "queryId": "q005",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:28:58.106Z",
+            "finishedAt": "2026-12-28T15:28:59.120Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 1002,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "validationTimeouts": 1,
+              "urlValidationMs": 1002
+            },
+            "queryId": "q005",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:00.632Z",
+            "finishedAt": "2026-12-28T15:29:01.634Z"
+          },
+          {
+            "provider": "bing",
+            "status": "error",
+            "resultCount": 0,
+            "durationMs": 10696,
+            "error": "provider-error",
+            "phaseTimings": {
+              "transportAttempts": 1,
+              "urlValidationMs": 0,
+              "socketLookupMs": 2428,
+              "connectAndHeadersMs": 10695
+            },
+            "queryId": "q005",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:03.141Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q006",
+        "repetition": 1,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q006",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q006",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q006",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q007",
+        "repetition": 1,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q007",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q007",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q007",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q008",
+        "repetition": 1,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q008",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q008",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q008",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q009",
+        "repetition": 1,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q009",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q009",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q009",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q010",
+        "repetition": 1,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q010",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q010",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q010",
+            "repetition": 1,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q001",
+        "repetition": 2,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q001",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q001",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q001",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q002",
+        "repetition": 2,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q002",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q002",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q002",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q003",
+        "repetition": 2,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q003",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q003",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q003",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q004",
+        "repetition": 2,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q004",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q004",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q004",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q005",
+        "repetition": 2,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q005",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q005",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q005",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q006",
+        "repetition": 2,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q006",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q006",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q006",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q007",
+        "repetition": 2,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q007",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q007",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q007",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q008",
+        "repetition": 2,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q008",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q008",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q008",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q009",
+        "repetition": 2,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q009",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q009",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q009",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q010",
+        "repetition": 2,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q010",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q010",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q010",
+            "repetition": 2,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q001",
+        "repetition": 3,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q001",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q001",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q001",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q002",
+        "repetition": 3,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q002",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q002",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q002",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q003",
+        "repetition": 3,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q003",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q003",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q003",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q004",
+        "repetition": 3,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q004",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q004",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q004",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q005",
+        "repetition": 3,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q005",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q005",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q005",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q006",
+        "repetition": 3,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q006",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q006",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q006",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q007",
+        "repetition": 3,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q007",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q007",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q007",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q008",
+        "repetition": 3,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q008",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q008",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q008",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q009",
+        "repetition": 3,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "en-US,en;q=0.9",
+          "market": "en-US",
+          "language": "en",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q009",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q009",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q009",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "en-US,en;q=0.9",
+              "market": "en-US",
+              "language": "en",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      },
+      {
+        "queryId": "q010",
+        "repetition": 3,
+        "startedAt": "2026-12-28T15:29:13.837Z",
+        "finishedAt": "2026-12-28T15:29:13.837Z",
+        "durationMs": 0,
+        "pacingMs": 0,
+        "durationMsExcludingPacing": 0,
+        "outcome": "unavailable",
+        "resultCount": 0,
+        "locale": {
+          "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+          "market": "tr-TR",
+          "language": "tr",
+          "source": "fixture"
+        },
+        "source": "none",
+        "attempts": [
+          {
+            "provider": "duckduckgo",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q010",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "marginalia",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q010",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          },
+          {
+            "provider": "bing",
+            "status": "backoff",
+            "resultCount": 0,
+            "durationMs": 0,
+            "queryId": "q010",
+            "repetition": 3,
+            "locale": {
+              "acceptLanguage": "tr-TR,tr;q=0.9,en;q=0.7",
+              "market": "tr-TR",
+              "language": "tr",
+              "source": "fixture"
+            },
+            "phase": "repeat-use",
+            "startedAt": "2026-12-28T15:29:13.837Z",
+            "finishedAt": "2026-12-28T15:29:13.837Z"
+          }
+        ],
+        "window": "current"
+      }
+    ]
+  },
+  "bingProfile": {
+    "timedInvocationRecords": 5,
+    "admittedTransportAttempts": 5,
+    "dnsObservedRecords": 2,
+    "nearZeroPrecheckWithoutDns": 2,
+    "socketLookupObservedRecords": 3,
+    "phases": {
+      "urlValidationMs": {
+        "observations": 5,
+        "zero": 2,
+        "p50Ms": 1287,
+        "p95Ms": 15004,
+        "maxMs": 15004
+      },
+      "dns4Ms": {
+        "observations": 2,
+        "zero": 0,
+        "p50Ms": 1287,
+        "p95Ms": 6938,
+        "maxMs": 6938
+      },
+      "dns6Ms": {
+        "observations": 2,
+        "zero": 0,
+        "p50Ms": 1287,
+        "p95Ms": 6952,
+        "maxMs": 6952
+      },
+      "socketLookupMs": {
+        "observations": 3,
+        "zero": 0,
+        "p50Ms": 1854,
+        "p95Ms": 2428,
+        "maxMs": 2428
+      },
+      "connectAndHeadersMs": {
+        "observations": 4,
+        "zero": 0,
+        "p50Ms": 8049,
+        "p95Ms": 12510,
+        "maxMs": 12510
+      },
+      "bodyMs": {
+        "observations": 2,
+        "zero": 0,
+        "p50Ms": 739,
+        "p95Ms": 2928,
+        "maxMs": 2928
+      },
+      "parseMs": {
+        "observations": 2,
+        "zero": 0,
+        "p50Ms": 38,
+        "p95Ms": 134,
+        "maxMs": 134
+      },
+      "waitMs": {
+        "observations": 0,
+        "zero": 0,
+        "p50Ms": null,
+        "p95Ms": null,
+        "maxMs": null
+      }
+    }
+  },
+  "historical": {
+    "window1": {
+      "overall": {
+        "total": 30,
+        "resultful": 30,
+        "resultfulUnder5s": 28,
+        "p50Ms": 3770,
+        "p95Ms": 5660,
+        "maxMs": 6665
+      },
+      "first": {
+        "total": 10,
+        "resultful": 10,
+        "resultfulUnder5s": 8,
+        "p50Ms": 4444,
+        "p95Ms": 6665,
+        "maxMs": 6665
+      },
+      "later": {
+        "total": 20,
+        "resultful": 20,
+        "resultfulUnder5s": 20,
+        "p50Ms": 3721,
+        "p95Ms": 4468,
+        "maxMs": 4808
+      },
+      "q002": {
+        "total": 3,
+        "resultful": 3,
+        "resultfulUnder5s": 2,
+        "p50Ms": 3721,
+        "p95Ms": 5660,
+        "maxMs": 5660
+      },
+      "sources": {
+        "bing": 27,
+        "marginalia": 3
+      },
+      "sourceItems": {
+        "bing": 270,
+        "marginalia": 7
+      },
+      "network": {
+        "requests": 55,
+        "rejected": 0,
+        "failures": 0,
+        "peakConcurrency": 1
+      },
+      "validationTimerExpiries": 0,
+      "bingProfile": {
+        "timedInvocationRecords": 27,
+        "admittedTransportAttempts": 27,
+        "dnsObservedRecords": 9,
+        "nearZeroPrecheckWithoutDns": 18,
+        "socketLookupObservedRecords": 1,
+        "phases": {
+          "urlValidationMs": {
+            "observations": 27,
+            "zero": 18,
+            "p50Ms": 0,
+            "p95Ms": 261,
+            "maxMs": 338
+          },
+          "dns4Ms": {
+            "observations": 9,
+            "zero": 0,
+            "p50Ms": 77,
+            "p95Ms": 338,
+            "maxMs": 338
+          },
+          "dns6Ms": {
+            "observations": 9,
+            "zero": 0,
+            "p50Ms": 84,
+            "p95Ms": 338,
+            "maxMs": 338
+          },
+          "socketLookupMs": {
+            "observations": 1,
+            "zero": 0,
+            "p50Ms": 254,
+            "p95Ms": 254,
+            "maxMs": 254
+          },
+          "connectAndHeadersMs": {
+            "observations": 27,
+            "zero": 0,
+            "p50Ms": 284,
+            "p95Ms": 794,
+            "maxMs": 1316
+          },
+          "bodyMs": {
+            "observations": 27,
+            "zero": 0,
+            "p50Ms": 149,
+            "p95Ms": 304,
+            "maxMs": 428
+          },
+          "parseMs": {
+            "observations": 27,
+            "zero": 0,
+            "p50Ms": 27,
+            "p95Ms": 68,
+            "maxMs": 88
+          },
+          "waitMs": {
+            "observations": 0,
+            "zero": 0,
+            "p50Ms": null,
+            "p95Ms": null,
+            "maxMs": null
+          }
+        }
+      }
+    },
+    "window2": {
+      "overall": {
+        "total": 30,
+        "resultful": 1,
+        "resultfulUnder5s": 0,
+        "p50Ms": 0,
+        "p95Ms": 20056,
+        "maxMs": 20657
+      },
+      "first": {
+        "total": 10,
+        "resultful": 1,
+        "resultfulUnder5s": 0,
+        "p50Ms": 0,
+        "p95Ms": 20657,
+        "maxMs": 20657
+      },
+      "later": {
+        "total": 20,
+        "resultful": 0,
+        "resultfulUnder5s": 0,
+        "p50Ms": 0,
+        "p95Ms": 0,
+        "maxMs": 0
+      },
+      "q002": {
+        "total": 3,
+        "resultful": 0,
+        "resultfulUnder5s": 0,
+        "p50Ms": 0,
+        "p95Ms": 19121,
+        "maxMs": 19121
+      },
+      "sources": {
+        "none": 29,
+        "bing": 1
+      },
+      "sourceItems": {
+        "bing": 10,
+        "none": 0
+      },
+      "network": {
+        "requests": 15,
+        "rejected": 0,
+        "failures": 14,
+        "peakConcurrency": 1
+      },
+      "validationTimerExpiries": 10,
+      "bingProfile": {
+        "timedInvocationRecords": 5,
+        "admittedTransportAttempts": 5,
+        "dnsObservedRecords": 4,
+        "nearZeroPrecheckWithoutDns": 1,
+        "socketLookupObservedRecords": 4,
+        "phases": {
+          "urlValidationMs": {
+            "observations": 5,
+            "zero": 1,
+            "p50Ms": 2780,
+            "p95Ms": 12769,
+            "maxMs": 12769
+          },
+          "dns4Ms": {
+            "observations": 4,
+            "zero": 0,
+            "p50Ms": 2780,
+            "p95Ms": 12768,
+            "maxMs": 12768
+          },
+          "dns6Ms": {
+            "observations": 4,
+            "zero": 0,
+            "p50Ms": 2780,
+            "p95Ms": 12768,
+            "maxMs": 12768
+          },
+          "socketLookupMs": {
+            "observations": 4,
+            "zero": 0,
+            "p50Ms": 2658,
+            "p95Ms": 5182,
+            "maxMs": 5182
+          },
+          "connectAndHeadersMs": {
+            "observations": 5,
+            "zero": 0,
+            "p50Ms": 10657,
+            "p95Ms": 12555,
+            "maxMs": 12555
+          },
+          "bodyMs": {
+            "observations": 1,
+            "zero": 0,
+            "p50Ms": 2546,
+            "p95Ms": 2546,
+            "maxMs": 2546
+          },
+          "parseMs": {
+            "observations": 1,
+            "zero": 0,
+            "p50Ms": 121,
+            "p95Ms": 121,
+            "maxMs": 121
+          },
+          "waitMs": {
+            "observations": 0,
+            "zero": 0,
+            "p50Ms": null,
+            "p95Ms": null,
+            "maxMs": null
+          }
+        }
+      }
+    },
+    "window3": {
+      "overall": {
+        "total": 30,
+        "resultful": 30,
+        "resultfulUnder5s": 26,
+        "p50Ms": 3840,
+        "p95Ms": 6330,
+        "maxMs": 6934
+      },
+      "first": {
+        "total": 10,
+        "resultful": 10,
+        "resultfulUnder5s": 10,
+        "p50Ms": 3575,
+        "p95Ms": 4027,
+        "maxMs": 4027
+      },
+      "later": {
+        "total": 20,
+        "resultful": 20,
+        "resultfulUnder5s": 16,
+        "p50Ms": 3868,
+        "p95Ms": 6330,
+        "maxMs": 6934
+      },
+      "q002": {
+        "total": 3,
+        "resultful": 3,
+        "resultfulUnder5s": 3,
+        "p50Ms": 3589,
+        "p95Ms": 3693,
+        "maxMs": 3693
+      },
+      "sources": {
+        "bing": 27,
+        "marginalia": 3
+      },
+      "sourceItems": {
+        "bing": 264,
+        "marginalia": 30
+      },
+      "network": {
+        "requests": 56,
+        "rejected": 0,
+        "failures": 3,
+        "peakConcurrency": 1
+      },
+      "validationTimerExpiries": 3,
+      "bingProfile": {
+        "timedInvocationRecords": 27,
+        "admittedTransportAttempts": 27,
+        "dnsObservedRecords": 10,
+        "nearZeroPrecheckWithoutDns": 17,
+        "socketLookupObservedRecords": 1,
+        "phases": {
+          "urlValidationMs": {
+            "observations": 27,
+            "zero": 17,
+            "p50Ms": 0,
+            "p95Ms": 949,
+            "maxMs": 1290
+          },
+          "dns4Ms": {
+            "observations": 10,
+            "zero": 0,
+            "p50Ms": 137,
+            "p95Ms": 1290,
+            "maxMs": 1290
+          },
+          "dns6Ms": {
+            "observations": 10,
+            "zero": 0,
+            "p50Ms": 136,
+            "p95Ms": 1289,
+            "maxMs": 1289
+          },
+          "socketLookupMs": {
+            "observations": 1,
+            "zero": 0,
+            "p50Ms": 7,
+            "p95Ms": 7,
+            "maxMs": 7
+          },
+          "connectAndHeadersMs": {
+            "observations": 27,
+            "zero": 0,
+            "p50Ms": 272,
+            "p95Ms": 1443,
+            "maxMs": 1758
+          },
+          "bodyMs": {
+            "observations": 27,
+            "zero": 0,
+            "p50Ms": 132,
+            "p95Ms": 248,
+            "maxMs": 286
+          },
+          "parseMs": {
+            "observations": 27,
+            "zero": 0,
+            "p50Ms": 24,
+            "p95Ms": 52,
+            "maxMs": 56
+          },
+          "waitMs": {
+            "observations": 0,
+            "zero": 0,
+            "p50Ms": null,
+            "p95Ms": null,
+            "maxMs": null
+          }
+        }
+      }
+    }
+  }
+}
