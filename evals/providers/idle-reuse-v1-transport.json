@@ -1,0 +1,247 @@
+{
+  "issue": 294,
+  "executedCommit": "07c972db382df314f5709eea6caf2e59f55db987",
+  "interpretation": "Numeric phases and provider-span gaps; absent lookup is consistent with reuse, not a direct exported connection-ID/protocol trace. Historical windows are not causal controls.",
+  "currentBing": [
+    {
+      "queryId": "q001",
+      "repetition": 1,
+      "status": "ok",
+      "durationMs": 475,
+      "gapSincePreviousBingProviderMs": null,
+      "socketLookupPhasePresent": true,
+      "phaseTimings": {
+        "transportAttempts": 1,
+        "urlValidationMs": 60,
+        "dns4Ms": 58,
+        "dns6Ms": 59,
+        "socketLookupMs": 5,
+        "connectAndHeadersMs": 263,
+        "bodyMs": 82,
+        "parseMs": 70
+      }
+    },
+    {
+      "queryId": "q002",
+      "repetition": 1,
+      "status": "ok",
+      "durationMs": 247,
+      "gapSincePreviousBingProviderMs": 5521,
+      "socketLookupPhasePresent": false,
+      "phaseTimings": {
+        "transportAttempts": 1,
+        "urlValidationMs": 5,
+        "dns4Ms": 3,
+        "dns6Ms": 4,
+        "connectAndHeadersMs": 155,
+        "bodyMs": 38,
+        "parseMs": 48
+      }
+    },
+    {
+      "queryId": "q006",
+      "repetition": 1,
+      "status": "empty",
+      "durationMs": 481,
+      "gapSincePreviousBingProviderMs": 14120,
+      "socketLookupPhasePresent": true,
+      "phaseTimings": {
+        "transportAttempts": 1,
+        "urlValidationMs": 46,
+        "dns4Ms": 46,
+        "dns6Ms": 46,
+        "socketLookupMs": 7,
+        "connectAndHeadersMs": 302,
+        "bodyMs": 96,
+        "parseMs": 36
+      }
+    },
+    {
+      "queryId": "q008",
+      "repetition": 1,
+      "status": "ok",
+      "durationMs": 234,
+      "gapSincePreviousBingProviderMs": 6477,
+      "socketLookupPhasePresent": false,
+      "phaseTimings": {
+        "transportAttempts": 1,
+        "urlValidationMs": 23,
+        "dns4Ms": 23,
+        "dns6Ms": 5,
+        "connectAndHeadersMs": 87,
+        "bodyMs": 65,
+        "parseMs": 59
+      }
+    },
+    {
+      "queryId": "q002",
+      "repetition": 2,
+      "status": "ok",
+      "durationMs": 305,
+      "gapSincePreviousBingProviderMs": 13531,
+      "socketLookupPhasePresent": true,
+      "phaseTimings": {
+        "transportAttempts": 1,
+        "urlValidationMs": 59,
+        "dns4Ms": 4,
+        "dns6Ms": 58,
+        "socketLookupMs": 8,
+        "connectAndHeadersMs": 145,
+        "bodyMs": 61,
+        "parseMs": 40
+      }
+    },
+    {
+      "queryId": "q006",
+      "repetition": 2,
+      "status": "ok",
+      "durationMs": 414,
+      "gapSincePreviousBingProviderMs": 10794,
+      "socketLookupPhasePresent": true,
+      "phaseTimings": {
+        "transportAttempts": 1,
+        "urlValidationMs": 68,
+        "dns4Ms": 65,
+        "dns6Ms": 67,
+        "socketLookupMs": 3,
+        "connectAndHeadersMs": 267,
+        "bodyMs": 41,
+        "parseMs": 36
+      }
+    },
+    {
+      "queryId": "q008",
+      "repetition": 2,
+      "status": "ok",
+      "durationMs": 189,
+      "gapSincePreviousBingProviderMs": 4797,
+      "socketLookupPhasePresent": false,
+      "phaseTimings": {
+        "transportAttempts": 1,
+        "urlValidationMs": 5,
+        "dns4Ms": 5,
+        "dns6Ms": 4,
+        "connectAndHeadersMs": 89,
+        "bodyMs": 56,
+        "parseMs": 39
+      }
+    },
+    {
+      "queryId": "q002",
+      "repetition": 3,
+      "status": "ok",
+      "durationMs": 257,
+      "gapSincePreviousBingProviderMs": 10340,
+      "socketLookupPhasePresent": true,
+      "phaseTimings": {
+        "transportAttempts": 1,
+        "urlValidationMs": 47,
+        "dns4Ms": 45,
+        "dns6Ms": 46,
+        "socketLookupMs": 3,
+        "connectAndHeadersMs": 142,
+        "bodyMs": 44,
+        "parseMs": 24
+      }
+    },
+    {
+      "queryId": "q006",
+      "repetition": 3,
+      "status": "ok",
+      "durationMs": 318,
+      "gapSincePreviousBingProviderMs": 9691,
+      "socketLookupPhasePresent": false,
+      "phaseTimings": {
+        "transportAttempts": 1,
+        "urlValidationMs": 65,
+        "dns4Ms": 3,
+        "dns6Ms": 64,
+        "connectAndHeadersMs": 133,
+        "bodyMs": 60,
+        "parseMs": 60
+      }
+    },
+    {
+      "queryId": "q008",
+      "repetition": 3,
+      "status": "ok",
+      "durationMs": 327,
+      "gapSincePreviousBingProviderMs": 4831,
+      "socketLookupPhasePresent": false,
+      "phaseTimings": {
+        "transportAttempts": 1,
+        "urlValidationMs": 74,
+        "dns4Ms": 74,
+        "dns6Ms": 6,
+        "connectAndHeadersMs": 132,
+        "bodyMs": 80,
+        "parseMs": 39
+      }
+    }
+  ],
+  "historicalQ002": [
+    {
+      "receipt": "evals/providers/source-windows-v1-w1.json",
+      "q002First": {
+        "queryId": "q002",
+        "repetition": 1,
+        "status": "ok",
+        "durationMs": 734,
+        "gapSincePreviousBingProviderMs": 5040,
+        "socketLookupPhasePresent": true,
+        "phaseTimings": {
+          "transportAttempts": 1,
+          "urlValidationMs": 120,
+          "dns4Ms": 119,
+          "dns6Ms": 7,
+          "socketLookupMs": 7,
+          "connectAndHeadersMs": 364,
+          "bodyMs": 227,
+          "parseMs": 24
+        }
+      }
+    },
+    {
+      "receipt": "evals/providers/source-windows-v1-w2.json",
+      "q002First": {
+        "queryId": "q002",
+        "repetition": 1,
+        "status": "ok",
+        "durationMs": 207,
+        "gapSincePreviousBingProviderMs": 4481,
+        "socketLookupPhasePresent": true,
+        "phaseTimings": {
+          "transportAttempts": 1,
+          "urlValidationMs": 4,
+          "dns4Ms": 4,
+          "dns6Ms": 4,
+          "socketLookupMs": 1,
+          "connectAndHeadersMs": 116,
+          "bodyMs": 62,
+          "parseMs": 25
+        }
+      }
+    },
+    {
+      "receipt": "evals/providers/source-windows-v1-w3.json",
+      "q002First": {
+        "queryId": "q002",
+        "repetition": 1,
+        "status": "ok",
+        "durationMs": 231,
+        "gapSincePreviousBingProviderMs": 4450,
+        "socketLookupPhasePresent": true,
+        "phaseTimings": {
+          "transportAttempts": 1,
+          "urlValidationMs": 6,
+          "dns4Ms": 6,
+          "dns6Ms": 6,
+          "socketLookupMs": 0,
+          "connectAndHeadersMs": 137,
+          "bodyMs": 47,
+          "parseMs": 41
+        }
+      }
+    }
+  ]
+}

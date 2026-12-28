@@ -43,7 +43,9 @@ const createdAgents: Agent[] = [];
 export function createGuardedHttpFetcher(
   resolver: typeof systemLookup = systemLookup,
 ): (url: string, init?: RequestInit) => Promise<Response> {
-  const httpAgent = new Agent({ connect: { lookup: createGuardedLookup(resolver) } });
+  // Keep unhinted origins warm across sequential provider waits and fallback gaps.
+  // Server keep-alive hints and their existing threshold/maximum still apply.
+  const httpAgent = new Agent({ keepAliveTimeout: 10_000, connect: { lookup: createGuardedLookup(resolver) } });
   createdAgents.push(httpAgent);
 
   return async (url: string, init: RequestInit = {}): Promise<Response> => {
