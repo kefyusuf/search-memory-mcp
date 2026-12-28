@@ -72,8 +72,9 @@ def window(raw, label, instrumented=True):
     assert raw["repeats"] == 3 and raw["maxAttempts"] == 100
     assert raw["network"]["peakConcurrency"] <= 1
     ledger = [{**r, "window": label} for r in reduced["ledger"]]
+    corpus_locales = [json.loads(line)["locale"] for line in (HERE / "wider-repeat-v1.jsonl").read_text().splitlines() if line.strip()]
     for r in ledger:
-        assert r["locale"]["language"] == ("en" if int(r["queryId"][1:]) <= 5 else "tr")
+        assert r["locale"]["language"] == corpus_locales[int(r["queryId"][1:]) - 1]
     return dict(startedAt=raw["startedAt"], finishedAt=raw["finishedAt"], network=raw["network"], **reduce_ledger(ledger, instrumented))
 
 

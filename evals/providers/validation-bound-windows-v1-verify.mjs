@@ -128,7 +128,11 @@ function window(raw, label, instrumented) {
   assert.equal(raw.cost.observedRequestCostUpperBound, 0);
   assert.equal(new Set(raw.runs.map((r) => `${r.queryId}/${r.repetition}`)).size, 30);
   const ledger = raw.runs.map((r) => {
-    assert.equal(r.locale.language, Number(r.queryId.slice(1)) <= 5 ? "en" : "tr");
+    const locales = readFileSync(resolve(here, "wider-repeat-v1.jsonl"), "utf8")
+      .split("\n")
+      .filter((line) => line.trim())
+      .map((line) => JSON.parse(line).locale);
+    assert.equal(r.locale.language, locales[Number(r.queryId.slice(1)) - 1]);
     const attempts = raw.attempts.filter((a) => a.queryId === r.queryId && a.repetition === r.repetition);
     const source = attempts.filter((a) => a.status === "ok" && a.resultCount > 0).at(-1)?.provider ?? "none";
     assert.equal(r.resultCount > 0, source !== "none");
