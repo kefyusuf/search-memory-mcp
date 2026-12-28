@@ -94,3 +94,5 @@ Latest time-separated validation-bound observations: [issue #312](validation-bou
 Recovered-provider availability and Bing prevalidation reuse: [issue #314](bing-recovery-v1.md).
 
 Time-separated exact Bing reuse and recovery observations: [issue #316](reuse-recovery-windows-v1.md).
+
+First-search challenge-cooldown headroom and retained source tradeoffs: [issue #318](challenge-headroom-v1.md).

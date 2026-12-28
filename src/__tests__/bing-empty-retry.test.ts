@@ -6,6 +6,7 @@ import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv
 import { WEB_SEARCH_OUTPUT_SCHEMA } from "../tools/output-schemas.js";
 import { createMarginaliaProvider } from "../providers/marginalia-cache.js";
 import { ProviderChallengeError } from "../providers/base.js";
+import { ProviderHealthTracker } from "../providers/health.js";
 import { runProviderBaseline } from "../eval/provider-benchmark.js";
 import { fetchSearchHtml } from "../providers/shared.js";
 import { parseBingResults } from "../search-utils.js";
@@ -141,6 +142,8 @@ it("does not retry an initial transport failure", async () => {
 });
 
 it("recovers a paced empty Bing before a pending Marginalia continuation can challenge", async () => {
+  // Preserve the pending-wait fixture's route; active cooldown preference has separate integration coverage.
+  vi.spyOn(ProviderHealthTracker.prototype, "isChallengeCoolingDown").mockReturnValue(false);
   const measure = (control: boolean) => {
     let targetCalls = 0;
     transport.mockImplementation(async (url: string) => {
