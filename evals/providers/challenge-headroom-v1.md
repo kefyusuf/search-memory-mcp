@@ -28,14 +28,14 @@ Implementation/protocol/analysis committed before traffic at `b24be0cc0a5982d8e9
 
 ### Target q002 paths
 
-| Panel / repeat   | Total ms | Pacing ms | First q002 headroom ms | Provider path                   |
-| ---------------- | -------: | --------: | ---------------------: | ------------------------------- |
-| #316 window1 / 1 |     4424 |      3027 |                    576 | DDG backoff → Marginalia → Bing |
-| #316 window2 / 1 |     3576 |      3003 |                   1424 | DDG backoff → Marginalia → Bing |
-| #316 window3 / 1 |     4702 |      3018 |                    298 | DDG backoff → Marginalia → Bing |
-| #318 current / 1 |     2132 |      1501 |                   2868 | duckduckgo backoff → bing ok    |
-| #318 current / 2 |     4224 |      1504 |                    776 | duckduckgo backoff → bing ok    |
-| #318 current / 3 |     2571 |      1513 |                   2429 | duckduckgo backoff → bing ok    |
+| Panel / repeat   | Total ms | Pacing ms | Headroom below 5,000 ms | Provider path                   |
+| ---------------- | -------: | --------: | ----------------------: | ------------------------------- |
+| #316 window1 / 1 |     4424 |      3027 |                     576 | DDG backoff → Marginalia → Bing |
+| #316 window2 / 1 |     3576 |      3003 |                    1424 | DDG backoff → Marginalia → Bing |
+| #316 window3 / 1 |     4702 |      3018 |                     298 | DDG backoff → Marginalia → Bing |
+| #318 current / 1 |     2132 |      1501 |                    2868 | duckduckgo backoff → bing ok    |
+| #318 current / 2 |     4224 |      1504 |                     776 | duckduckgo backoff → bing ok    |
+| #318 current / 3 |     2571 |      1513 |                    2429 | duckduckgo backoff → bing ok    |
 
 Current q002: **3/3 resultful <5s**, durations **2,132 / 4,224 / 2,571 ms**. First-q002 headroom is **2,868 ms** compared descriptively with the earlier 298-ms worst first repetition (2,570-ms larger observed margin); current repeat-two headroom is only **776 ms**. Different-time live observations are not a controlled causal estimate. q002 follows the initial warmup search, not an isolated cold-network invocation.
 
