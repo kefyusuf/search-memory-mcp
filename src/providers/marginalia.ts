@@ -9,8 +9,10 @@ import { ProviderChallengeError, ProviderWaitDeferred } from "./base.js";
 const MARGINALIA_ORIGIN = "https://marginalia-search.com";
 const MAX_WAIT_MS = 5_000;
 const TOTAL_BUDGET_MS = 2_500;
-// Only hand off a validated wait when less than one second remains for its HTTP continuation.
+// Retain the owned-budget reserve, and also avoid paying a full second of
+// upstream wait before trying an eligible configured peer in fallback mode.
 const CONTINUATION_RESERVE_MS = 1_000;
+const MIN_HANDOFF_WAIT_MS = 1_000;
 
 type WaitPage = { continueUrl: string; waitMs: number };
 
@@ -151,7 +153,10 @@ export async function searchMarginalia(
       const detectedAt = performance.now();
       const remainingBudget = TOTAL_BUDGET_MS - (detectedAt - startedAt);
       if (wait.waitMs >= remainingBudget) throw budgetError();
-      if (options.deferWait && remainingBudget - wait.waitMs < CONTINUATION_RESERVE_MS) {
+      if (
+        options.deferWait &&
+        (wait.waitMs >= MIN_HANDOFF_WAIT_MS || remainingBudget - wait.waitMs < CONTINUATION_RESERVE_MS)
+      ) {
         throw new ProviderWaitDeferred(wait.waitMs, async (resumeSignal) => {
           const caller =
             callerSignal && resumeSignal
