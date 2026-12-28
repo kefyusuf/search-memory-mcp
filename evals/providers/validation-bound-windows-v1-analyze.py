@@ -103,6 +103,12 @@ if __name__ == "__main__":
     (HERE / "validation-bound-windows-v1-summary.json").write_text(json.dumps(result, indent=2) + "\n")
     private_commit = ROOT / ".cache/312/implementation.txt"
     provenance = dict(instrumentationCommit=private_commit.read_text().strip() if private_commit.exists() else saved["instrumentationCommit"],
-                      productBase="b1cfa66", frozenIdentities=frozen)
+                      productBase="b1cfa662aa1ef3156336041649c17c2b6d1d3a9b", frozenIdentities=frozen)
+    evidence_names = ["README.md", "validation-bound-windows-v1.md", "validation-bound-windows-v1-analyze.py",
+                      "validation-bound-windows-v1-test.py", "validation-bound-windows-v1-verify.mjs",
+                      "initial-validation-v1-analyze.py", "initial-validation-v1-live.json",
+                      *[f"validation-bound-windows-v1-w{n}.json" for n in (1, 2, 3)],
+                      *[f"retry-windows-v1-w{n}.json" for n in (1, 2, 3)]]
+    provenance["evidenceHashes"] = {name: hashlib.sha256((HERE / name).read_bytes()).hexdigest() for name in evidence_names}
     (HERE / "validation-bound-windows-v1-provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
     print(json.dumps(dict(pooled={k:v for k,v in result["pooled"].items() if k not in ("ledger","adverseRuns","q002Paths","providerStates","perQuery","perLocale")}, networkTotals=result["networkTotals"], spacings=spacings), indent=2))
