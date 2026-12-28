@@ -32,12 +32,21 @@ export const WEB_SEARCH_OUTPUT_SCHEMA = {
         type: "object",
         properties: {
           provider: { type: "string" },
-          status: { type: "string", enum: ["ok", "empty", "error", "backoff"] },
+          status: { type: "string", enum: ["ok", "empty", "error", "backoff", "deferred"] },
           resultCount: { type: "number" },
           durationMs: { type: "number" },
           cachedEmpty: {
             type: "boolean",
             description: "A process-local exact empty-result reuse; no provider request",
+          },
+          requestedWaitMs: {
+            type: "number",
+            minimum: 0,
+            description: "Requested upstream wait before an uncalled continuation; not a clean-empty result",
+          },
+          resumed: {
+            type: "boolean",
+            description: "A continuation segment of an earlier deferred provider invocation",
           },
           error: { type: "string" },
           phaseTimings: {

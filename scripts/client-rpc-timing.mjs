@@ -18,9 +18,13 @@ export function createRpcTimingObserver({ now = () => performance.now() } = {}) 
       if (Array.isArray(payload.providerAttempts)) {
         metrics.providerAttempts = payload.providerAttempts.map((attempt) => ({
           provider: ["duckduckgo", "marginalia", "bing"].includes(attempt.provider) ? attempt.provider : "other",
-          status: ["ok", "empty", "error", "backoff"].includes(attempt.status) ? attempt.status : "unknown",
+          status: ["ok", "empty", "error", "backoff", "deferred"].includes(attempt.status) ? attempt.status : "unknown",
           ...(Number.isFinite(attempt.durationMs) ? { durationMs: attempt.durationMs } : {}),
           ...(attempt.cachedEmpty === true ? { cachedEmpty: true } : {}),
+          ...(attempt.resumed === true ? { resumed: true } : {}),
+          ...(Number.isFinite(attempt.requestedWaitMs) && attempt.requestedWaitMs >= 0
+            ? { requestedWaitMs: attempt.requestedWaitMs }
+            : {}),
           ...(attempt.phaseTimings && typeof attempt.phaseTimings === "object"
             ? {
                 phaseTimings: Object.fromEntries(

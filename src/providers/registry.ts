@@ -52,7 +52,7 @@ export function buildProviders(
   for (const name of order) {
     const execute = registry[name];
     if (execute) {
-      providers.push(name === "marginalia" && cacheEmptyResults ? createMarginaliaProvider() : { name, execute });
+      providers.push(name === "marginalia" ? createMarginaliaProvider({ cacheEmptyResults }) : { name, execute });
       console.error(`Search provider registered: ${name}`);
     } else {
       console.error(`Unknown search provider in SEARCH_PROVIDERS: ${name}`);

@@ -36,7 +36,7 @@ export function resolveBenchmarkLocale(query: string, label?: string): Benchmark
 export type BaselineAttempt = BenchmarkAttempt & {
   queryId: string;
   repetition: number;
-  phase: "first-use" | "repeat-use";
+  phase: "first-use" | "repeat-use" | "continuation";
   startedAt: string;
   finishedAt: string;
 };
@@ -100,20 +100,27 @@ export async function runProviderBaseline({
   const starts = new Map<string, string>();
   let first = true;
   let pacingMs = 0;
-  const paced = providers.map((provider) => ({
-    ...provider,
-    name: provider.name,
-    execute: async (...args: Parameters<SearchProvider["execute"]>) => {
-      if (!first && delayMs > 0) {
-        const pacingStart = performance.now();
-        await sleep(delayMs);
-        pacingMs += performance.now() - pacingStart;
-      }
-      first = false;
-      starts.set(provider.name, new Date().toISOString());
-      return provider.execute(...args);
-    },
-  }));
+  const paced = providers.map((provider) => {
+    const pacedExecute =
+      (execute: SearchProvider["execute"]): SearchProvider["execute"] =>
+      async (...args) => {
+        if (!first && delayMs > 0) {
+          const pacingStart = performance.now();
+          await sleep(delayMs);
+          pacingMs += performance.now() - pacingStart;
+        }
+        first = false;
+        starts.set(provider.name, new Date().toISOString());
+        return execute.call(provider, ...args);
+      };
+    return {
+      ...provider,
+      execute: pacedExecute(provider.execute),
+      ...(provider.executeWithDeferredWait
+        ? { executeWithDeferredWait: pacedExecute(provider.executeWithDeferredWait) }
+        : {}),
+    };
+  });
   for (let repetition = 1; repetition <= repeats; repetition++) {
     for (const [index, { query, locale }] of resolvedQueries.entries()) {
       const queryId = `q${String(index + 1).padStart(3, "0")}`;
@@ -130,10 +137,12 @@ export async function runProviderBaseline({
           healthTracker,
           onAttempt: (attempt) => {
             const count = uses.get(attempt.provider) ?? 0;
-            if (attempt.status !== "backoff" && !attempt.cachedEmpty) uses.set(attempt.provider, count + 1);
+            if (attempt.status !== "backoff" && !attempt.cachedEmpty && !attempt.resumed)
+              uses.set(attempt.provider, count + 1);
             const finishedAt = new Date().toISOString();
-            const attemptStarted =
-              attempt.status === "backoff" || attempt.cachedEmpty
+            const attemptStarted = attempt.resumed
+              ? new Date(Date.parse(finishedAt) - attempt.durationMs).toISOString()
+              : attempt.status === "backoff" || attempt.cachedEmpty
                 ? finishedAt
                 : (starts.get(attempt.provider) ?? finishedAt);
             attempts.push({
@@ -143,7 +152,7 @@ export async function runProviderBaseline({
               queryId,
               repetition,
               locale: { ...locale },
-              phase: count === 0 ? "first-use" : "repeat-use",
+              phase: attempt.resumed ? "continuation" : count === 0 ? "first-use" : "repeat-use",
               startedAt: attemptStarted,
               finishedAt,
             });
@@ -151,12 +160,15 @@ export async function runProviderBaseline({
         });
         const rows = attempts.slice(offset);
         const failed = rows.some((row) => row.status === "error" || row.status === "backoff");
+        const handedOff = rows.some((row) => row.status === "deferred");
         const outcome = results.length
           ? rows.length === 1
             ? "ok"
             : failed
               ? "recovered-error"
-              : "recovered-empty"
+              : handedOff
+                ? "recovered-deferred"
+                : "recovered-empty"
           : failed
             ? rows.every((row) => row.status === "backoff")
               ? "unavailable"
@@ -180,7 +192,7 @@ export async function runProviderBaseline({
     }
   }
   return {
-    evidenceVersion: 2,
+    evidenceVersion: 3,
     startedAt,
     finishedAt: new Date().toISOString(),
     mode,
@@ -192,11 +204,13 @@ export async function runProviderBaseline({
     runs,
     sli: {
       resultfulRuns: runs.filter((run) => run.resultCount > 0).length,
-      completedWithoutProviderError: runs.filter((run) => ["ok", "empty", "recovered-empty"].includes(run.outcome))
-        .length,
+      completedWithoutProviderError: runs.filter((run) =>
+        ["ok", "empty", "recovered-empty", "recovered-deferred"].includes(run.outcome),
+      ).length,
       emptyRuns: runs.filter((run) => run.outcome === "empty").length,
       errorRuns: runs.filter((run) => ["error", "unavailable"].includes(run.outcome)).length,
       recoveredEmptyRuns: runs.filter((run) => run.outcome === "recovered-empty").length,
+      recoveredDeferredRuns: runs.filter((run) => run.outcome === "recovered-deferred").length,
       recoveredErrorRuns: runs.filter((run) => run.outcome === "recovered-error").length,
       totalRuns: runs.length,
       resultfulRate: runs.filter((run) => run.resultCount > 0).length / runs.length,
@@ -237,6 +251,8 @@ export type ProviderBenchmarkSummary = {
   error: number;
   backoff: number;
   cachedEmpty: number;
+  deferred?: number;
+  resumed?: number;
   successRate: number;
   p50Ms: number;
   p95Ms: number;
@@ -317,6 +333,8 @@ export function summarizeProviderBenchmark(attempts: ProviderAttempt[]): Provide
         error: count("error"),
         backoff: count("backoff"),
         cachedEmpty: rows.filter((row) => row.cachedEmpty).length,
+        ...(count("deferred") ? { deferred: count("deferred") } : {}),
+        ...(rows.some((row) => row.resumed) ? { resumed: rows.filter((row) => row.resumed).length } : {}),
         successRate: count("ok") / rows.length,
         p50Ms: percentile(durations, 0.5),
         p95Ms: percentile(durations, 0.95),
@@ -354,5 +372,11 @@ export function formatProviderBenchmarkReport(
     "| Provider | Attempts | OK | Empty | Error | Cached empty | Success | p50 ms | p95 ms | Top errors |",
     "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...rows.map((row) => `| ${row} |`),
+    ...summary
+      .filter((row) => row.deferred || row.resumed)
+      .map(
+        (row) =>
+          `Wait handoff observations (not empty/outage): ${row.provider}: deferred=${row.deferred ?? 0}, continuations=${row.resumed ?? 0}.`,
+      ),
   ].join("\n");
 }

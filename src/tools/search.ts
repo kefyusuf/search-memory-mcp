@@ -64,6 +64,8 @@ function describeAttempt(attempt: ProviderAttempt): string {
         : `${attempt.provider} returned no results`;
     case "backoff":
       return `${attempt.provider} skipped (temporarily disabled after repeated failures)`;
+    case "deferred":
+      return `${attempt.provider} deferred a requested wait while an alternative was tried`;
     default:
       return `${attempt.provider} returned ${attempt.resultCount} results`;
   }

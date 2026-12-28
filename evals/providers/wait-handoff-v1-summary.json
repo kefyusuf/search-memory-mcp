@@ -1,0 +1,217 @@
+{
+  "issue": 296,
+  "executedCommit": "df249b0eb7e8e827614968e10e394c8301b492f6",
+  "startedAt": "2026-12-28T00:34:40.300Z",
+  "finishedAt": "2026-12-28T00:36:08.180Z",
+  "overall": {
+    "total": 30,
+    "resultful": 30,
+    "resultfulUnder5s": 30,
+    "p50Ms": 2889,
+    "p95Ms": 4463,
+    "resultfulP95Ms": 4463,
+    "maxMs": 4596,
+    "excludingPacingP95Ms": 2133
+  },
+  "byRepetition": [
+    {
+      "repetition": 1,
+      "total": 10,
+      "resultful": 10,
+      "resultfulUnder5s": 10,
+      "p50Ms": 3143,
+      "p95Ms": 4596,
+      "resultfulP95Ms": 4596,
+      "maxMs": 4596,
+      "excludingPacingP95Ms": 1688
+    },
+    {
+      "repetition": 2,
+      "total": 10,
+      "resultful": 10,
+      "resultfulUnder5s": 10,
+      "p50Ms": 2740,
+      "p95Ms": 3190,
+      "resultfulP95Ms": 3190,
+      "maxMs": 3190,
+      "excludingPacingP95Ms": 1680
+    },
+    {
+      "repetition": 3,
+      "total": 10,
+      "resultful": 10,
+      "resultfulUnder5s": 10,
+      "p50Ms": 2814,
+      "p95Ms": 3845,
+      "resultfulP95Ms": 3845,
+      "maxMs": 3845,
+      "excludingPacingP95Ms": 2342
+    }
+  ],
+  "byQuery": [
+    {
+      "queryId": "q001",
+      "total": 3,
+      "resultful": 3,
+      "resultfulUnder5s": 3,
+      "p50Ms": 2807,
+      "p95Ms": 2814,
+      "resultfulP95Ms": 2814,
+      "maxMs": 2814,
+      "excludingPacingP95Ms": 1306
+    },
+    {
+      "queryId": "q002",
+      "total": 3,
+      "resultful": 3,
+      "resultfulUnder5s": 3,
+      "p50Ms": 2961,
+      "p95Ms": 4596,
+      "resultfulP95Ms": 4596,
+      "maxMs": 4596,
+      "excludingPacingP95Ms": 1568
+    },
+    {
+      "queryId": "q003",
+      "total": 3,
+      "resultful": 3,
+      "resultfulUnder5s": 3,
+      "p50Ms": 3193,
+      "p95Ms": 3845,
+      "resultfulP95Ms": 3845,
+      "maxMs": 3845,
+      "excludingPacingP95Ms": 2342
+    },
+    {
+      "queryId": "q004",
+      "total": 3,
+      "resultful": 3,
+      "resultfulUnder5s": 3,
+      "p50Ms": 2709,
+      "p95Ms": 2728,
+      "resultfulP95Ms": 2728,
+      "maxMs": 2728,
+      "excludingPacingP95Ms": 1214
+    },
+    {
+      "queryId": "q005",
+      "total": 3,
+      "resultful": 3,
+      "resultfulUnder5s": 3,
+      "p50Ms": 3018,
+      "p95Ms": 3524,
+      "resultfulP95Ms": 3524,
+      "maxMs": 3524,
+      "excludingPacingP95Ms": 2013
+    },
+    {
+      "queryId": "q006",
+      "total": 3,
+      "resultful": 3,
+      "resultfulUnder5s": 3,
+      "p50Ms": 2711,
+      "p95Ms": 4463,
+      "resultfulP95Ms": 4463,
+      "maxMs": 4463,
+      "excludingPacingP95Ms": 1451
+    },
+    {
+      "queryId": "q007",
+      "total": 3,
+      "resultful": 3,
+      "resultfulUnder5s": 3,
+      "p50Ms": 3190,
+      "p95Ms": 3644,
+      "resultfulP95Ms": 3644,
+      "maxMs": 3644,
+      "excludingPacingP95Ms": 2133
+    },
+    {
+      "queryId": "q008",
+      "total": 3,
+      "resultful": 3,
+      "resultfulUnder5s": 3,
+      "p50Ms": 1907,
+      "p95Ms": 4421,
+      "resultfulP95Ms": 4421,
+      "maxMs": 4421,
+      "excludingPacingP95Ms": 1402
+    },
+    {
+      "queryId": "q009",
+      "total": 3,
+      "resultful": 3,
+      "resultfulUnder5s": 3,
+      "p50Ms": 3097,
+      "p95Ms": 3143,
+      "resultfulP95Ms": 3143,
+      "maxMs": 3143,
+      "excludingPacingP95Ms": 1637
+    },
+    {
+      "queryId": "q010",
+      "total": 3,
+      "resultful": 3,
+      "resultfulUnder5s": 3,
+      "p50Ms": 2740,
+      "p95Ms": 2889,
+      "resultfulP95Ms": 2889,
+      "maxMs": 2889,
+      "excludingPacingP95Ms": 1388
+    }
+  ],
+  "providers": {
+    "duckduckgo": {
+      "records": 30,
+      "calls": 1,
+      "continuationRecords": 0,
+      "continuationCalls": 0,
+      "deferred": 0,
+      "cachedEmpty": 0,
+      "ok": 0,
+      "empty": 0,
+      "error": 1,
+      "backoff": 29,
+      "p50CallMs": 361,
+      "p95CallMs": 361,
+      "maxCallMs": 361
+    },
+    "marginalia": {
+      "records": 29,
+      "calls": 23,
+      "continuationRecords": 0,
+      "continuationCalls": 0,
+      "deferred": 0,
+      "cachedEmpty": 6,
+      "ok": 20,
+      "empty": 9,
+      "error": 0,
+      "backoff": 0,
+      "p50CallMs": 1416,
+      "p95CallMs": 2132,
+      "maxCallMs": 2342
+    },
+    "bing": {
+      "records": 10,
+      "calls": 10,
+      "continuationRecords": 0,
+      "continuationCalls": 0,
+      "deferred": 0,
+      "cachedEmpty": 0,
+      "ok": 10,
+      "empty": 0,
+      "error": 0,
+      "backoff": 0,
+      "p50CallMs": 201,
+      "p95CallMs": 1448,
+      "maxCallMs": 1448
+    }
+  },
+  "network": {
+    "requests": 55,
+    "rejected": 0,
+    "failures": 0,
+    "peakConcurrency": 1
+  },
+  "slowObservations": []
+}
