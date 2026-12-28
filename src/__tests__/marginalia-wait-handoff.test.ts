@@ -79,7 +79,7 @@ afterEach(() => {
 
 describe("Marginalia wait-aware fallback", () => {
   it.each([true, false])(
-    "defers only a validated tight-budget wait, without false emptiness or health/cache poisoning (cache=%s)",
+    "defers a validated tight-budget wait, without false emptiness or health/cache poisoning (cache=%s)",
     async (cache) => {
       const s = setup({ cache });
       const observed: unknown[] = [];
@@ -137,7 +137,7 @@ describe("Marginalia wait-aware fallback", () => {
   );
 
   it("preserves ordinary short-wait positive Marginalia results and preference", async () => {
-    const s = setup({ waitSeconds: 1 });
+    const s = setup({ waitSeconds: 0.999 });
     const pending = s.run();
     await vi.advanceTimersByTimeAsync(5000);
     expect((await pending)[0]?.source).toBe("marginalia");
@@ -152,6 +152,52 @@ describe("Marginalia wait-aware fallback", () => {
     expect(await pending).toEqual(result);
     expect(s.calls.map((x) => x.kind)).toEqual(["initial", "bing"]);
     expect(s.attempts[0]).toMatchObject({ status: "deferred", requestedWaitMs: 1000 });
+  });
+
+  it.each([true, false])("hands off an exact one-second wait despite ample owned budget (cache=%s)", async (cache) => {
+    const s = setup({ firstMs: 200, waitSeconds: 1, cache });
+    const pending = s.run();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await pending).toEqual(result);
+    expect(s.calls.map((c) => c.kind)).toEqual(["initial", "bing"]);
+    expect(s.attempts[0]).toMatchObject({ status: "deferred", requestedWaitMs: 1000 });
+    expect(s.healthTracker.getSnapshot("marginalia")).toMatchObject({ recentFailures: 0, recentSuccesses: 0 });
+    expect(s.marginalia.hasCachedEmpty?.("fixture", locale) ?? false).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(["empty", "error", "filtered"])(
+    "resumes a one-second continuation after Bing %s without fetching early",
+    async (outcome) => {
+      const s = setup({ waitSeconds: 1 });
+      s.bing.execute.mockImplementation(async () => {
+        s.calls.push({ kind: "bing", at: performance.now() });
+        await sleep(250);
+        if (outcome === "error") throw new Error("fixture failure");
+        return outcome === "empty" ? [] : result;
+      });
+      const pending = s.run({
+        resultFilter: (rows) => (outcome === "filtered" ? rows.filter((r) => r.source !== "bing") : rows),
+      });
+      await vi.advanceTimersByTimeAsync(5000);
+      expect((await pending)[0]?.source).toBe("marginalia");
+      expect(s.calls.map((c) => c.kind)).toEqual(["initial", "bing", "continuation"]);
+      expect(s.calls.find((c) => c.kind === "continuation")?.at).toBe(1200);
+      expect(s.attempts.map((a) => [a.provider, a.status])).toEqual([
+        ["marginalia", "deferred"],
+        ["bing", outcome === "error" ? "error" : outcome === "empty" ? "empty" : "ok"],
+        ["marginalia", "ok"],
+      ]);
+    },
+  );
+
+  it("retains direct one-second Marginalia execution and source preference", async () => {
+    const s = setup({ waitSeconds: 1 });
+    const pending = s.marginalia.execute("fixture", locale);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect((await pending)[0]?.source).toBe("marginalia");
+    expect(s.bing.execute).not.toHaveBeenCalled();
+    expect(s.calls.map((c) => c.kind)).toEqual(["initial", "continuation"]);
   });
 
   it("does not defer an already half-open Marginalia probe", async () => {
@@ -188,7 +234,7 @@ describe("Marginalia wait-aware fallback", () => {
   });
 
   it.each(["absent", "open", "half-open", "earlier"])("does not hand off to %s Bing", async (state) => {
-    const s = setup();
+    const s = setup({ waitSeconds: 1 });
     let now = 0;
     const tracker = new ProviderHealthTracker({ now: () => now, baseBackoffMs: 100 });
     if (state === "open" || state === "half-open") {
@@ -205,7 +251,7 @@ describe("Marginalia wait-aware fallback", () => {
   });
 
   it("keeps aggregate dispatch/coverage unchanged", async () => {
-    const s = setup();
+    const s = setup({ waitSeconds: 1 });
     const pending = s.run({ strategy: "aggregate" });
     await vi.advanceTimersByTimeAsync(5000);
     expect(new Set((await pending).map((r) => r.source))).toEqual(new Set(["marginalia", "bing"]));
@@ -405,4 +451,40 @@ describe("Marginalia wait-aware fallback", () => {
       expect(slow.sli.resultfulRuns).toBe(2);
     },
   );
+
+  it("increases a paced first-use q002-style margin while retaining identical fixture results", async () => {
+    const measure = (control: boolean) => {
+      const s = setup({ waitSeconds: 1, html: empty });
+      return runProviderBaseline({
+        providers: [
+          {
+            name: "duckduckgo",
+            execute: async () => {
+              throw new ProviderChallengeError("duckduckgo");
+            },
+          },
+          control ? { name: "marginalia", execute: s.marginalia.execute } : s.marginalia,
+          s.bing,
+        ],
+        queries: [{ query: "warmup" }, { query: "target" }],
+        repeats: 1,
+        mode: "fallback",
+        maxAttempts: 6,
+        delayMs: 1500,
+      });
+    };
+    const pending = measure(false);
+    await vi.advanceTimersByTimeAsync(15000);
+    const fast = await pending;
+    const baseline = measure(true);
+    await vi.advanceTimersByTimeAsync(15000);
+    const slow = await baseline;
+    expect(fast.runs[1]).toMatchObject({ durationMs: 3450, pacingMs: 3000, resultCount: 1 });
+    expect(slow.runs[1]).toMatchObject({ durationMs: 4550, pacingMs: 3000, resultCount: 1 });
+    expect(fast.sli.resultfulRuns).toBe(slow.sli.resultfulRuns);
+    expect(fast.attempts.find((a) => a.queryId === "q002" && a.provider === "marginalia")?.status).toBe("deferred");
+    expect(fast.attempts.filter((a) => a.status === "ok").map((a) => a.provider)).toEqual(
+      slow.attempts.filter((a) => a.status === "ok").map((a) => a.provider),
+    );
+  });
 });
