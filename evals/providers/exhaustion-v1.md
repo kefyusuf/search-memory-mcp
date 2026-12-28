@@ -27,3 +27,60 @@ Tests first: five new recovery/budget/cancellation tests failed before implement
 One fresh-process, unchanged ten-query `wider-repeat-v1.jsonl` panel, three repetitions, default DDG/Marginalia/Bing fallback, concurrency one, **1,500-ms pacing per logical start**, at most **100 free HTTP attempts** including retries/redirects/continuations. No paid API/model call, forced query selection, favorable rerun, shortened wait/deadline/pacing or cooldown bypass. Commit product/protocol/analysis and freeze source/build/dependency/corpus identity before execution; finish local checks and avoid overlapping manually launched builds/tests. Main-merge workflows are completed before the panel.
 
 Preserve all 30 runs, every resultless/slow/error/cache/backoff/deferred/resumed observation, retry starts and outcomes, actual HTTP/phase/source counts, all three q002 paths/headroom and first/later repetitions. Primary success is resultful completion **strictly below 5,000 ms including pacing**; nearest-rank percentiles include every run. Keep the earlier #304 27/30 and #302 90/90 cohorts separate. Diagnostics are not latency evidence. Zero live retry exposure, if observed, must remain explicit. Older receipts lack the additive retry counter; no exact validation-cache-hit or wire-level timing counter is inferred. One unpaired single-network snapshot does not establish causal gains, relevance equivalence, sustained/cross-day consistency or independent-trial confidence. Native model/client inference is not newly qualified.
+
+## Retained validation observations
+
+**30/30 resultful and 30/30 (100.0%) resultful strictly below five seconds**, p50 3293 ms, p95 3502 ms, maximum 3514 ms. q002 3/3 below five seconds. Network `{"failures": 0, "peakConcurrency": 1, "rejected": 0, "requests": 60}`; diagnostic traffic is separate (8 requests). Zero paid execution and exactly one validation invocation. UTC: 2026-12-28T08:00:49.804Z to 2026-12-28T08:02:28.321Z.
+
+| q002 repetition | Total ms | Headroom to 5,000 ms | Pacing ms | Source | Path                                                         |
+| --------------- | -------: | -------------------: | --------: | ------ | ------------------------------------------------------------ |
+| 1               |     3514 |                 1486 |      3020 | bing   | duckduckgo:backoff:0 → marginalia:deferred:318 → bing:ok:175 |
+| 2               |     3280 |                 1720 |      3019 | bing   | duckduckgo:backoff:0 → marginalia:deferred:92 → bing:ok:169  |
+| 3               |     3317 |                 1683 |      3014 | bing   | duckduckgo:backoff:0 → marginalia:empty:112 → bing:ok:191    |
+
+### Clean-empty retry exposure
+
+Retry starts **0**, invocation records 0, resultful after retry 0, still empty 0, error after retry 0.
+
+| Query / repeat         | Final status | Duration ms | Empty retry starts | Transport hops | Retry wait phase ms |
+| ---------------------- | ------------ | ----------: | -----------------: | -------------: | ------------------: |
+| No live retry exposure | —            |           — |                  0 |              — |                   — |
+
+### Sources, state and all-run denominators
+
+Provider wins/items: `{"returnedItems": {"bing": 297}, "winningCalls": {"bing": 30}}`. These are not URL/domain diversity or relevance measurements.
+
+| Provider   | Logical initial calls | Error | Backoff | Query cached-empty | Deferred | Resumed | HTTP hops |
+| ---------- | --------------------: | ----: | ------: | -----------------: | -------: | ------: | --------: |
+| duckduckgo |                     1 |     1 |      29 |                  0 |        0 |       0 |         1 |
+| marginalia |                    29 |     0 |       0 |                  0 |       28 |       0 |        29 |
+| bing       |                    30 |     0 |       0 |                  0 |        0 |       0 |        30 |
+
+firstRepetition: 10/10 resultful below five seconds, p50 3327 ms, p95 3514 ms, maximum 3514 ms.
+
+laterRepetitions: 20/20 resultful below five seconds, p50 3284 ms, p95 3317 ms, maximum 3367 ms.
+
+### Every adverse observation
+
+| Query / repeat | Total ms | Results | Source |
+| -------------- | -------: | ------: | ------ |
+| None           |        — |       — | —      |
+
+### Separate historical comparisons
+
+| Cohort                        | Resultful | Resultful <5s | p50 ms | p95 ms | Maximum ms |
+| ----------------------------- | --------: | ------------: | -----: | -----: | ---------: |
+| #304 previous long-wait panel |     27/30 |         27/30 |   1677 |   3388 |       3530 |
+| #302 earlier repeated windows |     90/90 |         90/90 |   2838 |   4463 |       4653 |
+
+The [raw validation receipt](exhaustion-v1.json), [summary](exhaustion-v1-summary.json) and [diagnosis](exhaustion-v1-diagnostic.json) preserve their separate scopes. All query/repetition/source/health/cache/deferred/resumed and transport-bearing phase observations are retained. Old receipts lack the additive retry counter; a missing older field is not failed retry exposure.
+
+## Interpretation and verification
+
+Bing returned results on every initial validation request: **zero live retries occurred**. The new protection did not cause this panel's 30/30 outcome, and no live-recovery or source/relevance equivalence claim follows. Its ability to avoid an empty-Bing → Marginalia-challenge exhaustion is demonstrated only by the controlled paired fixture. The earlier 27/30 adverse panel remains unchanged. Encoding/cookie hypotheses were not confirmed, and the underlying sporadic upstream empty/challenge cause remains unresolved. No additional live rerun was chosen to force exposure.
+
+Current Marginalia has no error/backoff; 28 waits were deferred and no continuation was invoked. DDG still challenged once with 29 cooldown skips. All 30 winners are Bing, retaining the earlier handoff source-preference tradeoff. The higher 60-request count and 3,293-ms median versus the adverse panel's 36 requests/1,677 ms reflect 29 active Marginalia logical calls rather than its previous 25 backoff records; they do not measure retry overhead because retry exposure is zero. q002's first 3,514-ms result retains 1,486-ms headroom; later calls are 3,280/3,317 ms and do more work than the earlier cooldown skips.
+
+Product/protocol/analysis were committed at `4ecfbea` before validation. All local checks and main-merge CI/CodeQL/Docker workflows completed first; 374 frozen source/build/dependency/corpus hashes remained unchanged. Independent verification recomputes strict all-run/query/repetition/source/state/phase/retry outcome counts, separate historical cohorts and SHA-256 provenance. SDK serialized schema, RPC redaction and integer counter tests passed; native paid model/client inference was not newly qualified.
+
+Offline: `python -B evals/providers/exhaustion-v1-analyze.py`, `npx --no-install biome format --write evals/providers/exhaustion-v1-summary.json`, then `node evals/providers/exhaustion-v1-verify.mjs`. Provenance verification requires the frozen build/dependencies and canonical JSON bytes. One unpaired single-network window cannot establish causal availability/speedup, sustained/cross-day SLO or independent-trial confidence. Broader consistency and genuine challenge/cooldown coverage remain open in #246.
