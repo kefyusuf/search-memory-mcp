@@ -18,27 +18,27 @@ Implementation is frozen at merge commit `c9730b02211d2e6638132fd2e710dca55b5bed
 
 All times below are milliseconds, include pacing, and retain resultless runs. Percentiles use nearest rank over all runs.
 
-| Window | UTC start | Resultful | Resultful <5s | p50 | p95 | Maximum | HTTP |
-|---|---|---:|---:|---:|---:|---:|---:|
-| 1 | 2026-12-28T04:49:56.901Z | 27/30 | 13/30 | 6672 | 12779 | 14742 | 38 |
-| 2 | 2026-12-28T04:56:19.429Z | 29/30 | 29/30 | 1746 | 4550 | 4967 | 34 |
-| 3 | 2026-12-28T05:01:46.604Z | 28/30 | 27/30 | 1872 | 4796 | 5038 | 34 |
+| Window | UTC start                | Resultful | Resultful <5s |  p50 |   p95 | Maximum | HTTP |
+| ------ | ------------------------ | --------: | ------------: | ---: | ----: | ------: | ---: |
+| 1      | 2026-12-28T04:49:56.901Z |     27/30 |         13/30 | 6672 | 12779 |   14742 |   38 |
+| 2      | 2026-12-28T04:56:19.429Z |     29/30 |         29/30 | 1746 |  4550 |    4967 |   34 |
+| 3      | 2026-12-28T05:01:46.604Z |     28/30 |         27/30 | 1872 |  4796 |    5038 |   34 |
 
 Pooled: **84/90 resultful, 69/90 (76.7%) resultful below five seconds**; p50 1904, p95 9754, maximum 14742. Start spacings: [382.528, 327.175] seconds. Network totals: {'requests': 106, 'failures': 4, 'rejected': 0}; zero paid API/model calls.
 
 ### Every q002 observation
 
 | Window / repeat | Total | Pacing | Result count | Source | Attempt path (provider:status:duration; cache/resume explicit) |
-|---|---:|---:|---:|---|---|
-| 1 / 1 | 4637 | 3009 | 10 | bing | duckduckgo:backoff:0 → marginalia:deferred:786 → bing:ok:841 |
-| 1 / 2 | 9048 | 1500 | 10 | bing | duckduckgo:backoff:0 → marginalia:backoff:0 → bing:ok:7548 |
-| 1 / 3 | 3725 | 1501 | 10 | bing | marginalia:backoff:0 → bing:ok:2223 |
-| 2 / 1 | 4550 | 3002 | 10 | bing | duckduckgo:backoff:0 → marginalia:deferred:1185 → bing:ok:364 |
-| 2 / 2 | 1693 | 1506 | 10 | bing | duckduckgo:backoff:0 → marginalia:backoff:0 → bing:ok:187 |
-| 2 / 3 | 1669 | 1503 | 10 | bing | duckduckgo:backoff:0 → marginalia:backoff:0 → bing:ok:166 |
-| 3 / 1 | 4796 | 3025 | 10 | bing | duckduckgo:backoff:0 → marginalia:deferred:1312 → bing:ok:458 |
-| 3 / 2 | 1757 | 1510 | 10 | bing | duckduckgo:backoff:0 → marginalia:backoff:0 → bing:ok:247 |
-| 3 / 3 | 1783 | 1501 | 10 | bing | duckduckgo:backoff:0 → marginalia:backoff:0 → bing:ok:281 |
+| --------------- | ----: | -----: | -----------: | ------ | -------------------------------------------------------------- |
+| 1 / 1           |  4637 |   3009 |           10 | bing   | duckduckgo:backoff:0 → marginalia:deferred:786 → bing:ok:841   |
+| 1 / 2           |  9048 |   1500 |           10 | bing   | duckduckgo:backoff:0 → marginalia:backoff:0 → bing:ok:7548     |
+| 1 / 3           |  3725 |   1501 |           10 | bing   | marginalia:backoff:0 → bing:ok:2223                            |
+| 2 / 1           |  4550 |   3002 |           10 | bing   | duckduckgo:backoff:0 → marginalia:deferred:1185 → bing:ok:364  |
+| 2 / 2           |  1693 |   1506 |           10 | bing   | duckduckgo:backoff:0 → marginalia:backoff:0 → bing:ok:187      |
+| 2 / 3           |  1669 |   1503 |           10 | bing   | duckduckgo:backoff:0 → marginalia:backoff:0 → bing:ok:166      |
+| 3 / 1           |  4796 |   3025 |           10 | bing   | duckduckgo:backoff:0 → marginalia:deferred:1312 → bing:ok:458  |
+| 3 / 2           |  1757 |   1510 |           10 | bing   | duckduckgo:backoff:0 → marginalia:backoff:0 → bing:ok:247      |
+| 3 / 3           |  1783 |   1501 |           10 | bing   | duckduckgo:backoff:0 → marginalia:backoff:0 → bing:ok:281      |
 
 q002 overall: 8/9 resultful below five seconds; p95 9048, maximum 9048.
 
@@ -52,12 +52,12 @@ q002 withoutHandoff: 5/6 resultful below five seconds; p95 9048, maximum 9048.
 
 ### Every observed wait handoff
 
-| Window / query / repeat | UTC observation | Initial segment | Requested wait | Subsequent peer(s) | Resumed records | Final source | Total |
-|---|---|---:|---:|---|---:|---|---:|
-| 1 / q002 / 1 | 2026-12-28T04:50:02.075Z | 786 | 1000 | bing:ok:841 | 0 | bing | 4637 |
-| 1 / q004 / 1 | 2026-12-28T04:50:10.253Z | 844 | 1000 | bing:ok:10882 | 0 | bing | 14742 |
-| 2 / q002 / 1 | 2026-12-28T04:56:26.538Z | 1185 | 1000 | bing:ok:364 | 0 | bing | 4550 |
-| 3 / q002 / 1 | 2026-12-28T05:01:53.207Z | 1312 | 1000 | bing:ok:458 | 0 | bing | 4796 |
+| Window / query / repeat | UTC observation          | Initial segment | Requested wait | Subsequent peer(s) | Resumed records | Final source | Total |
+| ----------------------- | ------------------------ | --------------: | -------------: | ------------------ | --------------: | ------------ | ----: |
+| 1 / q002 / 1            | 2026-12-28T04:50:02.075Z |             786 |           1000 | bing:ok:841        |               0 | bing         |  4637 |
+| 1 / q004 / 1            | 2026-12-28T04:50:10.253Z |             844 |           1000 | bing:ok:10882      |               0 | bing         | 14742 |
+| 2 / q002 / 1            | 2026-12-28T04:56:26.538Z |            1185 |           1000 | bing:ok:364        |               0 | bing         |  4550 |
+| 3 / q002 / 1            | 2026-12-28T05:01:53.207Z |            1312 |           1000 | bing:ok:458        |               0 | bing         |  4796 |
 
 Activation totals: `{"byQuery": {"q002": 3, "q004": 1}, "deferredRecords": 4, "requestedWaitHistogram": {"1000": 4}, "resumedExecutionSegments": 0, "resumedRecords": 0, "runsWithHandoff": 4}`. A zero resumed count means the continuation branch was unobserved live, not that it was exercised successfully. The frozen implementation criteria above explain eligibility; metadata cannot reconstruct the exact decision headroom or prove an uncalled Marginalia source/relevance counterfactual.
 
@@ -73,11 +73,11 @@ The [machine-readable summary](handoff-windows-v1-summary.json) retains every wi
 
 ### Separate historical cohorts
 
-| Cohort | Resultful <5s | p95 | Maximum |
-|---|---:|---:|---:|
-| #296 prior v3 single window | 30/30 | 4463 | 4596 |
-| #294 pre-handoff transport window | 28/30 | 4842 | 5768 |
-| #292 pre-handoff repeated windows | 89/90 | 4474 | 5774 |
+| Cohort                            | Resultful <5s |  p95 | Maximum |
+| --------------------------------- | ------------: | ---: | ------: |
+| #296 prior v3 single window       |         30/30 | 4463 |    4596 |
+| #294 pre-handoff transport window |         28/30 | 4842 |    5768 |
+| #292 pre-handoff repeated windows |         89/90 | 4474 |    5774 |
 
 Earlier v2 cohorts predate handoff telemetry; their zero deferred count is not a failed exposure. These are unpaired upstream/time/state observations and must not be pooled with the new 90 or used as causal estimates.
 
