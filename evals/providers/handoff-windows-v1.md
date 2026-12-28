@@ -1,0 +1,15 @@
+# Repeated wait-handoff activation and q002 latency — issue #298
+
+## Prespecified protocol
+
+Source: the user's request after merging #297. Run **three fresh-process windows starting at least five minutes apart**, using the unchanged ten-query `wider-repeat-v1.jsonl` panel (five English/five Turkish), three repetitions each, configured DDG/Marginalia/Bing, concurrency one and **1,500 ms pacing per logical provider start**. Health/cache state is shared within each window and reset between processes; OS/network/upstream conditions remain uncontrolled. q002's first use follows q001, so it is not an isolated cold-network request.
+
+Limits: **100 actual HTTP attempts per window, 300 total**, no paid API/model calls and only the three planned invocations. No query, provider order, continuation reserve or outcome-selection changes; do not force activation or rerun for favorable traces. Keep all slow, resultless, failed, empty, cached, backoff, deferred and resumed observations. Freeze implementation/build/dependency/corpus identity before execution, finish main-merge workflows first and avoid manually launched local tests/builds during windows. Actual UTC starts determine spacing.
+
+Primary success is resultful completion **strictly below 5,000 ms including pacing**; exactly 5,000 fails. Report every window and pooled 90-search rates/p50/p95/max, every query/repetition, all nine q002 paths, source/cache state and first versus later repetitions. Keep historical denominators separate. Three clustered same-morning windows on one workstation/network do not establish day/region coverage, independent-trial confidence, sustained SLO or a causal before/after effect.
+
+For every observed `deferred` event retain its UTC observation time, query/repetition/window, initial segment duration, requested wait, subsequent peer outcomes, selected source and resumed records/HTTP phases. Distinguish records, logical invocations, resumed execution segments and HTTP hops. Absence of a resumed record means continuation was not called; an admission-backoff/cache record is not a dispatched continuation. The parser's exact decision timestamp/headroom and wire-level dispatch time are not exported. Do not infer them from segment starts or add overlapping requested wait twice.
+
+The implementation criterion remains unchanged: a validated wait fitting the 2,500-ms owned budget can hand off when it leaves less than 1,000 ms continuation reserve and later configured closed Bing is eligible. Requested upstream waits and original caller deadlines remain authoritative; peer time beyond the requested wait is excluded from that provider-owned budget, not a fresh reset. Source/wall-time tradeoffs remain as documented in [#296 qualification](wait-handoff-v1.md). Zero live activation, if observed, must remain explicit; metadata-only observations do not establish uncalled source/relevance equivalence.
+
+Implementation is frozen at merge commit `c9730b02211d2e6638132fd2e710dca55b5bed9f`. This increment changes evidence/analysis only, not product code or policy. The previous v3 single panel had no live handoffs; previous adverse panels remain untouched.
