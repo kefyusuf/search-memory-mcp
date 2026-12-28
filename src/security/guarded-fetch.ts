@@ -41,7 +41,7 @@ export function isGuardedFetchRejection(error: unknown): boolean {
  */
 const createdAgents: Agent[] = [];
 
-type GuardedFetchOptions = { reuseValidation?: boolean; validationTimeoutMs?: number };
+type GuardedFetchOptions = { reuseValidation?: boolean; validationTimeoutMs?: number; validationReuseMs?: number };
 
 export class ProviderValidationTimeoutError extends Error {
   constructor() {
@@ -50,6 +50,7 @@ export class ProviderValidationTimeoutError extends Error {
   }
 }
 const VALIDATION_REUSE_MS = 10_000;
+const MAX_VALIDATION_REUSE_MS = 30_000;
 const MAX_VALIDATED_ORIGINS = 128;
 
 export function createGuardedHttpFetcher(
@@ -62,7 +63,7 @@ export function createGuardedHttpFetcher(
   // This caches only preflight authorization, never addresses for a new socket.
   // Existing sockets remain connected to their originally checked public peer;
   // every new socket still passes createGuardedLookup, including after rebinding.
-  const validatedUntil = new Map<string, number>();
+  const validatedAt = new Map<string, number>();
 
   return async (url: string, init: RequestInit = {}, options: GuardedFetchOptions = {}): Promise<Response> => {
     const signal = init.signal;
@@ -99,19 +100,27 @@ export function createGuardedHttpFetcher(
             const parsed = URL.parse(url);
             const reusable =
               options.reuseValidation && parsed && (parsed.protocol === "https:" || parsed.protocol === "http:");
-            if (reusable && (validatedUntil.get(parsed.origin) ?? 0) > performance.now()) {
-              return { ok: true, url: parsed };
+            if (reusable) {
+              const requestedMs = options.validationReuseMs ?? VALIDATION_REUSE_MS;
+              const reuseMs = Number.isFinite(requestedMs)
+                ? Math.min(MAX_VALIDATION_REUSE_MS, Math.max(0, requestedMs))
+                : VALIDATION_REUSE_MS;
+              const observedAt = validatedAt.get(parsed.origin);
+              const age = observedAt === undefined ? Infinity : performance.now() - observedAt;
+              // A longer-horizon caller cannot lend its policy to a shorter one;
+              // hits never move the original successful observation timestamp.
+              if (age >= 0 && age < reuseMs) return { ok: true, url: parsed };
             }
             const result = await validatePublicHttpUrl(url);
             validationSignal.throwIfAborted();
             if (reusable && result.ok) {
-              validatedUntil.delete(parsed.origin);
+              validatedAt.delete(parsed.origin);
               // Expired entries are never served; insertion order bounds storage.
-              if (validatedUntil.size >= MAX_VALIDATED_ORIGINS) {
-                const oldest = validatedUntil.keys().next().value;
-                if (oldest !== undefined) validatedUntil.delete(oldest);
+              if (validatedAt.size >= MAX_VALIDATED_ORIGINS) {
+                const oldest = validatedAt.keys().next().value;
+                if (oldest !== undefined) validatedAt.delete(oldest);
               }
-              validatedUntil.set(parsed.origin, performance.now() + VALIDATION_REUSE_MS);
+              validatedAt.set(parsed.origin, performance.now());
             }
             return result;
           };

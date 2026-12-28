@@ -106,7 +106,9 @@ export class ProviderHealthTracker {
 
     this.history.set(name, attempts);
 
-    if (attempts.length === ProviderHealthTracker.WINDOW) {
+    // A fresh success proves reachability; stale failures alone must not open a
+    // closed circuit immediately after recovery. Keep history for the next failure.
+    if (!success && attempts.length === ProviderHealthTracker.WINDOW) {
       const successCount = attempts.filter(Boolean).length;
       const successRate = successCount / ProviderHealthTracker.WINDOW;
       if (successRate <= ProviderHealthTracker.THRESHOLD) {

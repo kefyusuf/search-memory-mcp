@@ -90,3 +90,5 @@ The HTML adapters are best-effort integrations, not licensed API service guarant
 Respect existing cooldown, Retry-After, outbound policy and robots controls where applicable. Never rotate identities, solve challenges or bypass blocks to improve a benchmark score. A successful response or accessible URL is not permission, and parsed-empty/blocked samples are evidence to retain. No provider support or policy qualification beyond the measured setup is inferred here.
 
 Latest time-separated validation-bound observations: [issue #312](validation-bound-windows-v1.md).
+
+Recovered-provider availability and Bing prevalidation reuse: [issue #314](bing-recovery-v1.md).

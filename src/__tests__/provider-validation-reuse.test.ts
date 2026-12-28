@@ -8,10 +8,102 @@ import {
 import { fetchSearchHtml } from "../providers/shared.js";
 import { searchMarginalia } from "../providers/marginalia.js";
 import { readFileSync } from "node:fs";
+import { createProviderTimings, withProviderTimings, snapshotProviderTimings } from "../runtime/provider-timing.js";
 
 const transport = vi.hoisted(() => vi.fn());
 vi.mock("undici", async (original) => ({ ...(await original<typeof import("undici")>()), fetch: transport }));
 const reuse = { reuseValidation: true };
+
+it("gives Bing thirty non-sliding seconds while a shorter-horizon caller still expires at ten", async () => {
+  vi.useFakeTimers({ toFake: ["performance"] });
+  const url = "https://bing-horizon.example/search";
+  await fetchSearchHtml("bing", url, { acceptLanguage: "en" });
+  await vi.advanceTimersByTimeAsync(15000);
+  await fetchSearchHtml("bing", url, { acceptLanguage: "en" });
+  expect(dns.resolve4).toHaveBeenCalledTimes(1);
+  await fetchSearchHtml("marginalia", url, { acceptLanguage: "en" });
+  expect(dns.resolve4).toHaveBeenCalledTimes(2);
+  // The shorter caller's successful recheck is the new positive observation.
+  await vi.advanceTimersByTimeAsync(29000);
+  await fetchSearchHtml("bing", url, { acceptLanguage: "en" });
+  expect(dns.resolve4).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(1000);
+  await fetchSearchHtml("bing", url, { acceptLanguage: "en" });
+  expect(dns.resolve4).toHaveBeenCalledTimes(3);
+});
+
+it("caps extended authorization at thirty seconds without sliding hits or enabling content reuse", async () => {
+  vi.useFakeTimers({ toFake: ["performance"] });
+  const fetch = createGuardedHttpFetcher();
+  const extended = { reuseValidation: true, validationReuseMs: 60000 };
+  await fetch("https://bounded-horizon.example/a", {}, extended);
+  await vi.advanceTimersByTimeAsync(29000);
+  await fetch("https://bounded-horizon.example/b", {}, extended);
+  expect(dns.resolve4).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(1000);
+  await fetch("https://bounded-horizon.example/c", {}, extended);
+  expect(dns.resolve4).toHaveBeenCalledTimes(2);
+  await fetch("https://bounded-horizon.example/d", {}, { validationReuseMs: 30000 });
+  expect(dns.resolve4).toHaveBeenCalledTimes(3);
+});
+
+it.each(["private", "mixed"])(
+  "blocks fresh socket DNS with %s addresses after fifteen seconds of extended reuse",
+  async (kind) => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    const candidates: LookupAddress[] = [{ address: "127.0.0.1", family: 4 }];
+    if (kind === "mixed") candidates.unshift({ address: "93.184.216.34", family: 4 });
+    const resolver = vi.fn((_host: string, _options: unknown, cb: (e: null, a: LookupAddress[]) => void) =>
+      queueMicrotask(() => cb(null, candidates)),
+    );
+    const fetch = createGuardedHttpFetcher(resolver as unknown as typeof systemLookup);
+    const options = { reuseValidation: true, validationReuseMs: 30000 };
+    await fetch(`http://${kind}.extended-rebind.example/a`, {}, options);
+    await vi.advanceTimersByTimeAsync(15000);
+    const actual = await vi.importActual<typeof import("undici")>("undici");
+    transport.mockImplementation(actual.fetch);
+    const error = await fetch(
+      `http://${kind}.extended-rebind.example/b`,
+      { signal: AbortSignal.timeout(1000) },
+      options,
+    ).catch((e) => e);
+    expect(isGuardedFetchRejection(error)).toBe(true);
+    expect(resolver).toHaveBeenCalledTimes(1);
+    expect(dns.resolve4).toHaveBeenCalledTimes(1);
+  },
+);
+
+it("avoids a repeated two-second DNS precheck with identical delayed DNS and HTTP fixtures", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  transport.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve(new Response("fixture")), 200)));
+  const measure = async (validationReuseMs: number) => {
+    vi.mocked(dns.resolve4)
+      .mockReset()
+      .mockResolvedValueOnce(["93.184.216.34"] as never)
+      .mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve(["93.184.216.34"]), 2000)) as never);
+    const fetch = createGuardedHttpFetcher();
+    const options = { reuseValidation: true, validationReuseMs };
+    const warmup = fetch("https://paired-horizon.example/warmup", {}, options);
+    await vi.advanceTimersByTimeAsync(200);
+    await (await warmup).text();
+    await vi.advanceTimersByTimeAsync(15000);
+    const timing = createProviderTimings();
+    const start = performance.now();
+    const pending = withProviderTimings(timing, async () => {
+      await (await fetch("https://paired-horizon.example/repeat", {}, options)).text();
+      return performance.now() - start;
+    });
+    await vi.advanceTimersByTimeAsync(2200);
+    return { elapsed: await pending, phase: snapshotProviderTimings(timing) };
+  };
+  const control = await measure(10000),
+    improved = await measure(30000);
+  expect(control.elapsed).toBe(2200);
+  expect(control.phase).toMatchObject({ urlValidationMs: 2000, dns4Ms: 2000 });
+  expect(improved.elapsed).toBe(200);
+  expect(improved.phase).toMatchObject({ urlValidationMs: 0 });
+  expect(improved.phase).not.toHaveProperty("dns4Ms");
+});
 
 beforeEach(() => {
   vi.spyOn(dns, "resolve4").mockResolvedValue(["93.184.216.34"] as never);
@@ -53,6 +145,7 @@ it("evicts old entries beyond 128 origins", async () => {
 });
 
 it("does not cache denial or abort, and never authorizes malformed/protocol/literal URLs", async () => {
+  const reuse = { reuseValidation: true, validationReuseMs: 30000 };
   const fetch = createGuardedHttpFetcher();
   vi.mocked(dns.resolve4).mockResolvedValueOnce(["127.0.0.1"] as never);
   await expect(fetch("https://fixture.example/a", {}, reuse)).rejects.toThrow("blocked");
@@ -112,12 +205,16 @@ it("does not let late aborted DNS completion populate reusable authorization", a
       }) as never,
   );
   const controller = new AbortController();
-  const pending = fetch("https://aborted.example/first", { signal: controller.signal }, reuse).catch((e) => e);
+  const pending = fetch(
+    "https://aborted.example/first",
+    { signal: controller.signal },
+    { ...reuse, validationReuseMs: 30000 },
+  ).catch((e) => e);
   controller.abort(new Error("caller cancelled"));
   expect(await pending).toBe(controller.signal.reason);
   complete(["93.184.216.34"]);
   await Promise.resolve();
-  await fetch("https://aborted.example/second", {}, reuse);
+  await fetch("https://aborted.example/second", {}, { ...reuse, validationReuseMs: 30000 });
   expect(dns.resolve4).toHaveBeenCalledTimes(2);
   expect(transport).toHaveBeenCalledTimes(1);
 });
