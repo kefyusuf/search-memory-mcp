@@ -40,15 +40,23 @@ export function isGuardedFetchRejection(error: unknown): boolean {
  */
 const createdAgents: Agent[] = [];
 
+type GuardedFetchOptions = { reuseValidation?: boolean };
+const VALIDATION_REUSE_MS = 10_000;
+const MAX_VALIDATED_ORIGINS = 128;
+
 export function createGuardedHttpFetcher(
   resolver: typeof systemLookup = systemLookup,
-): (url: string, init?: RequestInit) => Promise<Response> {
+): (url: string, init?: RequestInit, options?: GuardedFetchOptions) => Promise<Response> {
   // Keep unhinted origins warm across sequential provider waits and fallback gaps.
   // Server keep-alive hints and their existing threshold/maximum still apply.
   const httpAgent = new Agent({ keepAliveTimeout: 10_000, connect: { lookup: createGuardedLookup(resolver) } });
   createdAgents.push(httpAgent);
+  // This caches only preflight authorization, never addresses for a new socket.
+  // Existing sockets remain connected to their originally checked public peer;
+  // every new socket still passes createGuardedLookup, including after rebinding.
+  const validatedUntil = new Map<string, number>();
 
-  return async (url: string, init: RequestInit = {}): Promise<Response> => {
+  return async (url: string, init: RequestInit = {}, options: GuardedFetchOptions = {}): Promise<Response> => {
     const signal = init.signal;
     signal?.throwIfAborted();
     // Platform DNS promises cannot be cancelled individually. Stop awaiting
@@ -62,7 +70,29 @@ export function createGuardedHttpFetcher(
             reject(signal?.reason);
           };
           signal?.addEventListener("abort", onAbort, { once: true });
-          validatePublicHttpUrl(url).then(
+          const validate = async (): Promise<Awaited<ReturnType<typeof validatePublicHttpUrl>>> => {
+            // Parse every URL, even on hits: cached origin permission cannot bless
+            // an unsupported protocol or a different literal/hostname/port.
+            const parsed = URL.parse(url);
+            const reusable =
+              options.reuseValidation && parsed && (parsed.protocol === "https:" || parsed.protocol === "http:");
+            if (reusable && (validatedUntil.get(parsed.origin) ?? 0) > performance.now()) {
+              return { ok: true, url: parsed };
+            }
+            const result = await validatePublicHttpUrl(url);
+            signal?.throwIfAborted();
+            if (reusable && result.ok) {
+              validatedUntil.delete(parsed.origin);
+              // Expired entries are never served; insertion order bounds storage.
+              if (validatedUntil.size >= MAX_VALIDATED_ORIGINS) {
+                const oldest = validatedUntil.keys().next().value;
+                if (oldest !== undefined) validatedUntil.delete(oldest);
+              }
+              validatedUntil.set(parsed.origin, performance.now() + VALIDATION_REUSE_MS);
+            }
+            return result;
+          };
+          validate().then(
             (value) => {
               signal?.removeEventListener("abort", onAbort);
               resolve(value);
@@ -87,10 +117,10 @@ export function createGuardedHttpFetcher(
 
     // Node's built-in fetch rejects an external undici 8 dispatcher (handler
     // contract); the casts bridge undici's Node-typed fetch declarations.
-    const options = { ...init, redirect: "manual" as const, dispatcher: httpAgent };
+    const requestOptions = { ...init, redirect: "manual" as const, dispatcher: httpAgent };
     return measureProviderPhase(
       "connectAndHeadersMs",
-      () => undiciFetch(url, options as unknown as UndiciRequestInit) as unknown as Promise<Response>,
+      () => undiciFetch(url, requestOptions as unknown as UndiciRequestInit) as unknown as Promise<Response>,
     );
   };
 }
