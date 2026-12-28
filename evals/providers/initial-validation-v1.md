@@ -18,4 +18,16 @@ Compare descriptively with #308's three separate windows (26/30, 26/30, 30/30 re
 
 ## Validation and observations
 
-Pending local suite completion and the single prespecified live panel. Raw outcome receipt and analysis will be retained alongside this report.
+Implementation/protocol frozen before execution at `c7553cf093f1ec4b6cf4a35668bfebd2573ce6bd`; product base #309 merged at `b6e961e`. New timeout regressions failed before implementation, then seven focused tests passed. Full suite: **1,385 passed, three skipped**; qualification: **22 passed**. Build, source/test typechecks, lint, formatting and whitespace checks passed. Initial sandbox run failed unrelated link/process tests; normal local permission rerun passed. No dependency/configuration change was made for the installed Biome schema-version informational message.
+
+The one live panel ran **2026-12-28T13:11:42.627Z–13:13:20.753Z**: **30/30 resultful and strictly below five seconds**, p50 **3,349 ms**, p95 **4,677 ms**, maximum **4,870 ms**. First repetitions **10/10**, later **20/20** below the threshold. q002 durations **3,565 / 3,664 / 3,380 ms**, all resultful. Longest q010 repetition three has only **130 ms** remaining margin; q009 repetition three was **4,677 ms**.
+
+Sources: **27 Bing / three Marginalia**. DDG: one challenge, 29 backoff records. Marginalia: 24 deferred, three successful, two clean-empty records; no provider error/backoff, resumed continuation or cached-empty record. Bing: 27 successful invocations, **zero retry starts**. There were **56/100 admitted transport attempts**, no transport failures or budget/concurrency rejections, peak concurrency one and zero paid calls. Admission counters include the prevalidation stage and are not packet-level HTTP dispatch evidence.
+
+**No live timeout exposure was observed.** Maximum DDG/Marginalia URL prevalidation was **827 ms**. The DDG challenge completed in 387 ms and q002's first Marginalia invocation deferred after 321 ms with 20-ms validation. Thus this panel does not demonstrate causal benefit from the new timer; the bounded failure/late-DNS behavior is established by deterministic fixtures. DDG HTTP/header/challenge latency, Marginalia waits and Bing transport tails can still exceed the combined five-second objective. q010's late Marginalia invocation took 1,379 ms despite a sub-second precheck.
+
+Historical #308 windows remain separate: **26/30**, **26/30**, **30/30** resultful below five seconds (pooled **82/90**, not combined with this panel). Historical source counts **82 Bing / seven Marginalia / one none** are descriptive only; no relevance or independent source-equivalence claim is made.
+
+All **419 source/build/script/dependency/corpus identities** remained unchanged across the live run. The Python reduction retains all current/historical run and attempt records; the independent Node verifier checks every reduction and SHA-256 identity, with a strict 5,000-ms boundary fixture. Raw `initial-validation-v1-live.json`, derived summary and provenance are retained. No favorable replacement or extra live requests were made. PR CI status is tracked in the PR rather than inferred from local results.
+
+[agent] Follow-up recommendation: observe naturally occurring timer exposure at separate times before expanding this policy; prioritize the remaining DDG transport tail and Marginalia initial request cost with explicit availability/source tradeoffs. Broader reliability remains open in #246.
