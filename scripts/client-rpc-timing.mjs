@@ -32,6 +32,9 @@ export function createRpcTimingObserver({ now = () => performance.now() } = {}) 
                     "transportAttempts",
                     "emptyRetries",
                     "validationTimeouts",
+                    "validationReuseHits",
+                    "extendedValidationReuseHits",
+                    "recoveryTripsAvoided",
                     "urlValidationMs",
                     "dns4Ms",
                     "dns6Ms",
@@ -45,7 +48,13 @@ export function createRpcTimingObserver({ now = () => performance.now() } = {}) 
                       (key) =>
                         Number.isFinite(attempt.phaseTimings[key]) &&
                         attempt.phaseTimings[key] >= 0 &&
-                        (!["emptyRetries", "validationTimeouts"].includes(key) ||
+                        (![
+                          "emptyRetries",
+                          "validationTimeouts",
+                          "validationReuseHits",
+                          "extendedValidationReuseHits",
+                          "recoveryTripsAvoided",
+                        ].includes(key) ||
                           Number.isSafeInteger(attempt.phaseTimings[key])),
                     )
                     .map((key) => [key, attempt.phaseTimings[key]]),

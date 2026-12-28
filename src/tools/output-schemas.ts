@@ -63,6 +63,22 @@ export const WEB_SEARCH_OUTPUT_SCHEMA = {
                 minimum: 0,
                 description: "URL prevalidation timer expiries; excludes caller and total-budget cancellation",
               },
+              validationReuseHits: {
+                type: "integer",
+                minimum: 0,
+                description: "Positive prevalidation reuse decisions, not HTTP successes",
+              },
+              extendedValidationReuseHits: {
+                type: "integer",
+                minimum: 0,
+                description: "Reuse decisions at an observation age of at least ten and below thirty seconds",
+              },
+              recoveryTripsAvoided: {
+                type: "integer",
+                minimum: 0,
+                description:
+                  "Closed-circuit low-history successes that meet the former trip condition; not independent global recoveries",
+              },
               ...Object.fromEntries(PROVIDER_PHASE_FIELDS.map((key) => [key, { type: "number", minimum: 0 }])),
             },
             required: ["transportAttempts"],

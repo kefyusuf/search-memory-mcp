@@ -4,7 +4,11 @@ import { isIP } from "node:net";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createGuardedLookup, isPublicConnectionAddress } from "./guarded-lookup.js";
 import { validatePublicHttpUrl } from "../ssrf.js";
-import { measureProviderPhase, recordProviderValidationTimeout } from "../runtime/provider-timing.js";
+import {
+  measureProviderPhase,
+  recordProviderValidationTimeout,
+  recordProviderValidationReuse,
+} from "../runtime/provider-timing.js";
 
 /**
  * Per-request dispatcher; never change the process-wide Node/Undici dispatcher.
@@ -109,7 +113,10 @@ export function createGuardedHttpFetcher(
               const age = observedAt === undefined ? Infinity : performance.now() - observedAt;
               // A longer-horizon caller cannot lend its policy to a shorter one;
               // hits never move the original successful observation timestamp.
-              if (age >= 0 && age < reuseMs) return { ok: true, url: parsed };
+              if (age >= 0 && age < reuseMs) {
+                recordProviderValidationReuse(age >= VALIDATION_REUSE_MS);
+                return { ok: true, url: parsed };
+              }
             }
             const result = await validatePublicHttpUrl(url);
             validationSignal.throwIfAborted();

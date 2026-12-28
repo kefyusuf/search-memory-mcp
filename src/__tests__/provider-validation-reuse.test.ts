@@ -19,7 +19,9 @@ it("gives Bing thirty non-sliding seconds while a shorter-horizon caller still e
   const url = "https://bing-horizon.example/search";
   await fetchSearchHtml("bing", url, { acceptLanguage: "en" });
   await vi.advanceTimersByTimeAsync(15000);
-  await fetchSearchHtml("bing", url, { acceptLanguage: "en" });
+  const timing = createProviderTimings();
+  await withProviderTimings(timing, () => fetchSearchHtml("bing", url, { acceptLanguage: "en" }));
+  expect(snapshotProviderTimings(timing)).toMatchObject({ validationReuseHits: 1, extendedValidationReuseHits: 1 });
   expect(dns.resolve4).toHaveBeenCalledTimes(1);
   await fetchSearchHtml("marginalia", url, { acceptLanguage: "en" });
   expect(dns.resolve4).toHaveBeenCalledTimes(2);
@@ -31,6 +33,28 @@ it("gives Bing thirty non-sliding seconds while a shorter-horizon caller still e
   await fetchSearchHtml("bing", url, { acceptLanguage: "en" });
   expect(dns.resolve4).toHaveBeenCalledTimes(3);
 });
+
+it.each([9999, 10000, 29999, 30000])(
+  "counts reuse and its extended interval at age %i without moving the horizon",
+  async (age) => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    const fetch = createGuardedHttpFetcher();
+    const options = { reuseValidation: true, validationReuseMs: 30000 };
+    await fetch("https://observed-horizon.example/a", {}, options);
+    await vi.advanceTimersByTimeAsync(age);
+    const timing = createProviderTimings();
+    await withProviderTimings(timing, () => fetch("https://observed-horizon.example/b", {}, options));
+    const snapshot = snapshotProviderTimings(timing);
+    expect(snapshot).toEqual({
+      transportAttempts: 0,
+      ...(age < 30000 ? { validationReuseHits: 1 } : {}),
+      ...(age >= 10000 && age < 30000 ? { extendedValidationReuseHits: 1 } : {}),
+      ...(age === 30000 ? { dns4Ms: 0, dns6Ms: 0 } : {}),
+      urlValidationMs: 0,
+      connectAndHeadersMs: 0,
+    });
+  },
+);
 
 it("caps extended authorization at thirty seconds without sliding hits or enabling content reuse", async () => {
   vi.useFakeTimers({ toFake: ["performance"] });

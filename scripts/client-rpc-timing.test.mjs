@@ -104,7 +104,13 @@ test("preserves successful-tool phase metadata while dropping unallowlisted timi
   assert.doesNotMatch(JSON.stringify(result), /secret|privateUrl/);
 });
 
-for (const counter of ["emptyRetries", "validationTimeouts"])
+for (const counter of [
+  "emptyRetries",
+  "validationTimeouts",
+  "validationReuseHits",
+  "extendedValidationReuseHits",
+  "recoveryTripsAvoided",
+])
   test(`retains integer ${counter} without exporting malformed counters`, () => {
     const run = (value) => {
       const observe = createRpcTimingObserver();
@@ -127,5 +133,7 @@ for (const counter of ["emptyRetries", "validationTimeouts"])
     };
     assert.deepEqual(run(1), { transportAttempts: 2, [counter]: 1 });
     assert.deepEqual(run(0.5), { transportAttempts: 2 });
+    assert.deepEqual(run(-1), { transportAttempts: 2 });
+    assert.deepEqual(run(Number.MAX_SAFE_INTEGER + 1), { transportAttempts: 2 });
     assert.doesNotMatch(JSON.stringify(run("secret")), /secret|private/);
   });
