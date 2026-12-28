@@ -1,5 +1,7 @@
 # Provider reliability and request-cost baseline
 
+Latest repeated DNS observation: [#302 three time-separated windows](validation-windows-v1.md). **90/90 resultful, 90/90 (100.0%) resultful below five seconds**, p95 **4463 ms**, maximum **4653 ms**; q002 **9/9** below five seconds. All source/state/phase/adverse outcomes and prior cohorts remain visible. Near-zero validation without DNS is compatible with reuse, not an exact hit counter; unpaired same-morning observations do not establish causal savings or sustained SLO.
+
 Latest transport increment: [#300 bounded provider prevalidation reuse](validation-reuse-v1.md). Provider HTML requests reuse positive origin prechecks for at most ten seconds while every new socket retains guarded lookup. A delayed-DNS Marginalia continuation completes in 1,900 ms under the unchanged 2,500-ms budget. One retained panel: **30/30 resultful, 30/30 below five seconds**, p95 **4476 ms**, maximum **4625 ms**; q002 **3/3** below the threshold. All adverse outcomes and security/state limits remain explicit; this unpaired snapshot does not establish causal improvement or sustained SLO.
 
 Latest repeated handoff observation: [#298 three time-separated windows](handoff-windows-v1.md). **84/90 resultful, 69/90 (76.7%) resultful below five seconds**, p95 **9754 ms**, maximum **14742 ms**. q002 was **8/9** below the threshold. Handoff fired 4 times; 0 continuation records were observed. All adverse paths and source/state shifts are retained. Clustered same-morning observations do not establish sustained SLO or causal improvement.
