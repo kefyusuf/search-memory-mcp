@@ -12,18 +12,43 @@ import {
   publishProviderPhaseObservation,
   recordProviderEmptyRetry,
   recordProviderValidationTimeout,
+  recordProviderValidationReuse,
+  recordProviderRecoveryTripAvoided,
 } from "../runtime/provider-timing.js";
 
-it("accepts the exact timeout counter in the SDK output schema and rejects malformed/private fields", () => {
-  const validate = new AjvJsonSchemaValidator().getValidator(WEB_SEARCH_OUTPUT_SCHEMA);
-  const payload = (phaseTimings: Record<string, unknown>) => ({
-    query: "fixture",
-    providerAttempts: [{ provider: "marginalia", status: "error", resultCount: 0, durationMs: 1000, phaseTimings }],
+it("isolates reuse/recovery counters and rejects unsafe or malformed values", () => {
+  const a = createProviderTimings(),
+    b = createProviderTimings();
+  withProviderTimings(a, () => {
+    recordProviderValidationReuse(true);
+    recordProviderRecoveryTripAvoided();
   });
-  expect(validate(payload({ transportAttempts: 1, validationTimeouts: 1 })).valid).toBe(true);
-  expect(validate(payload({ transportAttempts: 1, validationTimeouts: 0.5 })).valid).toBe(false);
-  expect(validate(payload({ transportAttempts: 1, validationTimeouts: 1, privateUrl: "secret" })).valid).toBe(false);
+  withProviderTimings(b, () => recordProviderValidationReuse(false));
+  expect(snapshotProviderTimings(a)).toEqual({
+    transportAttempts: 0,
+    validationReuseHits: 1,
+    extendedValidationReuseHits: 1,
+    recoveryTripsAvoided: 1,
+  });
+  expect(snapshotProviderTimings(b)).toEqual({ transportAttempts: 0, validationReuseHits: 1 });
+  for (const key of ["validationReuseHits", "extendedValidationReuseHits", "recoveryTripsAvoided"])
+    for (const value of [-1, 0.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])
+      expect(snapshotProviderTimings({ transportAttempts: 1, [key]: value })).toEqual({ transportAttempts: 1 });
 });
+
+it.each(["validationTimeouts", "validationReuseHits", "extendedValidationReuseHits", "recoveryTripsAvoided"])(
+  "accepts %s in the SDK schema and rejects malformed/private fields",
+  (counter) => {
+    const validate = new AjvJsonSchemaValidator().getValidator(WEB_SEARCH_OUTPUT_SCHEMA);
+    const payload = (phaseTimings: Record<string, unknown>) => ({
+      query: "fixture",
+      providerAttempts: [{ provider: "marginalia", status: "error", resultCount: 0, durationMs: 1000, phaseTimings }],
+    });
+    expect(validate(payload({ transportAttempts: 1, [counter]: 1 })).valid).toBe(true);
+    expect(validate(payload({ transportAttempts: 1, [counter]: 0.5 })).valid).toBe(false);
+    expect(validate(payload({ transportAttempts: 1, [counter]: 1, privateUrl: "secret" })).valid).toBe(false);
+  },
+);
 
 it("keeps validation timeout counters scoped, integer-only and privacy allowlisted", () => {
   const a = createProviderTimings(),

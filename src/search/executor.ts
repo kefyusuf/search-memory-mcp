@@ -181,7 +181,7 @@ async function runProvider(
       console.error(`Deduplicated ${results.length - deduped.length} duplicate URLs from ${provider.name}`);
     }
 
-    healthTracker.record(provider.name, true);
+    withProviderTimings(phaseTimings, () => healthTracker.record(provider.name, true));
     console.error(`Provider ${provider.name} returned ${deduped.length} results`);
     report("ok", deduped.length);
     return deduped;

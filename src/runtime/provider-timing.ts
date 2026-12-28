@@ -15,6 +15,9 @@ export type ProviderTimings = {
   transportAttempts: number;
   emptyRetries?: number;
   validationTimeouts?: number;
+  validationReuseHits?: number;
+  extendedValidationReuseHits?: number;
+  recoveryTripsAvoided?: number;
 } & Partial<Record<ProviderPhase, number>>;
 const scope = new AsyncLocalStorage<ProviderTimings>();
 export type ProviderPhaseObservation = {
@@ -74,6 +77,16 @@ export function recordProviderValidationTimeout(): void {
   const timing = scope.getStore();
   if (timing) timing.validationTimeouts = (timing.validationTimeouts ?? 0) + 1;
 }
+export function recordProviderValidationReuse(extended: boolean): void {
+  const timing = scope.getStore();
+  if (!timing) return;
+  timing.validationReuseHits = (timing.validationReuseHits ?? 0) + 1;
+  if (extended) timing.extendedValidationReuseHits = (timing.extendedValidationReuseHits ?? 0) + 1;
+}
+export function recordProviderRecoveryTripAvoided(): void {
+  const timing = scope.getStore();
+  if (timing) timing.recoveryTripsAvoided = (timing.recoveryTripsAvoided ?? 0) + 1;
+}
 export function beginProviderPhase(phase: ProviderPhase): () => void {
   const timing = scope.getStore();
   if (!timing || !allowed.has(phase))
@@ -106,14 +119,16 @@ export function measureProviderPhaseSync<T>(phase: ProviderPhase, operation: () 
 }
 export function snapshotProviderTimings(timing: ProviderTimings): ProviderTimings {
   const snapshot: ProviderTimings = { transportAttempts: timing.transportAttempts };
-  if (typeof timing.emptyRetries === "number" && Number.isSafeInteger(timing.emptyRetries) && timing.emptyRetries >= 0)
-    snapshot.emptyRetries = timing.emptyRetries;
-  if (
-    typeof timing.validationTimeouts === "number" &&
-    Number.isSafeInteger(timing.validationTimeouts) &&
-    timing.validationTimeouts >= 0
-  )
-    snapshot.validationTimeouts = timing.validationTimeouts;
+  for (const key of [
+    "emptyRetries",
+    "validationTimeouts",
+    "validationReuseHits",
+    "extendedValidationReuseHits",
+    "recoveryTripsAvoided",
+  ] as const) {
+    const value = timing[key];
+    if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) snapshot[key] = value;
+  }
   for (const key of PROVIDER_PHASE_FIELDS) {
     const value = timing[key];
     if (typeof value === "number" && Number.isFinite(value) && value >= 0) snapshot[key] = Math.round(value);

@@ -2,13 +2,16 @@ import { afterEach, expect, it, vi } from "vitest";
 import { ProviderHealthTracker } from "../providers/health.js";
 import { ProviderChallengeError } from "../providers/base.js";
 import { runProviderBaseline } from "../eval/provider-benchmark.js";
+import { createProviderTimings, withProviderTimings, snapshotProviderTimings } from "../runtime/provider-timing.js";
 
 afterEach(() => vi.useRealTimers());
 
 it("does not open a closed circuit on a fresh success but retains failures for the next failed request", () => {
   const tracker = new ProviderHealthTracker();
   for (let i = 0; i < 4; i++) tracker.record("bing", false);
-  tracker.record("bing", true);
+  const timing = createProviderTimings();
+  withProviderTimings(timing, () => tracker.record("bing", true));
+  expect(snapshotProviderTimings(timing)).toMatchObject({ recoveryTripsAvoided: 1 });
   expect(tracker.getSnapshot("bing")).toMatchObject({
     state: "closed",
     available: true,
@@ -68,8 +71,20 @@ it("keeps the recovered Bing path available across 25 searches while alternative
   await vi.advanceTimersByTimeAsync(100000);
   const report = await pending;
   expect(report.sli.resultfulRuns).toBe(26);
+  expect(report.attempts.filter((a) => a.phaseTimings?.recoveryTripsAvoided === 1)).toHaveLength(2);
   expect(calls).toBe(30);
   expect(report.attempts.filter((a) => a.provider === "bing" && a.status === "backoff")).toHaveLength(0);
   expect(report.attempts.filter((a) => a.provider === "duckduckgo" && a.status === "error")).toHaveLength(1);
   expect(report.attempts.filter((a) => a.provider === "marginalia" && a.status === "error")).toHaveLength(1);
+});
+
+it("does not count a half-open recovery probe as a closed-circuit trip avoided", () => {
+  let now = 0;
+  const tracker = new ProviderHealthTracker({ now: () => now });
+  for (let i = 0; i < 5; i++) tracker.record("bing", false);
+  now = 120001;
+  expect(tracker.tryAcquire("bing")).toBe(true);
+  const timing = createProviderTimings();
+  withProviderTimings(timing, () => tracker.record("bing", true));
+  expect(snapshotProviderTimings(timing)).not.toHaveProperty("recoveryTripsAvoided");
 });
