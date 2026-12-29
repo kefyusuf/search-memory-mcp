@@ -1,6 +1,6 @@
 import { parseBingResults, type SearchLocale } from "../search-utils.js";
 import type { SearchResultItem } from "../cache/types.js";
-import { fallbackFetchMs } from "./base.js";
+import { fallbackFetchMs, type BingRecoveryHint } from "./base.js";
 import { fetchSearchHtml } from "./shared.js";
 import { combineTimeoutSignal } from "../runtime/request-context.js";
 import { assertSearchDocumentOutcome } from "./html-outcome.js";
@@ -34,6 +34,7 @@ export async function searchBing(
   signal?: AbortSignal,
   hasReadyFallback = false,
   fallbackDeadline?: number,
+  recovery?: BingRecoveryHint,
 ): Promise<SearchResultItem[]> {
   // The HTML endpoint returned false-empty pages with mkt; keep language in the existing request header.
   const url = `https://www.bing.com/search?q=${encodeURIComponent(query)}`;
@@ -46,7 +47,7 @@ export async function searchBing(
     const html = await fetchSearchHtml("bing", url, locale, {
       // The last source keeps the full allowance. A retry never resets the outer deadline.
       timeoutMs: hasReadyFallback
-        ? fallbackFetchMs(fallbackDeadline, attempt ? "bingRetry" : "bingFirst")
+        ? fallbackFetchMs(fallbackDeadline, attempt ? "bingRetry" : "bingFirst", recovery)
         : TOTAL_BUDGET_MS,
       signal: deadlineSignal,
       onResponseMetadata: (metadata) => {
