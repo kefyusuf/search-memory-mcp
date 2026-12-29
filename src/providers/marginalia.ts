@@ -1,5 +1,4 @@
-import { JSDOM } from "jsdom";
-import { parseMarginaliaResults, type SearchLocale } from "../search-utils.js";
+import { parseRecoveryDocument, parseMarginaliaResults, type SearchLocale } from "../search-utils.js";
 import type { SearchResultItem } from "../cache/types.js";
 import { InvocationError, throwIfAborted } from "../runtime/request-context.js";
 import { fetchSearchHtml } from "./shared.js";
@@ -23,22 +22,17 @@ type WaitPage = { continueUrl: string; waitMs: number };
  */
 function readWaitPage(html: string): WaitPage | null {
   if (!html.includes("Wait A Moment")) return null;
-  const dom = new JSDOM(html, { url: MARGINALIA_ORIGIN });
-  try {
-    const doc = dom.window.document;
-    // jsdom parses <noscript> as markup because it runs without scripting.
-    const href = doc.querySelector("main noscript a[href]")?.getAttribute("href");
-    if (!href) return null;
-    const resolved = new URL(href, MARGINALIA_ORIGIN);
-    if (resolved.origin !== MARGINALIA_ORIGIN) {
-      throw new Error(`marginalia wait page pointed to unexpected origin: ${resolved.origin}`);
-    }
-    const seconds = Number(doc.querySelector("#countdown")?.getAttribute("data-tr") ?? "1");
-    const waitMs = Math.min(MAX_WAIT_MS, (Number.isFinite(seconds) && seconds > 0 ? seconds : 1) * 1000);
-    return { continueUrl: resolved.toString(), waitMs };
-  } finally {
-    dom.window.close();
+  const doc = parseRecoveryDocument(html, MARGINALIA_ORIGIN);
+  // jsdom parses <noscript> as markup because it runs without scripting.
+  const href = doc.querySelector("main noscript a[href]")?.getAttribute("href");
+  if (!href) return null;
+  const resolved = new URL(href, MARGINALIA_ORIGIN);
+  if (resolved.origin !== MARGINALIA_ORIGIN) {
+    throw new Error(`marginalia wait page pointed to unexpected origin: ${resolved.origin}`);
   }
+  const seconds = Number(doc.querySelector("#countdown")?.getAttribute("data-tr") ?? "1");
+  const waitMs = Math.min(MAX_WAIT_MS, (Number.isFinite(seconds) && seconds > 0 ? seconds : 1) * 1000);
+  return { continueUrl: resolved.toString(), waitMs };
 }
 
 async function fetchPage(url: string, locale: SearchLocale, signal?: AbortSignal): Promise<string> {

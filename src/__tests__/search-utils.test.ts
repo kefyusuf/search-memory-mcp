@@ -182,6 +182,7 @@ describe("search-utils", () => {
   it("closes JSDOM windows across all HTML result parsers", async () => {
     const { JSDOM } = await import("jsdom");
     const origWindowGetter = Object.getOwnPropertyDescriptor(JSDOM.prototype, "window")!.get!;
+    let created = 0;
     let closeCalls = 0;
     const seen = new WeakSet<object>();
     const closeSpy = vi.spyOn(JSDOM.prototype, "window", "get").mockImplementation(function (
@@ -190,6 +191,7 @@ describe("search-utils", () => {
       const win = origWindowGetter.call(this);
       if (!seen.has(win)) {
         seen.add(win);
+        created++;
         const origClose = win.close.bind(win);
         win.close = () => {
           closeCalls += 1;
@@ -206,7 +208,9 @@ describe("search-utils", () => {
       parseGoogleResults("<html><body></body></html>");
       parseYahooResults("<html><body></body></html>");
       parseMarginaliaResults("<html><body></body></html>");
-      expect(closeCalls).toBe(6);
+      // Four window-backed parsers plus any cold inert parser realms.
+      expect(closeCalls).toBeGreaterThanOrEqual(4);
+      expect(closeCalls).toBe(created);
     } finally {
       closeSpy.mockRestore();
     }

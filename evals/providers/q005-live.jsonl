@@ -1,0 +1,2 @@
+{"mode":"--live","queryId":"warmup","ms":2672,"count":5,"attempts":[["duckduckgo","error",1109,null],["bing","ok",355,null]]}
+{"mode":"--live","queryId":"q005","ms":647,"count":5,"attempts":[["duckduckgo","backoff",1,null],["bing","ok",472,null]]}

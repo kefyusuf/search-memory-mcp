@@ -1,0 +1,25 @@
+import { setTimeout as sleep } from "node:timers/promises";
+let bing = 0;
+export async function guardedHttpFetch(url, init) {
+  const u = new URL(url);
+  if (u.hostname === "lite.duckduckgo.com")
+    return new Response('<form id="challenge-form" action="//duckduckgo.com/anomaly.js"></form>');
+  if (u.hostname === "www.bing.com") {
+    if (++bing === 1)
+      return new Response(
+        '<ol id="b_results"><li class="b_algo"><h2><a href="https://example.org/">warmup</a></h2></li></ol>',
+      );
+    await sleep(115, undefined, { signal: init.signal });
+    return new Response('<ol id="b_results"><li class="b_no">There are no results.</li></ol>');
+  }
+  if (u.hostname !== "marginalia-search.com") throw Error("Unexpected provider");
+  await sleep(490, undefined, { signal: init.signal });
+  if (u.pathname === "/search")
+    return new Response(
+      '<title>Wait A Moment</title><main><span id="countdown" data-tr="1"></span><noscript><a href="/continue">continue</a></noscript></main>',
+    );
+  if (u.pathname !== "/continue") throw Error("Unexpected path");
+  return new Response(
+    '<main><div class="border"><h2><a href="https://example.org/">Evaluation benchmarks</a></h2><p class="mt-2">Synthetic fixture</p></div></main>',
+  );
+}
