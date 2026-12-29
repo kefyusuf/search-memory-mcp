@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compareWindows, inspectPanel, metrics, verifySchedule, builds, corpus, order } from "./bing-window.mjs";
+import { compareWindows, inspectPanel, metrics, verifySchedule, builds, corpus, order, read } from "./bing-window.mjs";
 import { diagnostic, observeBing } from "./bing-window-live.mjs";
 
 const stamp = (offset) => new Date(Date.UTC(2026, 11, 29) + offset).toISOString();
@@ -88,6 +88,35 @@ test("pairs by window and query even when process order flips, without counting 
   assert.deepEqual(result.changes, { gained: 0, lost: 1, strictGained: 1, strictLost: 1 });
   assert.equal(result.before.n, 40);
   assert.equal(result.after.hits, 39);
+  assert.deepEqual(result.paired, {
+    faster: 1,
+    slower: 0,
+    tied: 39,
+    sourceChanges: 0,
+    itemChanges: [{ window: 2, queryId: "q004", before: 2, after: 0 }],
+  });
+});
+test("reconstructs the published comparison and isolates the single lower item count", () => {
+  const reports = order.map((_, i) => read(i));
+  const { before, after, paired } = compareWindows(reports);
+  assert.deepEqual(paired, {
+    faster: 22,
+    slower: 18,
+    tied: 0,
+    sourceChanges: 0,
+    itemChanges: [{ window: 4, queryId: "q010", before: 10, after: 1 }],
+  });
+  assert.deepEqual(before.adjustedMs, { median: 175, p95: 617, max: 690 });
+  assert.deepEqual(after.adjustedMs, { median: 179, p95: 607, max: 730 });
+  for (const s of [before, after]) {
+    assert.deepEqual([s.hits, s.strict, s.bingCalls, s.bingWins, s.normal], [40, 40, 40, 40, 40]);
+    assert.deepEqual(s.firstTimers, [2000]);
+  }
+  assert.deepEqual([before.sources, after.sources], [{ bing: 400 }, { bing: 391 }]);
+  assert.deepEqual(
+    reports.map((r) => r.diagnostic?.bing[0]?.timers[1] ?? null),
+    [null, 2799, null, null, 2799, null, 3099, 2799],
+  );
 });
 test("rejects order, spacing, build, request limit, query, timing, source or observation drift", () => {
   const reports = order.map((_, i) => panel(i));

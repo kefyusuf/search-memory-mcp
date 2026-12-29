@@ -164,7 +164,33 @@ export function compareWindows(reports) {
   verifySchedule(reports);
   const arms = { before: [], after: [] };
   for (const report of reports) arms[report.arm].push(...inspectPanel(report));
-  return { before: metrics(arms.before), after: metrics(arms.after), changes: compare(arms.before, arms.after) };
+  const describe = (rows) => {
+    const { median, p95, max } = summarize(rows.map((r) => ({ ...r, durationMs: r.durationMsExcludingPacing })));
+    return { ...metrics(rows), adjustedMs: { median, p95, max } };
+  };
+  const winner = (r) => r.attempts.find((a) => a.status === "ok")?.provider;
+  const paired = { faster: 0, slower: 0, tied: 0, sourceChanges: 0, itemChanges: [] };
+  for (const [i, before] of arms.before.entries()) {
+    const after = arms.after[i];
+    assert.equal(before.queryId, after.queryId);
+    const delta = after.durationMs - before.durationMs;
+    paired[delta < 0 ? "faster" : delta > 0 ? "slower" : "tied"]++;
+    if (before.resultCount && after.resultCount && winner(before) !== winner(after)) paired.sourceChanges++;
+    if (before.resultCount !== after.resultCount) {
+      paired.itemChanges.push({
+        window: Math.floor(i / reports[0].runs.length) + 1,
+        queryId: before.queryId,
+        before: before.resultCount,
+        after: after.resultCount,
+      });
+    }
+  }
+  return {
+    before: describe(arms.before),
+    after: describe(arms.after),
+    changes: compare(arms.before, arms.after),
+    paired,
+  };
 }
 
 if (import.meta.main) {
