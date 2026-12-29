@@ -41,7 +41,9 @@ assert.deepEqual(
   providers.map((p) => p.name),
   names,
 );
-console.error = () => {};
+console.error = () => {
+  // Suppress provider diagnostics that may contain query text.
+};
 try {
   const measured = await withProviderRequestBudget(100, () =>
     runProviderBaseline({ providers, queries, mode: "fallback", repeats: 3, maxAttempts: 100, delayMs: 1500 }),
