@@ -122,7 +122,7 @@ async function runProvider(
   onAttempt?: ProviderAttemptListener,
   signal?: AbortSignal,
   options: {
-    onFailure?: (challenge: boolean) => void;
+    onFailure?: (challenge: boolean, validationTimedOut: boolean) => void;
     onDeferred?: (wait: ProviderWaitDeferred) => void;
     fallbackDeadline?: number | undefined;
     deferWait?: boolean;
@@ -216,7 +216,8 @@ async function runProvider(
       healthTracker.record(provider.name, false);
     }
     console.error(`Provider ${provider.name} error:`, error instanceof Error ? error.message : String(error));
-    options.onFailure?.(error instanceof ProviderChallengeError);
+    // Benchmark request budgets mask transport errors but preserve phase counters.
+    options.onFailure?.(error instanceof ProviderChallengeError, (phaseTimings?.validationTimeouts ?? 0) > 0);
     report("error", 0, attemptError(error));
     return [];
   }
@@ -269,7 +270,7 @@ export async function executeProviderSearch({
             healthTracker.getSnapshot(candidate.name).state === "closed",
         );
         if (bingIndex !== -1) {
-          // After a DDG block or late failure, try healthy Bing before paying a second
+          // After a DDG block, validation timeout or late failure, try healthy Bing before paying a second
           // provider's wait. Keep Marginalia available if alternatives fail/filter out.
           ordered.splice(bingIndex + 1, 0, provider);
           continue;
@@ -290,9 +291,12 @@ export async function executeProviderSearch({
       const attemptStart = performance.now();
       const results = applyResultFilter(
         await runProvider(provider, query, locale, healthTracker, onAttempt, signal, {
-          onFailure: (challenge) => {
+          onFailure: (challenge, validationTimedOut) => {
             // Timer delivery can lag behind a blocked event loop. Keep this preference local to the request.
-            if (provider.name === "duckduckgo" && (challenge || performance.now() - attemptStart >= DDG_FETCH_MS))
+            if (
+              provider.name === "duckduckgo" &&
+              (challenge || validationTimedOut || performance.now() - attemptStart >= DDG_FETCH_MS)
+            )
               preferBing = true;
           },
           fallbackDeadline:
