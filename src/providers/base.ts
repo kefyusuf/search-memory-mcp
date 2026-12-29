@@ -8,8 +8,14 @@ const RECOVERY_RESERVE_MS = 1800;
 const COMPLETION_MARGIN_MS = 100;
 const MIN_FETCH_MS = 500;
 
-export function fallbackFetchMs(deadline: number | undefined, stage: "ddg" | "bingRetry"): number {
+export function fallbackFetchMs(deadline: number | undefined, stage: "ddg" | "bingFirst" | "bingRetry"): number {
   const remaining = deadline === undefined ? 0 : deadline - performance.now();
+  if (stage === "bingFirst") {
+    // Keep room for a useful first response even after a slow DDG attempt.
+    // The same signal covers validation, redirects, headers and the entire body.
+    const available = Math.min(remaining, FALLBACK_TARGET_MS) - RECOVERY_RESERVE_MS - COMPLETION_MARGIN_MS;
+    return Math.max(2000, Math.floor(available));
+  }
   // Once the target is missed, shortening the legacy allowance cannot recover it.
   if (remaining <= 0) return stage === "ddg" ? DDG_FETCH_MS : 1000;
   const maximum = stage === "ddg" ? DDG_FETCH_MS : 2000;

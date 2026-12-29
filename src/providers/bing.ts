@@ -44,8 +44,10 @@ export async function searchBing(
     if (attempt) recordProviderEmptyRetry();
     let retryAfterPresent = false;
     const html = await fetchSearchHtml("bing", url, locale, {
-      // Keep the first attempt and total deadline intact. Limit only the optional retry.
-      timeoutMs: attempt && hasReadyFallback ? fallbackFetchMs(fallbackDeadline, "bingRetry") : TOTAL_BUDGET_MS,
+      // The last source keeps the full allowance. A retry never resets the outer deadline.
+      timeoutMs: hasReadyFallback
+        ? fallbackFetchMs(fallbackDeadline, attempt ? "bingRetry" : "bingFirst")
+        : TOTAL_BUDGET_MS,
       signal: deadlineSignal,
       onResponseMetadata: (metadata) => {
         retryAfterPresent = metadata.retryAfterPresent;
