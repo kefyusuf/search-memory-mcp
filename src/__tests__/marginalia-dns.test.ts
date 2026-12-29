@@ -40,6 +40,42 @@ type Bing = keyof typeof bingDns | "off";
 type Marginalia = keyof typeof marginaliaDns | "off";
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+it("returns to Bing after a short priority DNS cutoff and never dispatches on the late answer", async () => {
+  useVirtualTime();
+  const healthTracker = new ProviderHealthTracker();
+  healthTracker.recordChallenge("duckduckgo");
+  vi.advanceTimersByTime(5000);
+  vi.spyOn(guarded, "guardedHttpFetch").mockImplementation(guarded.createGuardedHttpFetcher());
+  vi.spyOn(dns, "resolve6").mockResolvedValue([] as never);
+  vi.spyOn(dns, "resolve4").mockImplementation(
+    (host) => sleep(host === "marginalia-search.com" ? 1600 : 100).then(() => ["93.184.216.34"]) as never,
+  );
+  const sent: string[] = [];
+  transport.mockImplementation(async (url: string) => {
+    sent.push(new URL(url).hostname);
+    await sleep(100);
+    return new Response(bingHit);
+  });
+  const pending = withProviderRequestBudget(3, () =>
+    runProviderBaseline({
+      healthTracker,
+      providers: buildProviders(["duckduckgo", "marginalia", "bing"]),
+      queries: [{ query: "controlled", locale: "en" }],
+      mode: "fallback",
+      repeats: 1,
+      maxAttempts: 3,
+      delayMs: 0,
+    }),
+  );
+  await vi.advanceTimersByTimeAsync(3000);
+  const { result, network } = await pending;
+  expect(result.runs[0]).toMatchObject({ durationMs: 1100, resultCount: 1 });
+  expect(result.attempts[1]).toMatchObject({ provider: "marginalia", durationMs: 900, error: "timeout" });
+  expect(healthTracker.getSnapshot("marginalia").recentFailures).toBe(0);
+  expect(network).toMatchObject({ requests: 2, rejected: 0, peakConcurrency: 1 });
+  expect(sent).toEqual(["www.bing.com"]);
+});
+
 async function measure(
   bing: Bing,
   marginalia: Marginalia,

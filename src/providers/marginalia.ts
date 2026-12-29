@@ -3,7 +3,12 @@ import type { SearchResultItem } from "../cache/types.js";
 import { InvocationError, throwIfAborted } from "../runtime/request-context.js";
 import { fetchSearchHtml } from "./shared.js";
 import { measureProviderPhase, measureProviderPhaseSync } from "../runtime/provider-timing.js";
-import { ProviderChallengeError, ProviderWaitDeferred } from "./base.js";
+import {
+  MARGINALIA_TRIAL_MS,
+  ProviderChallengeError,
+  ProviderTrialTimeoutError,
+  ProviderWaitDeferred,
+} from "./base.js";
 
 const MARGINALIA_ORIGIN = "https://marginalia-search.com";
 const MAX_WAIT_MS = 5_000;
@@ -60,21 +65,22 @@ async function withinBudget<T>(
   callerSignal: AbortSignal | undefined,
   budgetMs: number,
   operation: (signal: AbortSignal) => Promise<T>,
+  expired: () => Error = budgetError,
 ): Promise<T> {
   throwIfAborted(callerSignal);
-  if (budgetMs <= 0) throw budgetError();
+  if (budgetMs <= 0) throw expired();
   const controller = new AbortController();
   const signal = callerSignal ? AbortSignal.any([callerSignal, controller.signal]) : controller.signal;
   const startedAt = performance.now();
-  const timer = setTimeout(() => controller.abort(budgetError()), budgetMs);
+  const timer = setTimeout(() => controller.abort(expired()), budgetMs);
   try {
     const result = await operation(signal);
     throwIfAborted(callerSignal);
-    if (performance.now() - startedAt >= budgetMs) throw budgetError();
+    if (performance.now() - startedAt >= budgetMs) throw expired();
     return result;
   } catch (error) {
     throwIfAborted(callerSignal);
-    if (controller.signal.aborted) throw budgetError();
+    if (controller.signal.aborted) throw controller.signal.reason;
     throw error;
   } finally {
     clearTimeout(timer);
@@ -129,17 +135,26 @@ export async function searchMarginalia(
   locale: SearchLocale,
   optionsOrSignal:
     | AbortSignal
-    | { sleep?: (ms: number) => Promise<void>; signal?: AbortSignal; deferWait?: boolean } = {},
+    | {
+        sleep?: (ms: number) => Promise<void>;
+        signal?: AbortSignal;
+        deferWait?: boolean;
+        quickFirstPage?: boolean;
+      } = {},
 ): Promise<SearchResultItem[]> {
   const options = optionsOrSignal instanceof AbortSignal ? { signal: optionsOrSignal } : optionsOrSignal;
   const callerSignal = options.signal;
   const startedAt = performance.now();
   return withinBudget(callerSignal, TOTAL_BUDGET_MS, async (signal) => {
-    const html = await fetchPage(
-      `https://marginalia-search.com/search?query=${encodeURIComponent(query)}`,
-      locale,
-      signal,
-    );
+    const url = `https://marginalia-search.com/search?query=${encodeURIComponent(query)}`;
+    const html = options.quickFirstPage
+      ? await withinBudget(
+          signal,
+          MARGINALIA_TRIAL_MS,
+          (trial) => fetchPage(url, locale, trial),
+          () => new ProviderTrialTimeoutError("marginalia first-page trial timed out"),
+        )
+      : await fetchPage(url, locale, signal);
 
     const wait = readWaitPage(html);
     if (wait) {
@@ -149,7 +164,9 @@ export async function searchMarginalia(
       if (wait.waitMs >= remainingBudget) throw budgetError();
       if (
         options.deferWait &&
-        (wait.waitMs >= MIN_HANDOFF_WAIT_MS || remainingBudget - wait.waitMs < CONTINUATION_RESERVE_MS)
+        (options.quickFirstPage ||
+          wait.waitMs >= MIN_HANDOFF_WAIT_MS ||
+          remainingBudget - wait.waitMs < CONTINUATION_RESERVE_MS)
       ) {
         throw new ProviderWaitDeferred(wait.waitMs, async (resumeSignal) => {
           const caller =

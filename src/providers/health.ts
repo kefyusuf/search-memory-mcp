@@ -28,7 +28,7 @@ export class ProviderHealthTracker {
 
   private readonly states = new Map<string, CircuitState>();
   private readonly probeInFlight = new Set<string>();
-  private readonly challengeCooldowns = new Set<string>();
+  private readonly challengeCooldowns = new Map<string, { nextTrialAt: number; inFlight: boolean }>();
   private readonly backoffLevels = new Map<string, number>();
   private readonly lastSuccessAt = new Map<string, number>();
 
@@ -40,6 +40,8 @@ export class ProviderHealthTracker {
 
   private static readonly WINDOW = 5;
   private static readonly RECENT_SUCCESS_MS = 120_000;
+  private static readonly CHALLENGE_GRACE_MS = 5_000;
+  private static readonly CHALLENGE_TRIAL_INTERVAL_MS = 10_000;
   private static readonly THRESHOLD = 0.4;
   private static readonly BACKOFF_MS = 2 * 60 * 1000;
   private static readonly MAX_BACKOFF_MS = 30 * 60 * 1000;
@@ -80,8 +82,8 @@ export class ProviderHealthTracker {
     return age >= 0 && age < ProviderHealthTracker.RECENT_SUCCESS_MS;
   }
 
-  recordEmpty(name: string): void {
-    // Empty pages weaken confidence in recovery without counting as an outage.
+  recordMiss(name: string): void {
+    // Empty pages and short local cutoffs weaken confidence without counting as outages.
     this.lastSuccessAt.delete(name);
     this.releaseProbe(name);
   }
@@ -151,9 +153,13 @@ export class ProviderHealthTracker {
     this.lastSuccessAt.delete(name);
     this.advanceIfExpired(name);
     const state = this.states.get(name) ?? "closed";
+    const cooldown = this.challengeCooldowns.get(name) ?? {
+      nextTrialAt: this.now() + ProviderHealthTracker.CHALLENGE_GRACE_MS,
+      inFlight: false,
+    };
     if (state === "half-open") {
       this.record(name, false);
-      this.challengeCooldowns.add(name);
+      this.challengeCooldowns.set(name, cooldown);
       return;
     }
     const attempts = this.history.get(name) ?? [];
@@ -162,7 +168,7 @@ export class ProviderHealthTracker {
       attempts.splice(0, attempts.length - ProviderHealthTracker.WINDOW);
     this.history.set(name, attempts);
     // Already dispatched concurrent responses do not keep extending the cooldown.
-    this.challengeCooldowns.add(name);
+    this.challengeCooldowns.set(name, cooldown);
     if (state === "open") return;
     this.probeInFlight.delete(name);
     this.backoffLevels.set(name, 0);
@@ -193,6 +199,20 @@ export class ProviderHealthTracker {
   isChallengeCoolingDown(name: string): boolean {
     this.advanceIfExpired(name);
     return this.states.get(name) === "open" && this.challengeCooldowns.has(name);
+  }
+
+  /** Space peer trials within the current challenge without acquiring a probe on the blocked provider. */
+  tryAcquireChallengeTrial(name: string): (() => void) | undefined {
+    if (!this.isChallengeCoolingDown(name)) return;
+    const cooldown = this.challengeCooldowns.get(name);
+    const now = this.now();
+    if (!cooldown || cooldown.inFlight || now < cooldown.nextTrialAt) return;
+    cooldown.inFlight = true;
+    cooldown.nextTrialAt = now + ProviderHealthTracker.CHALLENGE_TRIAL_INTERVAL_MS;
+    // A late completion may release only the cooldown it started in.
+    return () => {
+      cooldown.inFlight = false;
+    };
   }
 
   isAvailable(name: string): boolean {
