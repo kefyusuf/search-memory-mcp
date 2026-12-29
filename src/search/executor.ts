@@ -1,5 +1,10 @@
 import type { SearchResultItem } from "../cache/types.js";
-import { ProviderChallengeError, ProviderWaitDeferred, type SearchProvider } from "../providers/base.js";
+import {
+  FALLBACK_TARGET_MS,
+  ProviderChallengeError,
+  ProviderWaitDeferred,
+  type SearchProvider,
+} from "../providers/base.js";
 import type { ProviderHealthTracker } from "../providers/health.js";
 import { InvocationError, throwIfAborted } from "../runtime/request-context.js";
 import { filterSearchResultsByDomain, type SearchLocale } from "../search-utils.js";
@@ -118,7 +123,7 @@ async function runProvider(
   options: {
     onChallenge?: () => void;
     onDeferred?: (wait: ProviderWaitDeferred) => void;
-    hasReadyFallback?: boolean;
+    fallbackDeadline?: number | undefined;
     deferWait?: boolean;
     resumed?: boolean;
   } = {},
@@ -164,8 +169,8 @@ async function runProvider(
     const execute =
       options.deferWait && provider.executeWithDeferredWait ? provider.executeWithDeferredWait : provider.execute;
     const results = await withProviderTimings(phaseTimings, () =>
-      options.hasReadyFallback
-        ? execute.call(provider, query, locale, signal, true)
+      options.fallbackDeadline !== undefined
+        ? execute.call(provider, query, locale, signal, true, options.fallbackDeadline)
         : signal
           ? execute.call(provider, query, locale, signal)
           : execute.call(provider, query, locale),
@@ -228,6 +233,7 @@ export async function executeProviderSearch({
 }: ExecuteProviderSearchOptions): Promise<SearchResultItem[]> {
   throwIfAborted(signal);
   if (strategy === "fallback") {
+    const fallbackDeadline = performance.now() + FALLBACK_TARGET_MS;
     // Recover on demand after healthy alternatives, so an expired cooldown does
     // not put a previously blocked provider back on the foreground critical path.
     const deferred = new Set(
@@ -285,7 +291,7 @@ export async function executeProviderSearch({
           onChallenge: () => {
             if (provider.name === "duckduckgo") ddgChallenged = true;
           },
-          hasReadyFallback:
+          fallbackDeadline:
             !deferred.has(provider) &&
             healthTracker.getSnapshot(provider.name).state === "closed" &&
             ((provider.name === "duckduckgo" && bingIndex !== -1) ||
@@ -297,7 +303,9 @@ export async function executeProviderSearch({
                     !deferred.has(candidate) &&
                     healthTracker.getSnapshot(candidate.name).state === "closed" &&
                     !candidate.hasCachedEmpty?.(query, locale),
-                ))),
+                )))
+              ? fallbackDeadline
+              : undefined,
           deferWait: canDefer,
           resumed: continuations.has(provider),
           ...(canDefer

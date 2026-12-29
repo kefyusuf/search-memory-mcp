@@ -25,10 +25,10 @@ const scenarios = [
   ["DDG timeout then Marginalia", true, 100, marginaliaHit, 0, 3100, "marginalia"],
   ["DDG timeout and deferred wait then Bing", true, 100, wait, 300, 4900, "bing"],
   ["DDG timeout and slower Bing", true, 100, wait, 600, 5200, "bing"],
-  ["retry timeout then direct recovery", false, 100, marginaliaHit, 150, 4900, "marginalia"],
-  ["retry timeout at strict boundary", false, 200, marginaliaHit, 150, 5000, "marginalia"],
-  ["retry timeout then full wait", false, 100, wait, 150, 6000, "marginalia"],
-  ["retry timeout then empty", false, 100, noHit, 150, 4900, "none"],
+  ["retry timeout then direct recovery", false, 100, marginaliaHit, 150, 4700, "marginalia"],
+  ["retry timeout below former boundary", false, 200, marginaliaHit, 150, 4800, "marginalia"],
+  ["retry timeout then full wait", false, 100, wait, 150, 5800, "marginalia"],
+  ["retry timeout then empty", false, 100, noHit, 150, 4700, "none"],
 ] as const;
 
 it.each(scenarios)("%s", async (_label, slowDdg, marginaliaMs, page, bingMs, total, source) => {
@@ -91,7 +91,7 @@ it.each(scenarios)("%s", async (_label, slowDdg, marginaliaMs, page, bingMs, tot
   expect(runs[0]?.pacingMs).toBe(slowDdg && page !== wait ? 1500 : 3000);
   if (!slowDdg) {
     expect(attempts.map((a) => a.provider)).toEqual(["duckduckgo", "bing", "marginalia"]);
-    expect(attempts[1]).toMatchObject({ durationMs: bingMs + 1250, phaseTimings: { emptyRetries: 1, waitMs: 250 } });
+    expect(attempts[1]).toMatchObject({ durationMs: bingMs + 1050, phaseTimings: { emptyRetries: 1, waitMs: 250 } });
     if (page === wait) expect(starts[4]! - starts[3]!).toBe(marginaliaMs + 1000);
   } else if (page === wait) expect(attempts[1]?.status).toBe("deferred");
 });
