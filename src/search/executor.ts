@@ -118,6 +118,7 @@ async function runProvider(
   options: {
     onChallenge?: () => void;
     onDeferred?: (wait: ProviderWaitDeferred) => void;
+    hasReadyFallback?: boolean;
     deferWait?: boolean;
     resumed?: boolean;
   } = {},
@@ -163,7 +164,11 @@ async function runProvider(
     const execute =
       options.deferWait && provider.executeWithDeferredWait ? provider.executeWithDeferredWait : provider.execute;
     const results = await withProviderTimings(phaseTimings, () =>
-      signal ? execute.call(provider, query, locale, signal) : execute.call(provider, query, locale),
+      options.hasReadyFallback
+        ? execute.call(provider, query, locale, signal, true)
+        : signal
+          ? execute.call(provider, query, locale, signal)
+          : execute.call(provider, query, locale),
     );
     throwIfAborted(signal);
     const deduped = dedupeProviderResults(results);
@@ -280,6 +285,19 @@ export async function executeProviderSearch({
           onChallenge: () => {
             if (provider.name === "duckduckgo") ddgChallenged = true;
           },
+          hasReadyFallback:
+            !deferred.has(provider) &&
+            healthTracker.getSnapshot(provider.name).state === "closed" &&
+            ((provider.name === "duckduckgo" && bingIndex !== -1) ||
+              (provider.name === "bing" &&
+                ordered.some(
+                  (candidate) =>
+                    candidate.name === "marginalia" &&
+                    !continuations.has(candidate) &&
+                    !deferred.has(candidate) &&
+                    healthTracker.getSnapshot(candidate.name).state === "closed" &&
+                    !candidate.hasCachedEmpty?.(query, locale),
+                ))),
           deferWait: canDefer,
           resumed: continuations.has(provider),
           ...(canDefer

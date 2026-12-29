@@ -31,6 +31,7 @@ export async function searchBing(
   query: string,
   locale: SearchLocale,
   signal?: AbortSignal,
+  hasReadyFallback = false,
 ): Promise<SearchResultItem[]> {
   // The HTML endpoint returned false-empty pages with mkt; keep language in the existing request header.
   const url = `https://www.bing.com/search?q=${encodeURIComponent(query)}`;
@@ -41,7 +42,8 @@ export async function searchBing(
     if (attempt) recordProviderEmptyRetry();
     let retryAfterPresent = false;
     const html = await fetchSearchHtml("bing", url, locale, {
-      timeoutMs: TOTAL_BUDGET_MS,
+      // Keep the first attempt and total deadline intact. Limit only the optional retry.
+      timeoutMs: attempt && hasReadyFallback ? 1000 : TOTAL_BUDGET_MS,
       signal: deadlineSignal,
       onResponseMetadata: (metadata) => {
         retryAfterPresent = metadata.retryAfterPresent;

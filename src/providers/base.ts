@@ -3,7 +3,12 @@ import type { SearchLocale } from "../search-utils.js";
 
 export interface SearchProvider {
   name: string;
-  execute(query: string, locale: SearchLocale, signal?: AbortSignal): Promise<SearchResultItem[]>;
+  execute(
+    query: string,
+    locale: SearchLocale,
+    signal?: AbortSignal,
+    hasReadyFallback?: boolean,
+  ): Promise<SearchResultItem[]>;
   /** Optional request-local wait handoff; ordinary execution remains unchanged. */
   executeWithDeferredWait?(query: string, locale: SearchLocale, signal?: AbortSignal): Promise<SearchResultItem[]>;
   /** Exact local negative-cache lookup; never implies a live provider call. */
