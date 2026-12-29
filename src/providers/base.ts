@@ -1,6 +1,21 @@
 import type { SearchResultItem } from "../cache/types.js";
 import type { SearchLocale } from "../search-utils.js";
 
+// Soft monotonic target, not a cancellation deadline for the last available source.
+export const FALLBACK_TARGET_MS = 5000;
+const RECOVERY_RESERVE_MS = 1800;
+const COMPLETION_MARGIN_MS = 100;
+const MIN_FETCH_MS = 500;
+
+export function fallbackFetchMs(deadline: number | undefined, stage: "ddg" | "bingRetry"): number {
+  const remaining = deadline === undefined ? 0 : deadline - performance.now();
+  // Once the target is missed, shortening the legacy allowance cannot recover it.
+  if (remaining <= 0) return stage === "ddg" ? 1500 : 1000;
+  const maximum = stage === "ddg" ? 1500 : 2000;
+  const available = remaining - RECOVERY_RESERVE_MS - COMPLETION_MARGIN_MS;
+  return Math.max(MIN_FETCH_MS, Math.min(maximum, Math.floor(available)));
+}
+
 export interface SearchProvider {
   name: string;
   execute(
@@ -8,6 +23,7 @@ export interface SearchProvider {
     locale: SearchLocale,
     signal?: AbortSignal,
     hasReadyFallback?: boolean,
+    fallbackDeadline?: number,
   ): Promise<SearchResultItem[]>;
   /** Optional request-local wait handoff; ordinary execution remains unchanged. */
   executeWithDeferredWait?(query: string, locale: SearchLocale, signal?: AbortSignal): Promise<SearchResultItem[]>;
