@@ -8,9 +8,14 @@ export async function searchDDG(
   query: string,
   locale: SearchLocale,
   signal?: AbortSignal,
+  hasReadyFallback = false,
 ): Promise<SearchResultItem[]> {
   const url = `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}`;
-  const html = await fetchSearchHtml("duckduckgo", url, locale, { accept: "text/html", signal });
+  const html = await fetchSearchHtml("duckduckgo", url, locale, {
+    accept: "text/html",
+    signal,
+    ...(hasReadyFallback ? { timeoutMs: 1500 } : {}),
+  });
   return measureProviderPhaseSync("parseMs", () =>
     parseDuckDuckGoResults(html, (doc, resultCount) => assertSearchDocumentOutcome("duckduckgo", doc, resultCount)),
   );
