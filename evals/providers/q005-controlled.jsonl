@@ -1,0 +1,12 @@
+{"ms":5551,"pacing":3021,"attempts":[["duckduckgo","backoff",0,null],["bing","empty",507,259],["marginalia","ok",2022,1004]]}
+{"ms":2529,"pacing":0,"attempts":[["duckduckgo","backoff",0,null],["bing","empty",515,258],["marginalia","ok",2014,1013]]}
+{"mode":"client","queryId":"warmup","ms":120,"cache":"miss","count":1,"attempts":[["duckduckgo","error",86,null],["bing","ok",14,null]]}
+{"mode":"client","queryId":"q005","ms":3262,"cache":"miss","count":1,"attempts":[["duckduckgo","backoff",0,null],["bing","empty",970,258],["marginalia","ok",2011,1001]]}
+{"ms":5552,"pacing":3014,"attempts":[["duckduckgo","backoff",0,null],["bing","empty",507,257],["marginalia","ok",2030,1014]]}
+{"ms":2532,"pacing":0,"attempts":[["duckduckgo","backoff",0,null],["bing","empty",513,257],["marginalia","ok",2019,1002]]}
+{"mode":"client","queryId":"warmup","ms":94,"cache":"miss","count":1,"attempts":[["duckduckgo","error",73,null],["bing","ok",9,null]]}
+{"mode":"client","queryId":"q005","ms":2556,"cache":"miss","count":1,"attempts":[["duckduckgo","backoff",0,null],["bing","empty",502,255],["marginalia","ok",2021,1003]]}
+{"ms":5538,"pacing":3019,"attempts":[["duckduckgo","backoff",0,null],["bing","empty",505,257],["marginalia","ok",2014,1007]]}
+{"ms":2530,"pacing":0,"attempts":[["duckduckgo","backoff",0,null],["bing","empty",508,257],["marginalia","ok",2022,1005]]}
+{"mode":"client","queryId":"warmup","ms":93,"cache":"miss","count":1,"attempts":[["duckduckgo","error",73,null],["bing","ok",10,null]]}
+{"mode":"client","queryId":"q005","ms":2601,"cache":"miss","count":1,"attempts":[["duckduckgo","backoff",0,null],["bing","empty",510,251],["marginalia","ok",2061,1008]]}

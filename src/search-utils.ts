@@ -13,6 +13,25 @@ function cleanText(value: string | null | undefined): string {
     .trim();
 }
 
+// Reuse only the parser realm. Each untrusted page gets a fresh inert document.
+const parsers = new Map<string, DOMParser>();
+export function parseRecoveryDocument(
+  html: string,
+  origin: "https://www.bing.com" | "https://marginalia-search.com",
+): Document {
+  let parser = parsers.get(origin);
+  if (!parser) {
+    const { window } = new JSDOM("", { url: origin });
+    try {
+      parser = new window.DOMParser();
+      parsers.set(origin, parser);
+    } finally {
+      window.close();
+    }
+  }
+  return parser.parseFromString(html, "text/html");
+}
+
 function withDom<T>(html: string, url: string, fn: (doc: Document) => T): T {
   const dom = new JSDOM(html, { url });
   try {
@@ -202,24 +221,23 @@ export function parseBingResults(
   html: string,
   validate?: (doc: Document, resultCount: number) => void,
 ): SearchResultItem[] {
-  return withDom(html, "https://www.bing.com", (doc) => {
-    const results = Array.from(doc.querySelectorAll(".b_algo"))
-      .slice(0, 10)
-      .map((element) => {
-        const link = element.querySelector("h2 a");
-        const rawUrl = link?.getAttribute("href") || "";
+  const doc = parseRecoveryDocument(html, "https://www.bing.com");
+  const results = Array.from(doc.querySelectorAll(".b_algo"))
+    .slice(0, 10)
+    .map((element) => {
+      const link = element.querySelector("h2 a");
+      const rawUrl = link?.getAttribute("href") || "";
 
-        return {
-          title: cleanText(link?.textContent),
-          url: decodeBingUrl(rawUrl),
-          snippet: cleanText(element.querySelector(".b_caption p")?.textContent),
-          source: "bing",
-        };
-      })
-      .filter((result) => result.title && isLikelyUrl(result.url));
-    validate?.(doc, results.length);
-    return results;
-  });
+      return {
+        title: cleanText(link?.textContent),
+        url: decodeBingUrl(rawUrl),
+        snippet: cleanText(element.querySelector(".b_caption p")?.textContent),
+        source: "bing",
+      };
+    })
+    .filter((result) => result.title && isLikelyUrl(result.url));
+  validate?.(doc, results.length);
+  return results;
 }
 
 export function parseBraveResults(html: string): SearchResultItem[] {
@@ -306,20 +324,19 @@ export function parseMarginaliaResults(
   html: string,
   validate?: (doc: Document, resultCount: number) => void,
 ): SearchResultItem[] {
-  return withDom(html, "https://marginalia-search.com", (doc) => {
-    const results = Array.from(doc.querySelectorAll("main h2 a[href]"))
-      .map((anchor) => {
-        const url = anchor.getAttribute("href") || "";
-        const title = cleanText(anchor.textContent);
-        const card = anchor.closest("div.border");
-        const snippet = cleanText(card?.querySelector("p.mt-2")?.textContent);
-        return { title, url, snippet, source: "marginalia" };
-      })
-      .filter(
-        (result) => result.title && isLikelyUrl(result.url) && !isHostOrSubdomain(result.url, "marginalia-search.com"),
-      )
-      .slice(0, 10);
-    validate?.(doc, results.length);
-    return results;
-  });
+  const doc = parseRecoveryDocument(html, "https://marginalia-search.com");
+  const results = Array.from(doc.querySelectorAll("main h2 a[href]"))
+    .map((anchor) => {
+      const url = anchor.getAttribute("href") || "";
+      const title = cleanText(anchor.textContent);
+      const card = anchor.closest("div.border");
+      const snippet = cleanText(card?.querySelector("p.mt-2")?.textContent);
+      return { title, url, snippet, source: "marginalia" };
+    })
+    .filter(
+      (result) => result.title && isLikelyUrl(result.url) && !isHostOrSubdomain(result.url, "marginalia-search.com"),
+    )
+    .slice(0, 10);
+  validate?.(doc, results.length);
+  return results;
 }

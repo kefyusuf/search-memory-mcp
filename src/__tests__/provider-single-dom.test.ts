@@ -3,7 +3,8 @@ import { searchBing } from "../providers/bing.js";
 import { searchDDG } from "../providers/duckduckgo.js";
 import { parseBingResults, parseDuckDuckGoResults } from "../search-utils.js";
 
-const { constructed, closed, guardedFetchMock } = vi.hoisted(() => ({
+const { parsed, constructed, closed, guardedFetchMock } = vi.hoisted(() => ({
+  parsed: vi.fn(),
   constructed: vi.fn(),
   closed: vi.fn(),
   guardedFetchMock: vi.fn(),
@@ -17,6 +18,12 @@ vi.mock("jsdom", async (importOriginal) => {
       constructor(...args: ConstructorParameters<typeof actual.JSDOM>) {
         super(...args);
         constructed();
+        const prototype = this.window.DOMParser.prototype;
+        const original = prototype.parseFromString;
+        prototype.parseFromString = function (...args) {
+          parsed();
+          return original.apply(this, args);
+        };
         const close = this.window.close.bind(this.window);
         this.window.close = () => {
           closed();
@@ -28,6 +35,7 @@ vi.mock("jsdom", async (importOriginal) => {
 });
 
 beforeEach(() => {
+  parsed.mockClear();
   constructed.mockClear();
   closed.mockClear();
   guardedFetchMock.mockReset();
@@ -62,19 +70,29 @@ it.each([
   },
   { name: "bing unknown", search: searchBing, html: "<main>Unknown layout</main>", error: "unrecognized response" },
   { name: "ddg unknown", search: searchDDG, html: "<main>Unknown layout</main>", error: "unrecognized response" },
-])("constructs and closes one DOM per HTTP page for $name", async ({ search, html, source, error, requests = 1 }) => {
-  guardedFetchMock.mockImplementation(async () => new Response(html));
-  if (error) await expect(search("synthetic", locale)).rejects.toThrow(error);
-  else
-    expect(await search("synthetic", locale)).toEqual(
-      source
-        ? [{ title: "Synthetic title", url: "https://example.org/documentation", snippet: "Synthetic snippet", source }]
-        : [],
-    );
-  expect(guardedFetchMock).toHaveBeenCalledTimes(requests);
-  expect(constructed).toHaveBeenCalledTimes(requests);
-  expect(closed).toHaveBeenCalledTimes(requests);
-});
+])(
+  "parses each page once and closes every created window for $name",
+  async ({ search, html, source, error, requests = 1 }) => {
+    guardedFetchMock.mockImplementation(async () => new Response(html));
+    if (error) await expect(search("synthetic", locale)).rejects.toThrow(error);
+    else
+      expect(await search("synthetic", locale)).toEqual(
+        source
+          ? [
+              {
+                title: "Synthetic title",
+                url: "https://example.org/documentation",
+                snippet: "Synthetic snippet",
+                source,
+              },
+            ]
+          : [],
+      );
+    expect(guardedFetchMock).toHaveBeenCalledTimes(requests);
+    expect(search === searchBing ? parsed : constructed).toHaveBeenCalledTimes(requests);
+    expect(closed).toHaveBeenCalledTimes(constructed.mock.calls.length);
+  },
+);
 
 it.each([parseBingResults, parseDuckDuckGoResults])(
   "closes the shared document when an optional validator fails",
@@ -84,7 +102,7 @@ it.each([parseBingResults, parseDuckDuckGoResults])(
         throw new Error("synthetic validation failure");
       }),
     ).toThrow("synthetic validation failure");
-    expect(constructed).toHaveBeenCalledTimes(1);
-    expect(closed).toHaveBeenCalledTimes(1);
+    expect(parse === parseBingResults ? parsed : constructed).toHaveBeenCalledTimes(1);
+    expect(closed).toHaveBeenCalledTimes(constructed.mock.calls.length);
   },
 );
