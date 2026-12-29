@@ -1,6 +1,7 @@
 import { promises as dns } from "node:dns";
 import { afterEach, expect, it, vi } from "vitest";
 import { runProviderBaseline } from "../eval/provider-benchmark.js";
+import { ProviderHealthTracker } from "../providers/health.js";
 import { buildProviders } from "../providers/registry.js";
 import { withProviderRequestBudget } from "../providers/request-budget.js";
 import * as guarded from "../security/guarded-fetch.js";
@@ -39,18 +40,31 @@ type Bing = keyof typeof bingDns | "off";
 type Marginalia = keyof typeof marginaliaDns | "off";
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-async function measure(bing: Bing, marginalia: Marginalia, delayMs: number, waitDnsMs?: number) {
-  // Each start owns an empty origin cache and a fresh provider health tracker.
+async function measure(
+  bing: Bing,
+  marginalia: Marginalia,
+  delayMs: number,
+  options: {
+    recent?: boolean;
+    waitDnsMs?: number;
+    bingDnsMs?: number;
+    continuationMs?: number;
+    tracker?: ProviderHealthTracker;
+  } = {},
+) {
+  // Seed health independently of origin reuse, without extra provider requests.
+  const healthTracker = options.tracker ?? new ProviderHealthTracker();
+  if (options.recent) healthTracker.record("marginalia", true);
   vi.spyOn(guarded, "guardedHttpFetch").mockImplementation(guarded.createGuardedHttpFetcher());
   const names = ["duckduckgo"];
   const delays = new Map([["lite.duckduckgo.com", 1200]]);
   if (marginalia !== "off") {
     names.push("marginalia");
-    delays.set("marginalia-search.com", waitDnsMs ?? marginaliaDns[marginalia]);
+    delays.set("marginalia-search.com", options.waitDnsMs ?? marginaliaDns[marginalia]);
   }
   if (bing !== "off") {
     names.push("bing");
-    delays.set("www.bing.com", bingDns[bing]);
+    delays.set("www.bing.com", options.bingDnsMs ?? bingDns[bing]);
   }
   vi.spyOn(dns, "resolve6").mockResolvedValue([] as never);
   vi.spyOn(dns, "resolve4").mockImplementation(
@@ -63,7 +77,7 @@ async function measure(bing: Bing, marginalia: Marginalia, delayMs: number, wait
   transport.mockImplementation(async (url: string) => {
     const { hostname, pathname } = new URL(url);
     sent.push(hostname);
-    await sleep(100);
+    await sleep(pathname === "/continue" ? (options.continuationMs ?? 100) : 100);
     if (hostname === "www.bing.com") return new Response(bing === "empty" ? bingEmpty : bingHit);
     if (hostname !== "marginalia-search.com") throw new Error("Unexpected provider");
     if (marginalia === "empty") return new Response(marginaliaEmpty);
@@ -73,6 +87,7 @@ async function measure(bing: Bing, marginalia: Marginalia, delayMs: number, wait
   });
   const pending = withProviderRequestBudget(5, () =>
     runProviderBaseline({
+      healthTracker,
       providers: buildProviders(names),
       queries: [{ query: "controlled", locale: "en" }],
       mode: "fallback",
@@ -90,13 +105,13 @@ async function measure(bing: Bing, marginalia: Marginalia, delayMs: number, wait
   const m = result.attempts.find((a) => a.provider === "marginalia");
   const order = ["duckduckgo"];
   if (bing !== "off") order.push("bing");
-  if (bing !== "hit" && marginalia !== "off") order.push("marginalia");
+  if (b?.status !== "ok" && marginalia !== "off") order.push("marginalia");
   expect(result.attempts.map((a) => a.provider)).toEqual(order);
   expect(first).toMatchObject({ provider: "duckduckgo", status: "error", phaseTimings: { validationTimeouts: 1 } });
   if (vi.isFakeTimers()) expect(first?.durationMs).toBe(1000);
   expect(network.rejected).toBe(0);
   expect(sent).not.toContain("lite.duckduckgo.com");
-  if (bing === "unresolved" || (bing === "slow" && marginalia !== "off")) expect(sent).not.toContain("www.bing.com");
+  if (bing === "unresolved" || (bing === "slow" && b?.status === "error")) expect(sent).not.toContain("www.bing.com");
   if (bing === "empty") expect(b?.phaseTimings).toMatchObject({ emptyRetries: 1, validationReuseHits: 1 });
   if (m && ["wait", "late", "challenge"].includes(marginalia))
     expect(m.phaseTimings).toMatchObject({ transportAttempts: 2, validationReuseHits: 1 });
@@ -121,23 +136,29 @@ async function measure(bing: Bing, marginalia: Marginalia, delayMs: number, wait
   };
 }
 
-it.each([0, 1500])("measures Marginalia recovery with %i ms pacing", async (delayMs) => {
+it.each([
+  [0, false],
+  [0, true],
+  [1500, false],
+  [1500, true],
+] as const)("measures Marginalia recovery with %i ms pacing and recent success %s", async (delayMs, recent) => {
   useVirtualTime();
   const defaults = [];
   for (const bing of bingProfiles) {
     for (const marginalia of marginaliaProfiles) {
-      defaults.push(await measure(bing, marginalia, delayMs));
+      defaults.push(await measure(bing, marginalia, delayMs, { recent }));
     }
   }
   const rescue = defaults.filter((r) => r.bingStatus !== "ok");
-  expect(rescue).toHaveLength(18);
-  expect(rescue.filter((r) => r.source === "marginalia")).toHaveLength(9);
-  expect(rescue.filter((r) => r.strict)).toHaveLength(delayMs ? 2 : 8);
-  expect(defaults.filter((r) => r.source === "bing")).toHaveLength(6);
+  const protectedBing = !recent && delayMs === 0;
+  expect(rescue).toHaveLength(protectedBing ? 12 : 18);
+  expect(rescue.filter((r) => r.source === "marginalia")).toHaveLength(protectedBing ? 6 : 9);
+  expect(defaults.filter((r) => r.strict)).toHaveLength(delayMs ? 8 : recent ? 15 : 18);
+  expect(defaults.filter((r) => r.source === "bing")).toHaveLength(protectedBing ? 12 : 6);
   const withoutBing = [];
   const withoutMarginalia = [];
-  for (const marginalia of marginaliaProfiles) withoutBing.push(await measure("off", marginalia, delayMs));
-  for (const bing of bingProfiles) withoutMarginalia.push(await measure(bing, "off", delayMs));
+  for (const marginalia of marginaliaProfiles) withoutBing.push(await measure("off", marginalia, delayMs, { recent }));
+  for (const bing of bingProfiles) withoutMarginalia.push(await measure(bing, "off", delayMs, { recent }));
   expect(withoutBing.filter((r) => r.strict)).toHaveLength(3);
   expect(withoutMarginalia.find((r) => r.bing === "slow")).toMatchObject({
     source: "bing",
@@ -147,22 +168,63 @@ it.each([0, 1500])("measures Marginalia recovery with %i ms pacing", async (dela
   // Count incremental rescues separately from a switch of successful source.
   const alone = new Map(withoutMarginalia.map((r) => [r.bing, r.results]));
   expect(defaults.filter((r) => r.results > 0 && alone.get(r.bing) === 0)).toHaveLength(6);
-  expect(defaults.filter((r) => r.results === 0 && alone.get(r.bing) === 1)).toHaveLength(3);
+  expect(defaults.filter((r) => r.results === 0 && alone.get(r.bing) === 1)).toHaveLength(protectedBing ? 0 : 3);
   const rows = [...defaults, ...withoutBing, ...withoutMarginalia];
   const csv = [Object.keys(rows[0]!).join(","), ...rows.map((row) => Object.values(row).join(","))].join("\n");
-  await expect(`${csv}\n`).toMatchFileSnapshot(`../../evals/providers/marginalia-dns-${delayMs}.csv`);
+  await expect(`${csv}\n`).toMatchFileSnapshot(
+    `../../evals/providers/adaptive-bing-${recent ? "recent" : "cold"}-${delayMs}.csv`,
+  );
 });
 
-it.each([699, 700, 701])("requires a result strictly below five seconds with %i ms wait-page DNS", async (dnsMs) => {
+it.each([699, 700, 701, 900])("leaves room for %i ms wait-page DNS after recent success", async (dnsMs) => {
   useVirtualTime();
-  const row = await measure("slow", "wait", 0, dnsMs);
-  expect(row).toMatchObject({ source: "marginalia", ms: 4300 + dnsMs, strict: dnsMs < 700 });
+  const row = await measure("slow", "wait", 0, { recent: true, waitDnsMs: dnsMs });
+  expect(row).toMatchObject({ source: "marginalia", bingMs: 1800, ms: 4000 + dnsMs, strict: true });
+});
+
+it.each([199, 200, 201])("requires strict completion with a %i ms continuation", async (continuationMs) => {
+  useVirtualTime();
+  const row = await measure("slow", "late", 0, { recent: true, continuationMs });
+  expect(row).toMatchObject({ source: "marginalia", ms: 4800 + continuationMs, strict: continuationMs < 200 });
+});
+
+it("keeps a bounded recovery path even without recent evidence", async () => {
+  useVirtualTime();
+  const row = await measure("slow", "direct", 0, { bingDnsMs: 6000 });
+  expect(row).toMatchObject({ source: "marginalia", bingMs: 3400, ms: 4600, strict: true });
+});
+
+it.each([
+  [false, 6000, "wait", "marginalia", 6000],
+  [true, 6000, "wait", "marginalia", 4400],
+  [false, 1900, "empty", "bing", 3000],
+  [true, 1900, "empty", "none", 3000],
+] as const)(
+  "exposes the tradeoff with recent=%s, Bing DNS %i ms and Marginalia %s",
+  async (recent, bingDnsMs, marginalia, source, ms) => {
+    useVirtualTime();
+    const row = await measure("slow", marginalia, 0, { recent, bingDnsMs });
+    expect(row).toMatchObject({ source, ms, strict: source !== "none" && ms < 5000 });
+  },
+);
+
+it("adapts across actual searches after success, a live empty and expiry", async () => {
+  useVirtualTime();
+  const tracker = new ProviderHealthTracker();
+  const first = await measure("empty", "direct", 0, { tracker });
+  expect(first.source).toBe("marginalia");
+  const second = await measure("slow", "empty", 0, { tracker });
+  expect(second).toMatchObject({ source: "none", bingMs: 1800 });
+  expect(await measure("slow", "empty", 0, { tracker })).toMatchObject({ source: "bing", ms: 4100 });
+  tracker.record("marginalia", true);
+  await vi.advanceTimersByTimeAsync(120000);
+  expect(await measure("slow", "empty", 0, { tracker })).toMatchObject({ source: "bing", ms: 4100 });
 });
 
 // Keep real timer jitter out of CI assertions. The same DNS and HTTP doubles stay installed.
-it.runIf(process.env.MARGINALIA_DNS_NATIVE === "1")(
-  "native DNS timing sample",
-  async () => {
+it.runIf(process.env.MARGINALIA_DNS_NATIVE === "1").each([false, true])(
+  "native DNS timing sample with recent success %s",
+  async (recent) => {
     expect(vi.isFakeTimers()).toBe(false);
     const cases = [
       ["unresolved", "direct"],
@@ -176,16 +238,18 @@ it.runIf(process.env.MARGINALIA_DNS_NATIVE === "1")(
     ] as const;
     for (let repetition = 1; repetition <= 3; repetition++) {
       for (const [bing, marginalia, dnsMs] of cases) {
-        const row = await measure(bing, marginalia, 0, dnsMs);
+        const row = await measure(bing, marginalia, 0, { recent, ...(dnsMs ? { waitDnsMs: dnsMs } : {}) });
         console.log(
           "native-dns",
           JSON.stringify({
             repetition,
+            recent,
             ...row,
             dnsMs: dnsMs ?? (marginalia === "off" ? 0 : marginaliaDns[marginalia]),
           }),
         );
-        expect(row.source).toBe(marginalia === "timeout" ? "none" : marginalia === "off" ? "bing" : "marginalia");
+        if (marginalia === "off" || (bing === "slow" && !recent)) expect(row.source).toBe("bing");
+        else expect(row.source).toBe(marginalia === "timeout" ? "none" : "marginalia");
       }
     }
   },

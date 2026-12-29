@@ -8,13 +8,28 @@ const RECOVERY_RESERVE_MS = 1800;
 const COMPLETION_MARGIN_MS = 100;
 const MIN_FETCH_MS = 500;
 
-export function fallbackFetchMs(deadline: number | undefined, stage: "ddg" | "bingFirst" | "bingRetry"): number {
+// Reserve a wait page plus continuation after a recent hit. If DDG validation
+// stalled without that evidence, keep only a short direct-recovery reserve.
+const BING_FIRST_BUDGETS = {
+  normal: { minimumMs: 2000, reserveMs: RECOVERY_RESERVE_MS },
+  "recent-success": { minimumMs: 1800, reserveMs: 2100 },
+  "dns-pressure": { minimumMs: 2000, reserveMs: MIN_FETCH_MS },
+};
+export type BingRecoveryHint = keyof typeof BING_FIRST_BUDGETS;
+
+export function fallbackFetchMs(
+  deadline: number | undefined,
+  stage: "ddg" | "bingFirst" | "bingRetry",
+  recovery: BingRecoveryHint = "normal",
+): number {
   const remaining = deadline === undefined ? 0 : deadline - performance.now();
   if (stage === "bingFirst") {
-    // Keep room for a useful first response even after a slow DDG attempt.
-    // The same signal covers validation, redirects, headers and the entire body.
-    const available = Math.min(remaining, FALLBACK_TARGET_MS) - RECOVERY_RESERVE_MS - COMPLETION_MARGIN_MS;
-    return Math.max(2000, Math.floor(available));
+    const { minimumMs, reserveMs } = BING_FIRST_BUDGETS[recovery];
+    // Once even the minimum would consume the target, shortening the
+    // original floor can only lose a late result.
+    if (remaining <= minimumMs) return BING_FIRST_BUDGETS.normal.minimumMs;
+    const available = Math.min(remaining, FALLBACK_TARGET_MS) - reserveMs - COMPLETION_MARGIN_MS;
+    return Math.max(minimumMs, Math.floor(available));
   }
   // Once the target is missed, shortening the legacy allowance cannot recover it.
   if (remaining <= 0) return stage === "ddg" ? DDG_FETCH_MS : 1000;
@@ -31,6 +46,7 @@ export interface SearchProvider {
     signal?: AbortSignal,
     hasReadyFallback?: boolean,
     fallbackDeadline?: number,
+    bingRecovery?: BingRecoveryHint,
   ): Promise<SearchResultItem[]>;
   /** Optional request-local wait handoff; ordinary execution remains unchanged. */
   executeWithDeferredWait?(query: string, locale: SearchLocale, signal?: AbortSignal): Promise<SearchResultItem[]>;

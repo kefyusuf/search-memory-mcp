@@ -4,6 +4,7 @@ import {
   DDG_FETCH_MS,
   ProviderChallengeError,
   ProviderWaitDeferred,
+  type BingRecoveryHint,
   type SearchProvider,
 } from "../providers/base.js";
 import type { ProviderHealthTracker } from "../providers/health.js";
@@ -125,6 +126,7 @@ async function runProvider(
     onFailure?: (challenge: boolean, validationTimedOut: boolean) => void;
     onDeferred?: (wait: ProviderWaitDeferred) => void;
     fallbackDeadline?: number | undefined;
+    ddgValidationTimedOut?: boolean;
     deferWait?: boolean;
     resumed?: boolean;
   } = {},
@@ -169,9 +171,14 @@ async function runProvider(
     phaseTimings = createProviderTimings();
     const execute =
       options.deferWait && provider.executeWithDeferredWait ? provider.executeWithDeferredWait : provider.execute;
+    let recovery: BingRecoveryHint | undefined;
+    if (provider.name === "bing" && options.fallbackDeadline !== undefined) {
+      if (healthTracker.hasRecentSuccess("marginalia")) recovery = "recent-success";
+      else if (options.ddgValidationTimedOut) recovery = "dns-pressure";
+    }
     const results = await withProviderTimings(phaseTimings, () =>
       options.fallbackDeadline !== undefined
-        ? execute.call(provider, query, locale, signal, true, options.fallbackDeadline)
+        ? execute.call(provider, query, locale, signal, true, options.fallbackDeadline, recovery)
         : signal
           ? execute.call(provider, query, locale, signal)
           : execute.call(provider, query, locale),
@@ -182,7 +189,7 @@ async function runProvider(
     if (deduped.length === 0) {
       // A clean 0-result response is not a transport or HTTP failure; do not
       // poison the circuit breaker on niche queries.
-      healthTracker.releaseProbe(provider.name);
+      healthTracker.recordEmpty(provider.name);
       console.error(`Provider ${provider.name} returned 0 parsed results`);
       report("empty", 0);
       return [];
@@ -246,6 +253,7 @@ export async function executeProviderSearch({
       ...providers.filter((provider) => deferred.has(provider)),
     ];
     const continuations = new Set<SearchProvider>();
+    let ddgValidationTimedOut = false;
     // Keep the existing healthy-peer preference across requests only while a
     // configured DDG provider remains in a confirmed challenge cooldown.
     let preferBing = providers.some(
@@ -291,13 +299,16 @@ export async function executeProviderSearch({
       const attemptStart = performance.now();
       const results = applyResultFilter(
         await runProvider(provider, query, locale, healthTracker, onAttempt, signal, {
+          ddgValidationTimedOut,
           onFailure: (challenge, validationTimedOut) => {
             // Timer delivery can lag behind a blocked event loop. Keep this preference local to the request.
             if (
               provider.name === "duckduckgo" &&
               (challenge || validationTimedOut || performance.now() - attemptStart >= DDG_FETCH_MS)
-            )
+            ) {
               preferBing = true;
+              ddgValidationTimedOut = validationTimedOut;
+            }
           },
           fallbackDeadline:
             !deferred.has(provider) &&

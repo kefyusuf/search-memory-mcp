@@ -1,5 +1,7 @@
 # Marginalia recovery under DNS pressure (#343)
 
+The reproduction commands here target commit `460cb93` from #344. For the current matrix with and without recent Marginalia success, see [adaptive Bing timing](adaptive-bing.md).
+
 The paired live panel in [#341](dns-window.md) returned only Bing items and never hit a validation timeout. This offline study on 2fd7f29 forces a DDG validation timeout on every cold search. All 24 cells use the same synthetic query with different response profiles. This measures routing and time budgets. The profiles are equally weighted by design and cannot estimate public provider availability or relevance.
 
 ## Result

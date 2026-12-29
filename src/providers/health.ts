@@ -30,6 +30,7 @@ export class ProviderHealthTracker {
   private readonly probeInFlight = new Set<string>();
   private readonly challengeCooldowns = new Set<string>();
   private readonly backoffLevels = new Map<string, number>();
+  private readonly lastSuccessAt = new Map<string, number>();
 
   private readonly now: () => number;
   private readonly random: () => number;
@@ -38,6 +39,7 @@ export class ProviderHealthTracker {
   private readonly jitterRatio: number;
 
   private static readonly WINDOW = 5;
+  private static readonly RECENT_SUCCESS_MS = 120_000;
   private static readonly THRESHOLD = 0.4;
   private static readonly BACKOFF_MS = 2 * 60 * 1000;
   private static readonly MAX_BACKOFF_MS = 30 * 60 * 1000;
@@ -70,9 +72,25 @@ export class ProviderHealthTracker {
     return Math.max(1, Math.min(this.maxBackoffMs, Math.round(exponential * jitterFactor)));
   }
 
+  /** A live non-empty response is useful evidence only until a miss or expiry. */
+  hasRecentSuccess(name: string): boolean {
+    const observedAt = this.lastSuccessAt.get(name);
+    if (observedAt === undefined) return false;
+    const age = this.now() - observedAt;
+    return age >= 0 && age < ProviderHealthTracker.RECENT_SUCCESS_MS;
+  }
+
+  recordEmpty(name: string): void {
+    // Empty pages weaken confidence in recovery without counting as an outage.
+    this.lastSuccessAt.delete(name);
+    this.releaseProbe(name);
+  }
+
   record(name: string, success: boolean): void {
     this.advanceIfExpired(name);
     const state = this.states.get(name) ?? "closed";
+    if (success && state !== "open") this.lastSuccessAt.set(name, this.now());
+    else this.lastSuccessAt.delete(name);
 
     if (state === "half-open") {
       this.probeInFlight.delete(name);
@@ -130,6 +148,7 @@ export class ProviderHealthTracker {
 
   /** Confirmed verification blocks immediately use the existing base cooldown and probe lifecycle. */
   recordChallenge(name: string): void {
+    this.lastSuccessAt.delete(name);
     this.advanceIfExpired(name);
     const state = this.states.get(name) ?? "closed";
     if (state === "half-open") {
@@ -156,6 +175,7 @@ export class ProviderHealthTracker {
    * returns HTTP 429/503 with a server-specified Retry-After delay (RFC 9110 §10.2.3).
    */
   recordRateLimit(name: string, retryAfterMs: number): void {
+    this.lastSuccessAt.delete(name);
     this.challengeCooldowns.delete(name);
     this.probeInFlight.delete(name);
     const delay = Math.max(1_000, Math.min(this.maxBackoffMs, Math.round(retryAfterMs)));

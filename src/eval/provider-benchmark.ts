@@ -49,6 +49,7 @@ export async function runProviderBaseline({
   repeats,
   maxAttempts,
   delayMs,
+  healthTracker = new ProviderHealthTracker(),
   sleep = (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
 }: {
   providers: SearchProvider[];
@@ -57,6 +58,8 @@ export async function runProviderBaseline({
   repeats: number;
   maxAttempts: number;
   delayMs: number;
+  /** Allows controlled replay with prior observations but cold provider caches. */
+  healthTracker?: ProviderHealthTracker;
   sleep?: (ms: number) => Promise<void>;
 }) {
   if (
@@ -95,7 +98,6 @@ export async function runProviderBaseline({
     resultCount: number;
     locale: BenchmarkLocale;
   }> = [];
-  const healthTracker = new ProviderHealthTracker();
   const uses = new Map<string, number>();
   const starts = new Map<string, string>();
   let first = true;
