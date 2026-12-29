@@ -179,3 +179,64 @@ it("reuses a completed precheck on a same-origin redirect and blocks cross-origi
   ).rejects.toThrow("cross-origin");
   expect(transport).toHaveBeenCalledTimes(3);
 });
+
+it.each([
+  ["hit", 0, ["duckduckgo", "bing"], 2700],
+  ["hit", 1500, ["duckduckgo", "bing"], 4200],
+  ["empty", 0, ["duckduckgo", "bing", "marginalia"], 2700],
+  ["absent", 0, ["duckduckgo", "marginalia"], 1000],
+] as const)(
+  "avoids consecutive validation waits while retaining recovery with Bing %s and %i ms pacing",
+  async (bing, delayMs, order, durationMs) => {
+    const seen: string[] = [];
+    vi.mocked(dns.resolve4).mockImplementation((host) => {
+      seen.push(host);
+      return new Promise(() => {}) as never;
+    });
+    const hit = (source: string) => [{ title: "fixture", url: "https://public.example/", snippet: "fixture", source }];
+    const pending = withProviderRequestBudget(3, () =>
+      runProviderBaseline({
+        providers: [
+          {
+            name: "duckduckgo",
+            execute: async () => {
+              await fetchSearchHtml("duckduckgo", "https://ddg.stall.example/", { acceptLanguage: "en" });
+              return [];
+            },
+          },
+          {
+            name: "marginalia",
+            execute: async () => {
+              if (bing === "hit")
+                await fetchSearchHtml("marginalia", "https://peer.stall.example/", { acceptLanguage: "en" });
+              return hit("marginalia");
+            },
+          },
+          ...(bing === "absent"
+            ? []
+            : [
+                {
+                  name: "bing",
+                  execute: async () => {
+                    await new Promise((resolve) => setTimeout(resolve, 1700));
+                    return bing === "hit" ? hit("bing") : [];
+                  },
+                },
+              ]),
+        ],
+        queries: [{ query: "fixture", locale: "en" }],
+        mode: "fallback",
+        repeats: 1,
+        maxAttempts: 3,
+        delayMs,
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(5000);
+    const { result, network } = await pending;
+    expect(result.attempts[0]).toMatchObject({ error: "provider-error", phaseTimings: { validationTimeouts: 1 } });
+    expect(result.attempts.map((a) => a.provider)).toEqual(order);
+    expect(seen).toEqual(["ddg.stall.example"]);
+    expect(network.requests).toBe(1);
+    expect(result.runs[0]).toMatchObject({ resultCount: 1, durationMs, pacingMs: delayMs });
+  },
+);
