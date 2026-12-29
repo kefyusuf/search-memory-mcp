@@ -321,3 +321,25 @@ describe("DDG challenge cooldown recovery", () => {
     expect(slow.attempts.map((x) => x.provider)).toEqual(["duckduckgo", "marginalia", "bing"]);
   });
 });
+it.each([1499, 1500, 4695])("preserves recovery after a %i ms DDG error", async (ms) => {
+  vi.useFakeTimers();
+  const s = setup(
+    async () => {
+      vi.advanceTimersByTime(ms);
+      throw new Error("slow");
+    },
+    async () => [],
+  );
+  expect(await s.run()).toEqual(result("marginalia"));
+  expect(s.calls).toEqual(ms < 1500 ? ["duckduckgo", "marginalia"] : ["duckduckgo", "bing", "marginalia"]);
+  expect(s.healthTracker.isChallengeCoolingDown("duckduckgo")).toBe(false);
+});
+it("skips the initial wait page after DDG overruns its fetch budget", async () => {
+  vi.useFakeTimers();
+  const s = setup(async () => {
+    vi.advanceTimersByTime(4695);
+    throw new Error("slow");
+  });
+  expect(await s.run()).toEqual(result("bing"));
+  expect(s.calls).toEqual(["duckduckgo", "bing"]);
+});

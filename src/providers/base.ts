@@ -3,6 +3,7 @@ import type { SearchLocale } from "../search-utils.js";
 
 // Soft monotonic target, not a cancellation deadline for the last available source.
 export const FALLBACK_TARGET_MS = 5000;
+export const DDG_FETCH_MS = 1500;
 const RECOVERY_RESERVE_MS = 1800;
 const COMPLETION_MARGIN_MS = 100;
 const MIN_FETCH_MS = 500;
@@ -10,8 +11,8 @@ const MIN_FETCH_MS = 500;
 export function fallbackFetchMs(deadline: number | undefined, stage: "ddg" | "bingRetry"): number {
   const remaining = deadline === undefined ? 0 : deadline - performance.now();
   // Once the target is missed, shortening the legacy allowance cannot recover it.
-  if (remaining <= 0) return stage === "ddg" ? 1500 : 1000;
-  const maximum = stage === "ddg" ? 1500 : 2000;
+  if (remaining <= 0) return stage === "ddg" ? DDG_FETCH_MS : 1000;
+  const maximum = stage === "ddg" ? DDG_FETCH_MS : 2000;
   const available = remaining - RECOVERY_RESERVE_MS - COMPLETION_MARGIN_MS;
   return Math.max(MIN_FETCH_MS, Math.min(maximum, Math.floor(available)));
 }

@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
 const mode = process.argv[2];
 assert(["paced", "unpaced", "client", "server", "--live", "live-server"].includes(mode));
+const fixture = mode === "client" || mode === "server" ? process.env.DDG_FIXTURE || undefined : undefined;
+assert(!fixture || ["disabled", "cold", "stall"].includes(fixture));
 const panel = readFileSync(new URL("./wider-repeat-v1.jsonl", import.meta.url), "utf8")
   .trim()
   .split("\n")
@@ -57,6 +59,11 @@ if (baseline) {
 } else if (mode.endsWith("server")) {
   const { WebSearchServer } = await import("../../build/index.js");
   const { withProviderRequestBudget } = await import("../../build/providers/request-budget.js");
+  if (mode === "server" && process.env.DDG_FIXTURE === "disabled") {
+    const { TransformersEmbeddingProvider } = await import("../../build/cache/embedding.js");
+    TransformersEmbeddingProvider.prototype.warmUp = () => undefined;
+    TransformersEmbeddingProvider.prototype.getEmbedding = async () => [];
+  }
   const server = new WebSearchServer();
   const invoke = server.callTool.bind(server);
   let index = 0;
@@ -68,7 +75,22 @@ if (baseline) {
         !args.deep &&
         !args.expand_query,
     );
-    return (await withProviderRequestBudget(6, () => invoke(name, args, ctx))).result;
+    let last = performance.now();
+    let gap = 0;
+    const tick = () => {
+      const now = performance.now();
+      gap = Math.max(gap, now - last);
+      last = now;
+    };
+    const timer = setInterval(tick, 10);
+    try {
+      const { result } = await withProviderRequestBudget(6, () => invoke(name, args, ctx));
+      tick();
+      if (result.structuredContent) result.structuredContent.maxTickGapMs = Math.round(gap);
+      return result;
+    } finally {
+      clearInterval(timer);
+    }
   };
   await server.run();
 } else {
@@ -81,6 +103,7 @@ if (baseline) {
     command: process.execPath,
     args: [fileURLToPath(import.meta.url), mode === "--live" ? "live-server" : "server"],
     env: {
+      DDG_FIXTURE: fixture ?? "",
       HF_HOME: resolve(process.env.HF_HOME),
       CACHE_DB_PATH: join(dir, "cache.db"),
       SEARCH_PROVIDERS: names.join(","),
@@ -90,7 +113,7 @@ if (baseline) {
   });
   try {
     await client.connect(transport);
-    for (const { query } of queries) {
+    for (const { query } of mode === "client" && process.env.DDG_FIXTURE ? queries.slice(0, 1) : queries) {
       if (query === panel[4].query) await new Promise((resolve) => setTimeout(resolve, 4000));
       const start = performance.now();
       const response = await client.callTool({
@@ -103,11 +126,14 @@ if (baseline) {
       console.log(
         JSON.stringify({
           mode,
+          fixture,
+          maxTickGapMs: data.maxTickGapMs,
           queryId: query === panel[4].query ? "q005" : "warmup",
           ms,
           cache: data.meta?.cache,
           count: data.results?.length,
           attempts: data.providerAttempts?.map((a) => [a.provider, a.status, a.durationMs, a.phaseTimings?.waitMs]),
+          phases: data.providerAttempts?.map((a) => a.phaseTimings),
         }),
       );
     }
