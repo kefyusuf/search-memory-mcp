@@ -5,7 +5,7 @@ const transport = vi.hoisted(() => vi.fn());
 vi.mock("../security/guarded-fetch.js", () => ({ guardedHttpFetch: transport }));
 afterEach(() => transport.mockReset());
 it.each(["duckduckgo", "bing"])(
-  "native %s timeout releases the stalled request before Marginalia",
+  "native %s timeout releases the stalled request before recovery",
   async (name) => {
     const trace: string[] = [];
     if (name === "bing")
@@ -27,6 +27,10 @@ it.each(["duckduckgo", "bing"])(
     );
     transport.mockImplementationOnce(async () => {
       trace.push("recovered");
+      if (name === "duckduckgo")
+        return new Response(
+          '<ol id="b_results"><li class="b_algo"><h2><a href="https://example.org/">Recovery</a></h2></li></ol>',
+        );
       return new Response(
         '<main><div class="border"><h2><a href="https://independent.example/">Fixture</a></h2><p class="mt-2">text</p></div></main>',
       );
@@ -42,7 +46,7 @@ it.each(["duckduckgo", "bing"])(
     expect(trace).toEqual(["TimeoutError", "recovered"]);
     expect(report.attempts.map((a) => [a.provider, a.status])).toEqual([
       [name, "error"],
-      ["marginalia", "ok"],
+      [name === "duckduckgo" ? "bing" : "marginalia", "ok"],
     ]);
     expect(report.runs[0]?.resultCount).toBe(1);
   },

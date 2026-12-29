@@ -2,6 +2,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 let bing = 0;
 export async function guardedHttpFetch(url, init) {
   const u = new URL(url);
+  if (u.hostname === "lite.duckduckgo.com" && process.env.DDG_FIXTURE) {
+    if (process.env.DDG_FIXTURE === "stall") Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 4695);
+    await sleep(10000, undefined, { signal: init.signal });
+    throw Error("DDG timer missing");
+  }
   if (u.hostname === "lite.duckduckgo.com")
     return new Response('<form id="challenge-form" action="//duckduckgo.com/anomaly.js"></form>');
   if (u.hostname === "www.bing.com") {

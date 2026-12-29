@@ -1,6 +1,7 @@
 import type { SearchResultItem } from "../cache/types.js";
 import {
   FALLBACK_TARGET_MS,
+  DDG_FETCH_MS,
   ProviderChallengeError,
   ProviderWaitDeferred,
   type SearchProvider,
@@ -121,7 +122,7 @@ async function runProvider(
   onAttempt?: ProviderAttemptListener,
   signal?: AbortSignal,
   options: {
-    onChallenge?: () => void;
+    onFailure?: (challenge: boolean) => void;
     onDeferred?: (wait: ProviderWaitDeferred) => void;
     fallbackDeadline?: number | undefined;
     deferWait?: boolean;
@@ -209,13 +210,13 @@ async function runProvider(
     }
     if (error instanceof ProviderChallengeError) {
       healthTracker.recordChallenge(provider.name);
-      options.onChallenge?.();
     } else if (error instanceof ProviderRateLimitError) {
       healthTracker.recordRateLimit(provider.name, error.retryAfterMs);
     } else {
       healthTracker.record(provider.name, false);
     }
     console.error(`Provider ${provider.name} error:`, error instanceof Error ? error.message : String(error));
+    options.onFailure?.(error instanceof ProviderChallengeError);
     report("error", 0, attemptError(error));
     return [];
   }
@@ -246,7 +247,7 @@ export async function executeProviderSearch({
     const continuations = new Set<SearchProvider>();
     // Keep the existing healthy-peer preference across requests only while a
     // configured DDG provider remains in a confirmed challenge cooldown.
-    let ddgChallenged = providers.some(
+    let preferBing = providers.some(
       (provider) => provider.name === "duckduckgo" && healthTracker.isChallengeCoolingDown(provider.name),
     );
     while (ordered.length > 0) {
@@ -254,7 +255,7 @@ export async function executeProviderSearch({
       const provider = ordered.shift();
       if (!provider) break;
       if (
-        ddgChallenged &&
+        preferBing &&
         provider.name === "marginalia" &&
         !continuations.has(provider) &&
         !deferred.has(provider) &&
@@ -268,7 +269,7 @@ export async function executeProviderSearch({
             healthTracker.getSnapshot(candidate.name).state === "closed",
         );
         if (bingIndex !== -1) {
-          // After a confirmed DDG block, try healthy Bing before paying a second
+          // After a DDG block or late failure, try healthy Bing before paying a second
           // provider's wait. Keep Marginalia available if alternatives fail/filter out.
           ordered.splice(bingIndex + 1, 0, provider);
           continue;
@@ -286,10 +287,13 @@ export async function executeProviderSearch({
         !deferred.has(provider) &&
         healthTracker.getSnapshot(provider.name).state === "closed" &&
         bingIndex !== -1;
+      const attemptStart = performance.now();
       const results = applyResultFilter(
         await runProvider(provider, query, locale, healthTracker, onAttempt, signal, {
-          onChallenge: () => {
-            if (provider.name === "duckduckgo") ddgChallenged = true;
+          onFailure: (challenge) => {
+            // Timer delivery can lag behind a blocked event loop. Keep this preference local to the request.
+            if (provider.name === "duckduckgo" && (challenge || performance.now() - attemptStart >= DDG_FETCH_MS))
+              preferBing = true;
           },
           fallbackDeadline:
             !deferred.has(provider) &&
