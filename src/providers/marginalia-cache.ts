@@ -34,7 +34,7 @@ export function createMarginaliaProvider({
   };
   const execute =
     (deferWait: boolean): SearchProvider["execute"] =>
-    async (query, locale, signal, quickFirstPage = false) => {
+    async (query, locale, signal, _hasReadyFallback, fallbackDeadline) => {
       throwIfAborted(signal);
       if (cacheEmptyResults && hasCachedEmpty(query, locale)) return [];
       const startedGeneration = generation;
@@ -58,7 +58,7 @@ export function createMarginaliaProvider({
           await searchMarginalia(
             query,
             locale,
-            deferWait ? { deferWait, quickFirstPage, ...(signal ? { signal } : {}) } : signal,
+            deferWait ? { deferWait, fallbackDeadline, ...(signal ? { signal } : {}) } : signal,
           ),
         );
       } catch (error) {

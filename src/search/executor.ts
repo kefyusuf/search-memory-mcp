@@ -130,7 +130,6 @@ async function runProvider(
     fallbackDeadline?: number | undefined;
     ddgValidationTimedOut?: boolean;
     deferWait?: boolean;
-    quickFirstPage?: boolean;
     resumed?: boolean;
   } = {},
 ): Promise<SearchResultItem[]> {
@@ -179,15 +178,13 @@ async function runProvider(
       if (healthTracker.hasRecentSuccess("marginalia")) recovery = "recent-success";
       else if (options.ddgValidationTimedOut) recovery = "dns-pressure";
     }
-    const results = await withProviderTimings(phaseTimings, () => {
-      if (options.quickFirstPage && provider.executeWithDeferredWait)
-        return provider.executeWithDeferredWait(query, locale, signal, true);
-      return options.fallbackDeadline !== undefined
+    const results = await withProviderTimings(phaseTimings, () =>
+      options.fallbackDeadline !== undefined
         ? execute.call(provider, query, locale, signal, true, options.fallbackDeadline, recovery)
         : signal
           ? execute.call(provider, query, locale, signal)
-          : execute.call(provider, query, locale);
-    });
+          : execute.call(provider, query, locale),
+    );
     throwIfAborted(signal);
     const deduped = dedupeProviderResults(results);
 
@@ -301,7 +298,6 @@ export async function executeProviderSearch({
       }
       const attemptStart = performance.now();
       const attempt = runProvider(provider, query, locale, healthTracker, onAttempt, signal, {
-        quickFirstPage: !!releaseTrial,
         ddgValidationTimedOut,
         onFailure: (challenge, validationTimedOut) => {
           // Timer delivery can lag behind a blocked event loop. Keep this preference local to the request.
@@ -316,7 +312,8 @@ export async function executeProviderSearch({
         fallbackDeadline:
           !deferred.has(provider) &&
           healthTracker.getSnapshot(provider.name).state === "closed" &&
-          ((provider.name === "duckduckgo" && bingIndex !== -1) ||
+          (releaseTrial ||
+            (provider.name === "duckduckgo" && bingIndex !== -1) ||
             (provider.name === "bing" &&
               ordered.some(
                 (candidate) =>

@@ -40,7 +40,7 @@ type Bing = keyof typeof bingDns | "off";
 type Marginalia = keyof typeof marginaliaDns | "off";
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-it("returns to Bing after a short priority DNS cutoff and never dispatches on the late answer", async () => {
+it.each([0, 1000])("never dispatches on late priority DNS after %i ms of prior work", async (priorMs) => {
   useVirtualTime();
   const healthTracker = new ProviderHealthTracker();
   healthTracker.recordChallenge("duckduckgo");
@@ -56,22 +56,32 @@ it("returns to Bing after a short priority DNS cutoff and never dispatches on th
     await sleep(100);
     return new Response(bingHit);
   });
-  const pending = withProviderRequestBudget(3, () =>
+  const prior = {
+    name: "prior",
+    execute: async () => {
+      await sleep(priorMs);
+      return [];
+    },
+  };
+  const pending = withProviderRequestBudget(4, () =>
     runProviderBaseline({
       healthTracker,
-      providers: buildProviders(["duckduckgo", "marginalia", "bing"]),
+      providers: [prior, ...buildProviders(["duckduckgo", "marginalia", "bing"])],
       queries: [{ query: "controlled", locale: "en" }],
       mode: "fallback",
       repeats: 1,
-      maxAttempts: 3,
+      maxAttempts: 4,
       delayMs: 0,
     }),
   );
   await vi.advanceTimersByTimeAsync(3000);
   const { result, network } = await pending;
-  expect(result.runs[0]).toMatchObject({ durationMs: 1100, resultCount: 1 });
-  expect(result.attempts[1]).toMatchObject({ provider: "marginalia", durationMs: 900, error: "timeout" });
-  expect(healthTracker.getSnapshot("marginalia").recentFailures).toBe(0);
+  // The existing one-second guard is a genuine DNS failure when it expires first.
+  const cutoff = priorMs ? 900 : 1000;
+  expect(result.runs[0]).toMatchObject({ durationMs: priorMs + cutoff + 200, resultCount: 1 });
+  expect(result.attempts[2]).toMatchObject({ provider: "marginalia", durationMs: cutoff, status: "error" });
+  expect(result.attempts[2]?.phaseTimings?.validationTimeouts ?? 0).toBe(priorMs ? 0 : 1);
+  expect(healthTracker.getSnapshot("marginalia").recentFailures).toBe(priorMs ? 0 : 1);
   expect(network).toMatchObject({ requests: 2, rejected: 0, peakConcurrency: 1 });
   expect(sent).toEqual(["www.bing.com"]);
 });

@@ -167,7 +167,7 @@ describe("spaced Marginalia priority during a confirmed DDG challenge cooldown",
   });
 
   it("does not let a short local cutoff disable a slower last-source recovery", async () => {
-    const s = fixture({ firstMs: 1600 });
+    const s = fixture({ firstMs: 2200 });
     s.ready();
     s.healthTracker.record("marginalia", true);
     for (let i = 0; i < 5; i++) {
@@ -183,9 +183,9 @@ describe("spaced Marginalia priority during a confirmed DDG challenge cooldown",
     expect(s.attempts.filter((a) => a.error?.includes("trial"))).toHaveLength(5);
     s.healthTracker.recordRateLimit("bing", 60000);
     const pending = s.run();
-    await vi.advanceTimersByTimeAsync(1600);
+    await vi.advanceTimersByTimeAsync(2200);
     expect((await pending)[0]?.source).toBe("marginalia");
-    expect(s.attempts.at(-1)).toMatchObject({ durationMs: 1600, status: "ok" });
+    expect(s.attempts.at(-1)).toMatchObject({ durationMs: 2200, status: "ok" });
   });
 
   it("passes caller cancellation through a quick first page without starting Bing", async () => {
@@ -198,6 +198,41 @@ describe("spaced Marginalia priority during a confirmed DDG challenge cooldown",
     await expect(pending).rejects.toMatchObject({ code: "cancelled" });
     await vi.advanceTimersByTimeAsync(2000);
     expect(s.calls.map((c) => c.name)).toEqual(["marginalia"]);
+    expect(s.healthTracker.getSnapshot("marginalia").recentFailures).toBe(0);
+  });
+
+  it("retains a real Retry-After while Bing recovers and later trials are spaced", async () => {
+    const s = fixture();
+    s.ready();
+    transport.mockResolvedValueOnce(new Response(null, { status: 429, headers: { "Retry-After": "60" } }));
+    expect((await s.run())[0]?.source).toBe("bing");
+    vi.advanceTimersByTime(10000);
+    expect((await s.run())[0]?.source).toBe("bing");
+    expect(s.healthTracker.getSnapshot("marginalia")).toMatchObject({ state: "open", backoffRemainingMs: 50000 });
+    expect(s.attempts.filter((a) => a.provider === "marginalia").map((a) => a.status)).toEqual(["error", "backoff"]);
+    expect(transport).toHaveBeenCalledTimes(3);
+  });
+
+  it("cuts off a stalled response body and observes the network ceiling before dispatching Bing", async () => {
+    const s = fixture();
+    s.ready();
+    transport.mockImplementationOnce(
+      async (_url: string, { signal }: { signal: AbortSignal }) =>
+        new Response(
+          new ReadableStream({
+            start(stream) {
+              signal.addEventListener("abort", () => stream.error(signal.reason), { once: true });
+            },
+          }),
+        ),
+    );
+    const pending = withProviderRequestBudget(1, () => s.run());
+    await vi.advanceTimersByTimeAsync(2000);
+    const { network, result } = await pending;
+    expect(result).toEqual([]);
+    expect(network).toMatchObject({ requests: 1, rejected: 1, peakConcurrency: 1 });
+    expect(transport).toHaveBeenCalledOnce();
+    expect(s.attempts[1]).toMatchObject({ status: "error", durationMs: 1800, phaseTimings: { bodyMs: 1800 } });
     expect(s.healthTracker.getSnapshot("marginalia").recentFailures).toBe(0);
   });
 
@@ -243,7 +278,7 @@ describe("spaced Marginalia priority during a confirmed DDG challenge cooldown",
   it.each(["expired", "rate-limit", "outage", "absent", "bing-probe", "aggregate"])(
     "keeps the regular Marginalia budget for %s",
     async (mode) => {
-      const s = fixture({ firstMs: 1600 });
+      const s = fixture({ firstMs: 1900 });
       const tracker = s.healthTracker;
       if (mode === "outage") for (let i = 0; i < 5; i++) tracker.record("duckduckgo", false);
       else if (mode === "rate-limit") tracker.recordRateLimit("duckduckgo", 60000);
@@ -286,9 +321,49 @@ describe("spaced Marginalia priority during a confirmed DDG challenge cooldown",
 });
 
 describe("controlled fallback timing and source selection", () => {
+  // Use the same assertions with native timers on demand. Only the tracker is aged, never the request clock.
+  it.each([
+    ["slow Bing after an empty page", empty, 400, hit, 3500, undefined, "bing"],
+    ["slow Marginalia when Bing stays empty", direct, 1600, bingEmpty, 250, "marginalia", "marginalia"],
+    ["a deferred recovery", wait(1), 400, bingEmpty, 250, "marginalia", "marginalia"],
+  ] as const)(
+    "compares both orders for %s",
+    async (label, page, firstMs, bing, bingMs, before, after) => {
+      if (process.env.COOLDOWN_PRIORITY_NATIVE === "1") {
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+      }
+      for (const priority of [false, true]) {
+        const s = fixture({ page, firstMs, bing, bingMs, continuationMs: 100 });
+        let age = 0;
+        const healthTracker = new ProviderHealthTracker({ now: () => performance.now() + age });
+        healthTracker.recordChallenge("duckduckgo");
+        age = 5000;
+        if (!priority) vi.spyOn(healthTracker, "tryAcquireChallengeTrial").mockReturnValue(undefined);
+        const start = performance.now();
+        const pending = withProviderRequestBudget(4, () => s.run({ healthTracker }));
+        if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(8000);
+        const { network, result } = await pending;
+        expect(result[0]?.source).toBe(priority ? after : before);
+        expect(network).toMatchObject({ rejected: 0, peakConcurrency: 1 });
+        expect(s.calls.filter((c) => c.name === "marginalia")).toHaveLength(1);
+        if (!vi.isFakeTimers()) {
+          console.log("native-priority", label, {
+            priority,
+            ms: Math.round(performance.now() - start),
+            source: result[0]?.source,
+            requests: network.requests,
+          });
+        }
+      }
+    },
+    20000,
+  );
+
   it.each([
     ["direct", direct, 400, 250, hit, 400, "marginalia", 1],
-    ["timeout", direct, 1600, 250, hit, 1150, "bing", 2],
+    ["slower recovery", direct, 1600, 250, hit, 1600, "marginalia", 1],
+    ["timeout", direct, 2200, 250, hit, 2050, "bing", 2],
     ["empty", empty, 400, 250, hit, 650, "bing", 2],
     ["deferred", wait(1), 400, 250, hit, 650, "bing", 2],
     ["at target", empty, 400, 4600, hit, 5000, "bing", 2],
@@ -369,18 +444,35 @@ describe("controlled fallback timing and source selection", () => {
       expect(Math.max(...result.runs.map((r) => r.durationMs))).toBe(Math.max(2150, expected));
     },
   );
-  it.each([899, 900, 901])("bounds the first page at the %i ms edge without truncating Bing", async (firstMs) => {
+  it.each([
+    [0, 1799, 1800],
+    [0, 1800, 1800],
+    [0, 1801, 1800],
+    [600, 1199, 1200],
+    [600, 1200, 1200],
+    [1500, 899, 900],
+    [1500, 900, 900],
+    [1500, 901, 900],
+    [2000, 900, 900],
+  ])("accounts for %i ms already spent before a %i ms first page", async (spent, firstMs, limit) => {
     const s = fixture({ firstMs, bingMs: 250 });
     s.ready();
-    const pending = s.run();
+    const prior = {
+      name: "prior",
+      execute: async () => {
+        await delay(spent);
+        return [];
+      },
+    };
+    const pending = s.run({ providers: [prior, ...s.providers] });
     await vi.advanceTimersByTimeAsync(4000);
     const results = await pending;
-    expect(results[0]?.source).toBe(firstMs < 900 ? "marginalia" : "bing");
-    expect(s.attempts[1]).toMatchObject({
+    expect(results[0]?.source).toBe(firstMs < limit ? "marginalia" : "bing");
+    expect(s.attempts[2]).toMatchObject({
       provider: "marginalia",
-      durationMs: Math.min(firstMs, 900),
-      status: firstMs < 900 ? "ok" : "error",
+      durationMs: Math.min(firstMs, limit),
+      status: firstMs < limit ? "ok" : "error",
     });
-    if (firstMs >= 900) expect(s.calls[1]?.at - s.calls[0]!.at).toBe(900);
+    if (firstMs >= limit) expect(s.calls[1]?.at - s.calls[0]!.at).toBe(limit);
   });
 });

@@ -3,12 +3,7 @@ import type { SearchResultItem } from "../cache/types.js";
 import { InvocationError, throwIfAborted } from "../runtime/request-context.js";
 import { fetchSearchHtml } from "./shared.js";
 import { measureProviderPhase, measureProviderPhaseSync } from "../runtime/provider-timing.js";
-import {
-  MARGINALIA_TRIAL_MS,
-  ProviderChallengeError,
-  ProviderTrialTimeoutError,
-  ProviderWaitDeferred,
-} from "./base.js";
+import { fallbackFetchMs, ProviderChallengeError, ProviderTrialTimeoutError, ProviderWaitDeferred } from "./base.js";
 
 const MARGINALIA_ORIGIN = "https://marginalia-search.com";
 const MAX_WAIT_MS = 5_000;
@@ -139,7 +134,7 @@ export async function searchMarginalia(
         sleep?: (ms: number) => Promise<void>;
         signal?: AbortSignal;
         deferWait?: boolean;
-        quickFirstPage?: boolean;
+        fallbackDeadline?: number | undefined;
       } = {},
 ): Promise<SearchResultItem[]> {
   const options = optionsOrSignal instanceof AbortSignal ? { signal: optionsOrSignal } : optionsOrSignal;
@@ -147,11 +142,12 @@ export async function searchMarginalia(
   const startedAt = performance.now();
   return withinBudget(callerSignal, TOTAL_BUDGET_MS, async (signal) => {
     const url = `https://marginalia-search.com/search?query=${encodeURIComponent(query)}`;
-    const html = options.quickFirstPage
+    const trial = options.fallbackDeadline !== undefined;
+    const html = trial
       ? await withinBudget(
           signal,
-          MARGINALIA_TRIAL_MS,
-          (trial) => fetchPage(url, locale, trial),
+          fallbackFetchMs(options.fallbackDeadline, "marginaliaTrial"),
+          (trialSignal) => fetchPage(url, locale, trialSignal),
           () => new ProviderTrialTimeoutError("marginalia first-page trial timed out"),
         )
       : await fetchPage(url, locale, signal);
@@ -164,9 +160,7 @@ export async function searchMarginalia(
       if (wait.waitMs >= remainingBudget) throw budgetError();
       if (
         options.deferWait &&
-        (options.quickFirstPage ||
-          wait.waitMs >= MIN_HANDOFF_WAIT_MS ||
-          remainingBudget - wait.waitMs < CONTINUATION_RESERVE_MS)
+        (trial || wait.waitMs >= MIN_HANDOFF_WAIT_MS || remainingBudget - wait.waitMs < CONTINUATION_RESERVE_MS)
       ) {
         throw new ProviderWaitDeferred(wait.waitMs, async (resumeSignal) => {
           const caller =
