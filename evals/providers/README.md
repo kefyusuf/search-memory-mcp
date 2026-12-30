@@ -1,5 +1,7 @@
 # Provider reliability and request-cost baseline
 
+[Marginalia priority during DDG cooldown (#350)](cooldown-priority.md) returned results below five seconds on 6/6 final live MCP calls, with a maximum of 1560 ms. Marginalia won one of three opportunities after a short wait. Bing answered the other five searches. Earlier paced panels measured 50/50 hits below five seconds with 49 Bing wins. The samples do not establish a sustained change in source share.
+
 [Paired live Bing budget measurements (#347)](bing-window.md) compared #344 and #346 in four time windows. Both builds returned results within five seconds on 40/40 default searches. Bing supplied every item. The adaptive timeout appeared only in the separate Marginalia checks. See [controlled DNS recovery](adaptive-bing.md) for the slow-response tradeoff.
 
 Latest repeated retry observation: [#308 three time-separated windows](retry-windows-v1.md). **89/90 resultful, 82/90 (91.1%) resultful below five seconds**, p95 **7139 ms**, max **11210 ms**; q002 **7/9** below the threshold. Retry starts **3**, Bing provider recoveries **2**, selected retry Bing wins **2**, downstream recoveries **0**. Only one of the three retry-bearing searches was resultful below five seconds; all three were q005/repetition two. All adverse/source/state/phase outcomes are retained; natural zero exposure remains explicit and no sustained/global-causal or relevance-equivalence claim is made.

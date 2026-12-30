@@ -40,6 +40,52 @@ type Bing = keyof typeof bingDns | "off";
 type Marginalia = keyof typeof marginaliaDns | "off";
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+it.each([0, 1000])("never dispatches on late priority DNS after %i ms of prior work", async (priorMs) => {
+  useVirtualTime();
+  const healthTracker = new ProviderHealthTracker();
+  healthTracker.recordChallenge("duckduckgo");
+  vi.advanceTimersByTime(5000);
+  vi.spyOn(guarded, "guardedHttpFetch").mockImplementation(guarded.createGuardedHttpFetcher());
+  vi.spyOn(dns, "resolve6").mockResolvedValue([] as never);
+  vi.spyOn(dns, "resolve4").mockImplementation(
+    (host) => sleep(host === "marginalia-search.com" ? 1600 : 100).then(() => ["93.184.216.34"]) as never,
+  );
+  const sent: string[] = [];
+  transport.mockImplementation(async (url: string) => {
+    sent.push(new URL(url).hostname);
+    await sleep(100);
+    return new Response(bingHit);
+  });
+  const prior = {
+    name: "prior",
+    execute: async () => {
+      await sleep(priorMs);
+      return [];
+    },
+  };
+  const pending = withProviderRequestBudget(4, () =>
+    runProviderBaseline({
+      healthTracker,
+      providers: [prior, ...buildProviders(["duckduckgo", "marginalia", "bing"])],
+      queries: [{ query: "controlled", locale: "en" }],
+      mode: "fallback",
+      repeats: 1,
+      maxAttempts: 4,
+      delayMs: 0,
+    }),
+  );
+  await vi.advanceTimersByTimeAsync(3000);
+  const { result, network } = await pending;
+  // The existing one-second guard is a genuine DNS failure when it expires first.
+  const cutoff = priorMs ? 900 : 1000;
+  expect(result.runs[0]).toMatchObject({ durationMs: priorMs + cutoff + 200, resultCount: 1 });
+  expect(result.attempts[2]).toMatchObject({ provider: "marginalia", durationMs: cutoff, status: "error" });
+  expect(result.attempts[2]?.phaseTimings?.validationTimeouts ?? 0).toBe(priorMs ? 0 : 1);
+  expect(healthTracker.getSnapshot("marginalia").recentFailures).toBe(priorMs ? 0 : 1);
+  expect(network).toMatchObject({ requests: 2, rejected: 0, peakConcurrency: 1 });
+  expect(sent).toEqual(["www.bing.com"]);
+});
+
 async function measure(
   bing: Bing,
   marginalia: Marginalia,

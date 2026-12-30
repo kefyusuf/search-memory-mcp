@@ -4,6 +4,7 @@ import type { SearchLocale } from "../search-utils.js";
 // Soft monotonic target, not a cancellation deadline for the last available source.
 export const FALLBACK_TARGET_MS = 5000;
 export const DDG_FETCH_MS = 1500;
+const MIN_MARGINALIA_TRIAL_MS = 900;
 const RECOVERY_RESERVE_MS = 1800;
 const COMPLETION_MARGIN_MS = 100;
 const MIN_FETCH_MS = 500;
@@ -17,12 +18,21 @@ const BING_FIRST_BUDGETS = {
 };
 export type BingRecoveryHint = keyof typeof BING_FIRST_BUDGETS;
 
+// Both initial admission and a short upstream wait must leave room for the ordinary Bing floor.
+export const BING_FALLBACK_RESERVE_MS = BING_FIRST_BUDGETS.normal.minimumMs + COMPLETION_MARGIN_MS;
+export const MARGINALIA_TRIAL_MIN_REMAINING_MS = MIN_MARGINALIA_TRIAL_MS + BING_FALLBACK_RESERVE_MS;
+
 export function fallbackFetchMs(
   deadline: number | undefined,
-  stage: "ddg" | "bingFirst" | "bingRetry",
+  stage: "ddg" | "marginaliaTrial" | "bingFirst" | "bingRetry",
   recovery: BingRecoveryHint = "normal",
 ): number {
   const remaining = deadline === undefined ? 0 : deadline - performance.now();
+  if (stage === "marginaliaTrial") {
+    // Spend the unused recovery reserve before Bing, with a short floor for admitted trials.
+    const spent = Math.max(0, FALLBACK_TARGET_MS - remaining);
+    return Math.max(MIN_MARGINALIA_TRIAL_MS, Math.floor(RECOVERY_RESERVE_MS - spent));
+  }
   if (stage === "bingFirst") {
     const { minimumMs, reserveMs } = BING_FIRST_BUDGETS[recovery];
     // Once even the minimum would consume the target, shortening the
@@ -49,7 +59,7 @@ export interface SearchProvider {
     bingRecovery?: BingRecoveryHint,
   ): Promise<SearchResultItem[]>;
   /** Optional request-local wait handoff; ordinary execution remains unchanged. */
-  executeWithDeferredWait?(query: string, locale: SearchLocale, signal?: AbortSignal): Promise<SearchResultItem[]>;
+  executeWithDeferredWait?: SearchProvider["execute"];
   /** Exact local negative-cache lookup; never implies a live provider call. */
   hasCachedEmpty?(query: string, locale: SearchLocale): boolean;
   clearCachedEmpty?(): void;
@@ -72,6 +82,11 @@ export class ProviderWaitDeferred extends Error {
       return continuation(signal);
     };
   }
+}
+
+/** The local priority window ended before the regular provider budget. */
+export class ProviderTrialTimeoutError extends Error {
+  override name = "ProviderTrialTimeoutError";
 }
 
 /** A structurally confirmed verification page, not a valid empty result or ordinary failure. */
