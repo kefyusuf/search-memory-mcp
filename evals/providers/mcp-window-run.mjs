@@ -8,25 +8,17 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { validateLiveBudget } from "../../scripts/provider-benchmark-controls.mjs";
-import {
-  allowance,
-  checkStart,
-  delayMs,
-  inspect,
-  metrics,
-  parseInvocation,
-  perProcess,
-  read,
-  receipt,
-  sequence,
-  snapshot,
-  verify,
-} from "./mcp-window.mjs";
+import { allowance, delayMs, metrics, parseInvocation, perProcess } from "./mcp-window.mjs";
 
-const { live, fixture, server, slot } = parseInvocation(process.argv.slice(2), process.env.MCP_WINDOW_CHILD === "1");
+const args = process.argv.slice(2);
+const recovery = args.at(-1) === "--recovery";
+if (recovery) args.pop();
+const study = recovery ? await import("./marginalia-recovery.mjs") : await import("./mcp-window.mjs");
+const { checkStart, inspect, read, receipt, sequence, snapshot, verify } = study;
+const { live, fixture, server, slot } = parseInvocation(args, process.env.MCP_WINDOW_CHILD === "1");
 const slotArg = String(slot);
 const meta = snapshot(slot);
-const root = new URL(`../../.cache/352/${meta.arm}/build/`, import.meta.url);
+const root = new URL(`../../.cache/${recovery ? "354" : "352"}/${meta.arm}/build/`, import.meta.url);
 const queries = sequence(slot);
 const providers = ["duckduckgo", "marginalia", "bing"];
 const line = (object) => `${JSON.stringify(object)}\n`;
@@ -62,7 +54,8 @@ async function launchServer() {
           context.parentURL === new URL("providers/shared.js", root).href
         ) {
           intercepted = true;
-          return { shortCircuit: true, url: new URL("./q005-fixture.mjs", import.meta.url).href };
+          const file = recovery ? "./marginalia-recovery-fixture.mjs" : "./q005-fixture.mjs";
+          return { shortCircuit: true, url: new URL(file, import.meta.url).href };
         }
         return next(specifier, context);
       },
@@ -87,7 +80,8 @@ async function launchServer() {
     used = 0,
     trial = false;
   // Observe actual admission. Forward the original arguments and release callback unchanged.
-  if (meta.arm === "after") {
+  const readDecision = recovery ? study.observe(app, meta.arm) : undefined;
+  if (recovery || meta.arm === "after") {
     const tracker = app.healthTracker;
     const acquire = tracker.tryAcquireChallengeTrial.bind(tracker);
     tracker.tryAcquireChallengeTrial = (name) => {
@@ -133,7 +127,10 @@ async function launchServer() {
     // MCP error results lack structuredContent. Keep diagnostics separate from product output.
     return {
       ...result,
-      _meta: { ...result._meta, measurement: { attempts, trial, challenge, network, exhausted: !cap } },
+      _meta: {
+        ...result._meta,
+        measurement: { attempts, trial, challenge, network, exhausted: !cap, decision: readDecision?.(attempts) },
+      },
     };
   };
   await app.run();
@@ -162,6 +159,7 @@ async function runClient() {
         args: [
           fileURLToPath(import.meta.url),
           ...(live ? ["--live", slotArg, "server"] : ["priority-server", "1", slotArg]),
+          ...(recovery ? ["--recovery"] : []),
         ],
         env: {
           MCP_WINDOW_CHILD: "1",
@@ -184,7 +182,7 @@ async function runClient() {
       });
       const ms = Number((process.hrtime.bigint() - start) / 1000n) / 1000;
       const data = response.structuredContent;
-      const { attempts, trial, challenge, network, exhausted } = response._meta.measurement;
+      const { attempts, trial, challenge, network, exhausted, decision } = response._meta.measurement;
       const items = response.isError ? [] : (data?.results ?? []);
       const source = items[0]?.source ?? null;
       assert((!items.length || providers.includes(source)) && items.every((item) => item.source === source));
@@ -198,12 +196,13 @@ async function runClient() {
         ...(!items.length ? { error: exhausted ? "budget" : "tool" } : {}),
         trial,
         challenge,
+        ...(recovery ? { decision } : {}),
         network,
         attempts,
       };
       rows.push(row);
       if (live) appendFileSync(receipt(slot), line(row));
-      console.log(id, ms, items.length, source, trial, network.requests);
+      console.log(id, ms, items.length, source, trial, network.requests, ...(recovery ? [decision] : []));
     }
   } finally {
     try {
