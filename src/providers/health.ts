@@ -205,15 +205,18 @@ export class ProviderHealthTracker {
     return this.states.get(name) === "open" && this.challengeCooldowns.has(name);
   }
 
-  /** A failed priority request may retry after its own circuit allows a probe. */
-  recordTrialFailure(blocked: string, peer: string): void {
-    if (this.states.get(peer) === "open") {
-      this.recoveryTrialAt.set(peer, this.now() + ProviderHealthTracker.CHALLENGE_TRIAL_INTERVAL_MS);
-      return;
-    }
-    // One extra interval for a transient failure. Ordinary fallback stays available.
+  /** Bind late failures, including deferred waits, to the opportunity that admitted them. */
+  trialFailureHandler(blocked: string, peer: string): () => void {
     const cooldown = this.challengeCooldowns.get(blocked);
-    if (cooldown) cooldown.nextTrialAt += ProviderHealthTracker.CHALLENGE_TRIAL_INTERVAL_MS;
+    const nextTrialAt = cooldown?.nextTrialAt;
+    return () => {
+      if (this.states.get(peer) === "open") {
+        this.recoveryTrialAt.set(peer, this.now() + ProviderHealthTracker.CHALLENGE_TRIAL_INTERVAL_MS);
+      } else if (cooldown && cooldown.nextTrialAt === nextTrialAt) {
+        // Skip one interval on a transient failure. Ordinary fallback stays available.
+        cooldown.nextTrialAt += ProviderHealthTracker.CHALLENGE_TRIAL_INTERVAL_MS;
+      }
+    };
   }
 
   isTrialRecoveryDue(name: string): boolean {

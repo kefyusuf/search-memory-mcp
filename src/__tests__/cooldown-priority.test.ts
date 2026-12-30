@@ -523,6 +523,24 @@ describe("Marginalia recovery opportunities", () => {
     expect(s.healthTracker.getSnapshot("marginalia").backoffRemainingMs).toBe(299000);
   });
 
+  it("never charges a late trial failure to a subsequent DDG challenge", async () => {
+    const s = fixture();
+    s.ready();
+    vi.advanceTimersByTime(114900);
+    transport.mockImplementationOnce(async () => {
+      await delay(300);
+      return new Response(null, { status: 503 });
+    });
+    const previous = s.run();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(s.healthTracker.tryAcquire("duckduckgo")).toBe(true);
+    s.healthTracker.recordChallenge("duckduckgo");
+    await vi.advanceTimersByTimeAsync(200);
+    expect((await previous)[0]?.source).toBe("bing");
+    vi.advanceTimersByTime(4800);
+    expect((await s.run())[0]?.source).toBe("marginalia");
+  });
+
   it("sits out one extra trial after a transport failure without disabling last-source fallback", async () => {
     const s = fixture();
     s.ready();

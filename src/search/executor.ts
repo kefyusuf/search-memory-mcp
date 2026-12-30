@@ -131,7 +131,7 @@ async function runProvider(
     ddgValidationTimedOut?: boolean;
     deferWait?: boolean;
     resumed?: boolean;
-    priorityTrial?: boolean;
+    onTrialFailure?: (() => void) | undefined;
   } = {},
 ): Promise<SearchResultItem[]> {
   throwIfAborted(signal);
@@ -159,7 +159,7 @@ async function runProvider(
     publishProviderPhaseObservation(attempt);
   };
 
-  if (!healthTracker.tryAcquire(provider.name, options.priorityTrial)) {
+  if (!healthTracker.tryAcquire(provider.name, options.onTrialFailure !== undefined)) {
     console.error(`Skipping provider ${provider.name}: provider is in backoff window`);
     report("backoff", 0);
     return [];
@@ -225,7 +225,7 @@ async function runProvider(
       else if (error instanceof ProviderRateLimitError)
         healthTracker.recordRateLimit(provider.name, error.retryAfterMs);
       else healthTracker.record(provider.name, false);
-      if (options.priorityTrial) healthTracker.recordTrialFailure("duckduckgo", provider.name);
+      options.onTrialFailure?.();
     }
     console.error(`Provider ${provider.name} error:`, error instanceof Error ? error.message : String(error));
     // Benchmark request budgets mask transport errors but preserve phase counters.
@@ -274,7 +274,7 @@ export async function executeProviderSearch({
       ...providers.filter((provider) => deferred.has(provider)),
     ];
     // Carry original admission across a wait handoff without restarting the time budget.
-    const continuations = new Map<SearchProvider, boolean>();
+    const continuations = new Map<SearchProvider, (() => void) | undefined>();
     let ddgValidationTimedOut = false;
     // Keep the existing healthy-peer preference across requests only while a
     // configured DDG provider remains in a confirmed challenge cooldown.
@@ -328,6 +328,9 @@ export async function executeProviderSearch({
           ));
       const bounded =
         trial || (hasBackup && !deferred.has(provider) && healthTracker.getSnapshot(provider.name).state === "closed");
+      const onTrialFailure = trial
+        ? healthTracker.trialFailureHandler("duckduckgo", provider.name)
+        : continuations.get(provider);
       const attemptStart = performance.now();
       const attempt = runProvider(provider, query, locale, healthTracker, onAttempt, signal, {
         ddgValidationTimedOut,
@@ -344,7 +347,7 @@ export async function executeProviderSearch({
         fallbackDeadline: bounded ? fallbackDeadline : undefined,
         deferWait: canDefer,
         resumed: continuations.has(provider),
-        priorityTrial: continuations.get(provider) ?? trial,
+        onTrialFailure,
         ...(canDefer
           ? {
               onDeferred: (wait: ProviderWaitDeferred) => {
@@ -352,7 +355,7 @@ export async function executeProviderSearch({
                   ...provider,
                   execute: (_query, _locale, resumeSignal) => wait.resume(resumeSignal),
                 };
-                continuations.set(continuation, trial);
+                continuations.set(continuation, onTrialFailure);
                 ordered.splice(bingIndex + 1, 0, continuation);
               },
             }
