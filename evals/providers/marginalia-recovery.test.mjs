@@ -1,9 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { compare, metrics, panel } from "./mcp-window.mjs";
-import { checkStart, inspect, observe, order, receipt, sequence, snapshot } from "./marginalia-recovery.mjs";
+import { checkStart, inspect, observe, order, receipt, sequence, snapshot, summarize } from "./marginalia-recovery.mjs";
 
 const start = Date.parse("2026-12-30T19:00:00Z");
+test("repeat the wait page before the pause and return a direct post-cooldown hit in the local fixture", async () => {
+  const { guardedHttpFetch } = await import("./marginalia-recovery-fixture.mjs?pause=1");
+  const url = (i) => `https://marginalia-search.com/search?query=${encodeURIComponent(panel[i - 1].query)}`;
+  const response = await (await guardedHttpFetch(url(6))).text();
+  assert.match(response, /Wait A Moment/);
+  const href = response.match(/href="([^"]+)"/)[1];
+  assert.match(await (await guardedHttpFetch(new URL(href, url(6)))).text(), /Wait A Moment/);
+  assert.match(await (await guardedHttpFetch(url(9))).text(), /Independent fixture/);
+});
 const iso = (ms) => new Date(start + ms).toISOString();
 const attempt = (provider, status) => ({
   provider,
@@ -15,20 +24,72 @@ const attempt = (provider, status) => ({
 const report = (slot) => ({
   ...snapshot(slot),
   startedAt: iso(0),
-  finishedAt: iso(90000),
+  finishedAt: iso(slot >= 2 ? 215000 : 90000),
   rows: sequence(slot).map(({ id }, i) => ({
     id,
-    startedAt: iso(i * 5500),
+    startedAt: iso(i * 5500 + (slot >= 2 && i >= 8 ? 120000 : 0)),
     ms: 100,
     count: 5,
     source: "marginalia",
     trial: true,
     challenge: false,
     cache: "miss",
-    decision: { lowYield: false, recovery: false },
+    decision: { lowYield: false, recovery: false, ...(slot >= 2 ? { cooldown: null } : {}) },
     attempts: [attempt("duckduckgo", "backoff"), attempt("marginalia", "ok")],
     network: { requests: 1, failures: 0, peakConcurrency: 1, rejected: 0 },
   })),
+});
+
+test("pin the corrected build and validate the same mid-session pause on both second-panel arms", () => {
+  assert.notEqual(snapshot(2).build, snapshot(1).build);
+  assert.equal(snapshot(3).build, snapshot(0).build);
+  for (const slot of [2, 3]) {
+    const session = report(slot);
+    assert.equal(session.pauseMs, 125000);
+    assert.equal(inspect(session).length, 16);
+    session.rows[8].startedAt = iso(8 * 5500);
+    assert.throws(() => inspect(session));
+  }
+});
+
+test("classify only actual Marginalia cooldown events without exposing retry headers or error text", () => {
+  const tracker = { recordRateLimit: () => 42, recordChallenge: () => true };
+  const read = observe({ healthTracker: tracker }, "before", true);
+  tracker.recordChallenge("duckduckgo");
+  assert.equal(read([]).cooldown, null);
+  assert.equal(tracker.recordRateLimit("marginalia", 30000), 42);
+  assert.equal(read([attempt("marginalia", "error")]).cooldown, "retry-after");
+  assert.equal(tracker.recordChallenge("marginalia"), true);
+  assert.equal(read([attempt("marginalia", "error")]).cooldown, "challenge");
+  assert.equal(read([]).cooldown, null);
+  const bad = report(2);
+  bad.rows[0].decision.cooldown = "raw response";
+  assert.throws(() => inspect(bad));
+  bad.rows[0].decision.cooldown = "challenge";
+  assert.throws(() => inspect(bad));
+});
+
+test("report the two revisions separately and attribute a strict boundary miss to its exact session", () => {
+  const sessions = order.map((_, i) => {
+    const r = report(i);
+    const shift = (time) => new Date(Date.parse(time) + i * 360000).toISOString();
+    r.startedAt = shift(r.startedAt);
+    r.finishedAt = shift(r.finishedAt);
+    for (const row of r.rows) row.startedAt = shift(row.startedAt);
+    return r;
+  });
+  sessions[2].rows.at(-1).ms = 5000;
+  const result = summarize(sessions);
+  assert.deepEqual(
+    result.pairs.map((p) => p.strictLost),
+    [0, 1],
+  );
+  assert.equal(result.sessions[2].commit, snapshot(2).commit);
+  assert.equal(result.sessions[2].strict, 15);
+  assert.deepEqual(
+    result.exceptions.map((r) => r.slot),
+    [2],
+  );
 });
 
 test("observe original signals without extra decisions and reset after each request", () => {

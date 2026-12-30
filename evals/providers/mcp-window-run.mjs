@@ -18,7 +18,8 @@ const { checkStart, inspect, read, receipt, sequence, snapshot, verify } = study
 const { live, fixture, server, slot } = parseInvocation(args, process.env.MCP_WINDOW_CHILD === "1");
 const slotArg = String(slot);
 const meta = snapshot(slot);
-const root = new URL(`../../.cache/${recovery ? "354" : "352"}/${meta.arm}/build/`, import.meta.url);
+const directory = recovery ? `354/${study.buildDirectory(slot)}` : `352/${meta.arm}`;
+const root = new URL(`../../.cache/${directory}/build/`, import.meta.url);
 const queries = sequence(slot);
 const providers = ["duckduckgo", "marginalia", "bing"];
 const line = (object) => `${JSON.stringify(object)}\n`;
@@ -55,7 +56,9 @@ async function launchServer() {
         ) {
           intercepted = true;
           const file = recovery ? "./marginalia-recovery-fixture.mjs" : "./q005-fixture.mjs";
-          return { shortCircuit: true, url: new URL(file, import.meta.url).href };
+          const url = new URL(file, import.meta.url);
+          if (meta.pauseMs) url.searchParams.set("pause", "1");
+          return { shortCircuit: true, url: url.href };
         }
         return next(specifier, context);
       },
@@ -80,7 +83,7 @@ async function launchServer() {
     used = 0,
     trial = false;
   // Observe actual admission. Forward the original arguments and release callback unchanged.
-  const readDecision = recovery ? study.observe(app, meta.arm) : undefined;
+  const readDecision = recovery ? study.observe(app, meta.arm, !!meta.pauseMs) : undefined;
   if (recovery || meta.arm === "after") {
     const tracker = app.healthTracker;
     const acquire = tracker.tryAcquireChallengeTrial.bind(tracker);
@@ -173,7 +176,7 @@ async function runClient() {
       }),
     );
     for (const { id, query } of queries) {
-      if (rows.length) await sleep(delayMs);
+      if (rows.length) await sleep(rows.length === 8 && meta.pauseMs ? meta.pauseMs : delayMs);
       const startedAt = new Date().toISOString();
       const start = process.hrtime.bigint();
       const response = await client.callTool({
