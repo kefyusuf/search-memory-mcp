@@ -2,21 +2,58 @@
 
 [user] Reduce dependence on Bing during DuckDuckGo (DDG) cooldown while keeping resultful fallback searches below five seconds.
 
-## Policy
+**Both development panels stayed under five seconds on every search. Bing still supplied 49 of 50 answers.** Marginalia returned one direct hit and eight wait pages. The final change lets eligible searches complete short waits. Its MCP checks are separate from the two development panels.
 
-[agent] The search that detects a DDG challenge keeps the existing Bing preference. After five seconds of confirmed cooldown, an eligible fallback can give Marginalia the first opportunity. One health tracker admits one initial trial at a time and spaces starts by at least ten seconds. A new challenge period has its own grace period. No prior Marginalia hit is needed.
+## Routing
 
-Both peers must have closed circuits. Marginalia must support wait handoff and have no exact cached empty, with healthy Bing next. Admission requires at least 3000 ms left on the monotonic target, covering a 900 ms first page, the normal 2000 ms Bing floor and 100 ms for completion. These settings protect the immediate follow-up seen in [#318](challenge-headroom-v1.md) and allow direct answers like the 436 ms response in [#347](bing-window.md). They are tuning choices for this experiment.
+[agent] Keep Bing first on the search that detects a DDG challenge. After five seconds of confirmed cooldown, admit at most one initial Marginalia trial at a time per health tracker. Space starts by at least ten seconds. A new challenge period starts a fresh grace period. No prior Marginalia hit is needed. The grace period protects the immediate follow-up measured in [#318](challenge-headroom-v1.md).
 
-The initial implementation at `8cceba0` used a fixed 900 ms first page. After a controlled result loss, the revised version takes the unused portion of the existing 1800 ms recovery reserve, subject to a 900 ms floor. The clock is read at dispatch. With 600 ms already spent the allowance is 1200 ms. With 1500 ms spent on benchmark pacing it is 900 ms. The trial does not impose a new deadline on the last source.
+Both peers must have closed circuits. Marginalia must support wait handoff, have no exact cached empty and be followed directly by healthy Bing. The decision uses elapsed time, independent of query identity. It does not acquire a DDG probe or extend backoff. Aggregate mode and the configured provider order are unchanged.
 
-- A usable direct hit avoids Bing. An empty, filtered or failed response lets Bing run. A local trial timeout clears recent-success evidence without opening the provider circuit or caching an empty. A genuine block or rate limit still updates provider health.
-- A valid wait page yields to Bing immediately. If needed, the one-shot continuation still observes the requested delay and the remainder of the original 2500 ms Marginalia budget. Handing off does not start a parallel request.
-- The last available source keeps its usual allowance. A slow Bing can still exceed five seconds. A cancelled first page is never fetched a second time, so if Bing also fails a slower Marginalia hit may be lost. A successful provider response counts parsed items only. This does not evaluate their relevance.
+- **First page.** Admit a trial with at least 3000 ms remaining. That covers a 900 ms fetch, the ordinary 2000 ms Bing floor and a 100 ms completion margin. At dispatch, use the remainder of the existing 1800 ms recovery reserve, with a 900 ms floor. After 600 ms of prior work, allow 1200 ms. After 1500 ms of benchmark pacing, allow 900 ms.
+- **Short wait.** Wait at most one second before Bing, only when the full 2500 ms Marginalia budget fits alongside 2100 ms for Bing and completion. The requested delay must also leave at least 1000 ms for the continuation. Never shorten a requested delay. Longer or tighter feasible waits yield immediately to Bing. After a Bing miss the deferred continuation can resume once, charging the requested wait against the original budget.
+- **Recovery.** A usable result avoids Bing. Empty, filtered or failed results leave Bing available. A local cutoff clears recent-success evidence without opening the circuit or caching an empty. A real network failure, challenge or rate limit still affects health. No speculative parallel requests or duplicate first pages are sent.
 
-## Controlled comparison
+The five-second target is soft. A last source can still run long. A first page cut off before returning a hit can still lose a result if Bing fails too. Short waits can cost a second request and add latency when Bing is already fast.
 
-Run `npm test -- cooldown-priority marginalia-dns` with the locked dependencies. The tests exercise the real provider parsers and routing with simulated time and network responses. The control suppresses only the trial admission. Each ten-search panel shares a tracker, challenges DDG at 400 ms, returns a Bing hit in 250 ms and adds 1500 ms before every subsequent provider invocation. Both opportunities arise from elapsed time, independent of query identity.
+## Live observations before short-wait support
+
+Each panel used a fresh process, normal health and cache behavior, and the [same ten public queries](wider-repeat-v1.jsonl) in English and Turkish. The two builds differ. These panels are descriptive and measure parsed availability, without grading relevance. [#347](bing-window.md) previously recorded 40/40 Bing wins on each of its two builds.
+
+| Build and receipt                                      | UTC on 2026-12-29 | Hits under 5 s | Median / p95 / max ms | After subtracting pacing ms | Bing calls / wins | Bing items / total | Admissions |
+| ------------------------------------------------------ | ----------------- | -------------: | --------------------: | --------------------------: | ----------------: | -----------------: | ---------: |
+| [Fixed 900 ms, `8cceba0`](cooldown-priority-live.json) | 21:58:14–21:59:13 |          30/30 |    1686 / 3535 / 3832 |             172 / 700 / 822 |           29 / 29 |          290 / 291 |         37 |
+| [Adaptive, `69bf74c`](cooldown-priority-revised.json)  | 22:06:07–22:06:48 |          20/20 |    1677 / 3423 / 3491 |             170 / 475 / 612 |           20 / 20 |          200 / 200 |         25 |
+
+- DDG challenged on each first search and was skipped on the following 29 and 19 searches. The first q002 took 1712 and 1665 ms respectively.
+- The only direct Marginalia win was q010 in pass two of the fixed panel. It returned one item in 1785 ms. Its counterpart on the adaptive build requested a one-second wait and handed off to Bing.
+- Of eight deferred pages, six requested one second and two requested two seconds. Bing recovered every handoff. No continuation started. The fixed build saw two successful Bing retries. The longest search, q005 on pass two, included 3010 ms of pacing, 265 ms for Marginalia and 557 ms for Bing including its retry. The adaptive build had no retries. Its slowest search was q004 on pass one with 3016 ms of pacing.
+- All 383 checked source, build, runner, lockfile and corpus identities stayed unchanged within each panel. Total usage was 62 admissions under a combined ceiling of 100, concurrency one, zero rejections, zero transport failures and zero paid requests. No outcome was replaced. The pacing itself leaves too little time to admit the final short-wait path. The unobserved continuations cannot be counted as wins.
+
+A strict hit needs at least one item and elapsed time below 5000 ms, including pacing. Percentiles use nearest rank over every search. Adjusted times subtract measured pacing per row before ranking. That cannot reproduce an unpaced run or measure MCP client latency. One host, short windows, shared state and changing upstream responses limit inference about sustained reliability.
+
+## Final MCP validation
+
+### Controlled responses
+
+The [stdio transcript](cooldown-priority-stdio.jsonl) records three rounds of each case. The real MCP SDK launched the built server with fresh SQLite storage and called `web_search`. A controlled q001 challenge warmed up each process. A 5200 ms gap aged the cooldown before timing q005 from `callTool` to the reply. Both responses from Marginalia take 250 ms each in the fixture. Bing returns a hit after 200 ms. Provider transport is simulated, embeddings are disabled and cross-lingual expansion is off. Each target was a cache miss with one item and two transport admissions.
+
+| Requested wait | q005 source                    | Durations ms     | Median ms | Hits under 5 s |
+| -------------- | ------------------------------ | ---------------- | --------: | -------------: |
+| 1 second       | Marginalia after the full wait | 1536, 1553, 1549 |      1549 |            3/3 |
+| 2 seconds      | Bing after handoff             | 479, 481, 482    |       481 |            3/3 |
+
+The one-second case recorded 1004, 1008 and 1015 ms of actual waiting. It skipped all three Bing calls. The two-second case issued no continuation. The earlier adaptive implementation handed the one-second case to Bing.
+
+### Final live SDK protocol
+
+[agent] The two development panels ended before short-wait support. Their pacing cannot exercise this new path. Qualify the final build separately with one fresh SDK session using `node evals/providers/q005-timing.mjs --live --cooldown-panel`. Keep the first six public queries in file order and all six outcomes, including q001. There is no forced challenge or prior success. Leave 5200 ms between replies and subsequent calls, outside the timer. This spacing deliberately makes the grace period observable. The SDK sends only the query text, so locale resolution follows normal tool behavior.
+
+Use the same model-disabled client configuration and fresh SQLite database as the controlled trial. Run one search at a time, with the default three free providers and at most five returned items per search. Each tool call has a ceiling of six transport admissions, including retries and redirects. Six calls permit at most 36 admissions, keeping overall usage at or below 98 including the earlier 62. No replacement searches. Report client elapsed time, strict hits, winners and wait or retry evidence separately. A controlled dry run uses `node evals/providers/q005-timing.mjs priority 1 --cooldown-panel`.
+
+## Controlled comparisons
+
+A ten-search panel shares a tracker, challenges DDG at 400 ms, returns a Bing hit in 250 ms and adds 1500 ms before every subsequent provider execution. The control suppresses only trial admission. These tests use real parsers and simulated time.
 
 | Scenario                               | Bing calls | Marginalia wins | Network admissions | Hits under 5 s | Max ms |
 | -------------------------------------- | ---------: | --------------: | -----------------: | -------------: | -----: |
@@ -26,35 +63,36 @@ Run `npm test -- cooldown-priority marginalia-dns` with the locked dependencies.
 | Empty page, 400 ms                     |         10 |               0 |                 13 |          10/10 |   3650 |
 | One-second wait requested after 400 ms |         10 |               0 |                 13 |          10/10 |   3650 |
 
-Separate unpaced searches start in an eligible cooldown. A direct hit takes 400 ms, a 2200 ms response hits the 1800 ms cutoff and Bing finishes at 2050 ms. Either an empty or a deferred page followed by Bing takes 650 ms. A 400 ms empty followed by a 4600 ms Bing hit fails the strict target at exactly 5000 ms. A double empty after Bing's retry fails despite finishing in 1150 ms.
+With no pacing, the following mock transports ran with real Node timers. The tracker was aged to the start of an eligible cooldown. Each cell is a single observation. The fixed cutoff lost a 1600 ms hit while Bing stayed empty. This motivated using spare recovery time. Short waits then became the main opportunity after the two live panels.
 
-With guarded DNS validation a 1600 ms lookup trips the existing 1000 ms DNS limit and Bing finishes at 1200 ms. With 1000 ms of prior work, the local 900 ms cutoff fires first and Bing finishes at 2100 ms. Only the former counts as a provider failure. Neither late answer dispatches.
+| Responses                                       | Previous ordering     | Fixed cutoff          | Adaptive cutoff       | Final trial           |
+| ----------------------------------------------- | --------------------- | --------------------- | --------------------- | --------------------- |
+| Marginalia empty at 400 ms, Bing hit at 3500 ms | No hit in 3583 ms     | Bing in 3931 ms       | Bing in 3929 ms       | Bing in 3927 ms       |
+| Marginalia hit at 1600 ms, Bing empty twice     | Marginalia in 2402 ms | No hit in 1687 ms     | Marginalia in 1616 ms | Marginalia in 1603 ms |
+| One-second wait, Bing empty twice               | Marginalia in 2317 ms | Marginalia in 1525 ms | Marginalia in 1516 ms | Marginalia in 1522 ms |
+| One-second wait, healthy Bing                   | Bing in 264 ms        | —                     | —                     | Marginalia in 1378 ms |
+| Two-second wait, healthy Bing                   | Bing in 265 ms        | —                     | —                     | Bing in 527 ms        |
 
-### Unpaced native timers
+The previous-order column used the control paired with the final trial. The last two cases were added for that comparison. In the one-second case with empty Bing, the final trial used two requests instead of four. With healthy Bing it used two instead of one.
 
-The same transport fixtures also ran under real Node timers. Only the clock used to age the initial DDG cooldown was offset. One sample per order illustrates the mechanism. The two controls for each case used the same inputs and varied by at most 14 ms. The table shows the control measured alongside the revised policy.
+Boundary tests also retain the adverse cases. Exactly 5000 ms fails the strict target. A double empty fails despite finishing in 1150 ms. A stalled continuation followed by a 2000 ms Bing hit takes 4500 ms. A 1600 ms DNS lookup triggers the existing 1000 ms guard. With 1000 ms of prior work the local 900 ms cutoff fires first. Only the former counts as a provider outage. Neither late DNS answer sends an HTTP request.
 
-| Responses                                       | Previous ordering     | Fixed 900 ms          | Revised trial         |
-| ----------------------------------------------- | --------------------- | --------------------- | --------------------- |
-| Marginalia empty at 400 ms, Bing hit at 3500 ms | No result in 3595 ms  | Bing in 3931 ms       | Bing in 3929 ms       |
-| Marginalia hit at 1600 ms, Bing empty twice     | Marginalia in 2404 ms | No result in 1687 ms  | Marginalia in 1616 ms |
-| One-second wait, Bing empty twice               | Marginalia in 2315 ms | Marginalia in 1525 ms | Marginalia in 1516 ms |
+## Reproduction
 
-The fixed cutoff lost a result even though nearly the entire target was still available. The revised trial recovered it in one request. A first page beyond the revised cutoff still has that risk. Set `COOLDOWN_PRIORITY_NATIVE=1` and run `npm test -- cooldown-priority -t "compares both orders"` for the revised comparison with mocked transport.
+The following checks are offline after installing the locked dependencies. The native timing option uses real timers with mock responses. Each priority command runs a fresh SDK session.
 
-## Initial live panel
+```powershell
+npm run build
+npm test -- cooldown-priority marginalia-dns
+$env:COOLDOWN_PRIORITY_NATIVE = '1'
+npm test -- cooldown-priority -t "compares both orders"
+node evals/providers/q005-timing.mjs priority 1
+node evals/providers/q005-timing.mjs priority 2
+```
 
-[agent] Use one fresh process on the implementation commit and the existing [ten public queries](wider-repeat-v1.jsonl), five English and five Turkish, for three consecutive passes with shared provider health and caches. Keep all 30 outcomes. No paid API, forced failure, selected probe, concurrent panel or replacement run. The cap of 100 admissions includes failed prechecks, redirects, retries and continuations. Concurrency is one. Freeze source, emitted JavaScript, runner, lockfile and corpus before traffic and verify them afterwards.
+[agent] The live protocols were committed before their respective calls. The first panel used the command below at `8cceba0`. The confirmation at `69bf74c` used `--repeats 2 --max-requests 60` after 37 admissions in the first panel. The limit covers failed prechecks, redirects, retries and continuations. For an authorized repeat, choose a new output file and a fresh process per panel.
 
 ```powershell
 $env:SEARCH_PROVIDERS = 'duckduckgo,marginalia,bing'
-node scripts/benchmark-providers.mjs --live --mode fallback --limit 10 --repeats 3 --delay 1500 --concurrency 1 --max-requests 100 --json evals/providers/cooldown-priority-live.json evals/providers/wider-repeat-v1.jsonl
+node scripts/benchmark-providers.mjs --live --mode fallback --limit 10 --repeats 3 --delay 1500 --concurrency 1 --max-requests 100 --json new-panel.json evals/providers/wider-repeat-v1.jsonl
 ```
-
-Count hits with at least one parsed item and strict hits with total time below 5000 ms, including measured pacing. Use nearest-rank percentiles over all searches. Report Bing executions separately from wins and returned items, retaining cooldown skips, cached empties, wait handoffs, errors and retries. Also report per-search time after subtracting measured pacing. This adjusted view cannot simulate independent unpaced searches or measure MCP client latency. Compare against [#347](bing-window.md) descriptively. Different windows, upstream responses and shared state prevent a causal or sustained reliability claim.
-
-The [fixed-window receipt](cooldown-priority-live.json) covers 21:58:14–21:59:13 UTC on 2026-12-29. All 383 checked identities stayed unchanged. All 30 searches returned results below five seconds. Median / p95 / maximum were 1686 / 3535 / 3832 ms including pacing and 172 / 700 / 822 ms after subtraction. DDG challenged once and skipped 29 times. Marginalia won q010 on pass two with one item in 1785 ms including pacing. Four other opportunities yielded to Bing. Bing won 29 searches with 290 items and retried twice. The slowest search was q005 on pass two, including 3010 ms of pacing, a 265 ms deferred page and 557 ms of Bing including its retry. Network admissions totaled 37 with no rejections, overlap or paid calls.
-
-## Revised build validation
-
-[agent] After changing the first-page allowance, retain the initial receipt and run a separate confirmation on the revised build. Use the same command with `--repeats 2 --max-requests 60 --json evals/providers/cooldown-priority-revised.json`. Keep all 20 outcomes in this fresh process. The 37 admissions already used plus the new cap of 60 stay below the original combined ceiling of 100. No further live run. At this pacing both builds should use the 900 ms floor. The native tests above isolate the longer allowance without artificial pacing.

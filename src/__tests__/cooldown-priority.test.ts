@@ -305,18 +305,89 @@ describe("spaced Marginalia priority during a confirmed DDG challenge cooldown",
     expect(s.healthTracker.getSnapshot("marginalia")).toMatchObject({ state: "half-open", available: true });
   });
 
-  it.each([0.25, 1, 2])("hands off a %s second wait and only resumes after a Bing miss", async (seconds) => {
-    const s = fixture({ page: wait(seconds), firstMs: 100, bing: bingEmpty, bingMs: 50, continuationMs: 50 });
+  it.each([0.25, 1, 2])(
+    "hands off a %s second wait with limited headroom and resumes after a Bing miss",
+    async (seconds) => {
+      const s = fixture({ page: wait(seconds), firstMs: 100, bing: bingEmpty, bingMs: 50, continuationMs: 50 });
+      s.ready();
+      const prior = {
+        name: "prior",
+        execute: async () => {
+          await delay(1000);
+          return [];
+        },
+      };
+      const pending = withProviderRequestBudget(4, () => s.run({ providers: [prior, ...s.providers] }));
+      await vi.advanceTimersByTimeAsync(4000);
+      const { result, network } = await pending;
+      expect(result[0]?.source).toBe("marginalia");
+      expect(s.calls.map((c) => c.name)).toEqual(["marginalia", "bing", "bing", "resume"]);
+      expect(s.calls[3]!.at - s.calls[0]!.at).toBeGreaterThanOrEqual(100 + seconds * 1000);
+      expect(s.attempts.map((a) => a.status)).toEqual(["empty", "backoff", "deferred", "empty", "ok"]);
+      expect(s.attempts.at(-1)?.resumed).toBe(true);
+      expect(network).toMatchObject({ requests: 4, rejected: 0, peakConcurrency: 1 });
+    },
+  );
+
+  it.each([
+    [0, 400, 1, "marginalia"],
+    [400, 500, 1, "marginalia"],
+    [401, 400, 1, "bing"],
+    [0, 501, 1, "bing"],
+    [0, 100, 1.001, "bing"],
+    [0, 100, 2, "bing"],
+  ] as const)(
+    "preserves both budgets after %i ms of prior work, %i ms first page and %s s wait",
+    async (spent, firstMs, seconds, winner) => {
+      const s = fixture({ page: wait(seconds), firstMs, continuationMs: 300, bingMs: 250 });
+      s.ready();
+      const prior = {
+        name: "prior",
+        execute: async () => {
+          await delay(spent);
+          return [];
+        },
+      };
+      const pending = withProviderRequestBudget(2, () => s.run({ providers: [prior, ...s.providers] }));
+      await vi.advanceTimersByTimeAsync(5000);
+      const { result, network } = await pending;
+      expect(result[0]?.source).toBe(winner);
+      expect(s.calls.map((c) => c.name)).toEqual(["marginalia", winner === "bing" ? "bing" : "resume"]);
+      expect(s.calls[1]!.at - s.calls[0]!.at).toBe(firstMs + (winner === "bing" ? 0 : seconds * 1000));
+      expect(network).toMatchObject({ requests: 2, rejected: 0, peakConcurrency: 1 });
+    },
+  );
+
+  it.each(["empty", "challenge", "stalled"])("returns to Bing exactly once after a %s continuation", async (kind) => {
+    const s = fixture({
+      page: wait(1),
+      firstMs: 400,
+      continuation: kind === "challenge" ? wait(1) : empty,
+      continuationMs: kind === "stalled" ? 2300 : 200,
+      bingMs: 2000,
+    });
     s.ready();
-    const pending = withProviderRequestBudget(4, () => s.run());
-    await vi.advanceTimersByTimeAsync(4000);
-    const { result, network } = await pending;
-    expect(result[0]?.source).toBe("marginalia");
-    expect(s.calls.map((c) => c.name)).toEqual(["marginalia", "bing", "bing", "resume"]);
-    expect(s.calls[3]!.at - s.calls[0]!.at).toBeGreaterThanOrEqual(100 + seconds * 1000);
-    expect(s.attempts.map((a) => a.status)).toEqual(["backoff", "deferred", "empty", "ok"]);
-    expect(s.attempts.at(-1)?.resumed).toBe(true);
-    expect(network).toMatchObject({ requests: 4, rejected: 0, peakConcurrency: 1 });
+    const pending = withProviderRequestBudget(3, () => s.run());
+    await vi.advanceTimersByTimeAsync(5000);
+    const { network, result } = await pending;
+    expect(s.calls.map((c) => c.name)).toEqual(["marginalia", "resume", "bing"]);
+    expect(result[0]?.source).toBe("bing");
+    expect(s.attempts.reduce((sum, a) => sum + a.durationMs, 0)).toBe(kind === "stalled" ? 4500 : 3600);
+    expect(s.healthTracker.isChallengeCoolingDown("marginalia")).toBe(kind === "challenge");
+    expect(network).toMatchObject({ requests: 3, rejected: 0, peakConcurrency: 1 });
+  });
+
+  it("cancels inside an admitted wait without a continuation or a Bing request", async () => {
+    const s = fixture({ page: wait(1), firstMs: 150 });
+    s.ready();
+    const controller = new AbortController();
+    const pending = s.run({ signal: controller.signal });
+    await vi.advanceTimersByTimeAsync(1000);
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ code: "cancelled" });
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(s.calls.map((c) => c.name)).toEqual(["marginalia"]);
+    expect(s.healthTracker.getSnapshot("marginalia").recentFailures).toBe(0);
   });
 });
 
@@ -325,7 +396,9 @@ describe("controlled fallback timing and source selection", () => {
   it.each([
     ["slow Bing after an empty page", empty, 400, hit, 3500, undefined, "bing"],
     ["slow Marginalia when Bing stays empty", direct, 1600, bingEmpty, 250, "marginalia", "marginalia"],
-    ["a deferred recovery", wait(1), 400, bingEmpty, 250, "marginalia", "marginalia"],
+    ["a one-second wait with empty Bing", wait(1), 400, bingEmpty, 250, "marginalia", "marginalia"],
+    ["a one-second wait with healthy Bing", wait(1), 250, hit, 250, "bing", "marginalia"],
+    ["a two-second wait with healthy Bing", wait(2), 250, hit, 250, "bing", "bing"],
   ] as const)(
     "compares both orders for %s",
     async (label, page, firstMs, bing, bingMs, before, after) => {
@@ -346,7 +419,7 @@ describe("controlled fallback timing and source selection", () => {
         const { network, result } = await pending;
         expect(result[0]?.source).toBe(priority ? after : before);
         expect(network).toMatchObject({ rejected: 0, peakConcurrency: 1 });
-        expect(s.calls.filter((c) => c.name === "marginalia")).toHaveLength(1);
+        expect(s.calls.filter((c) => c.name === "marginalia")).toHaveLength(!priority && before === "bing" ? 0 : 1);
         if (!vi.isFakeTimers()) {
           console.log("native-priority", label, {
             priority,
@@ -365,7 +438,8 @@ describe("controlled fallback timing and source selection", () => {
     ["slower recovery", direct, 1600, 250, hit, 1600, "marginalia", 1],
     ["timeout", direct, 2200, 250, hit, 2050, "bing", 2],
     ["empty", empty, 400, 250, hit, 650, "bing", 2],
-    ["deferred", wait(1), 400, 250, hit, 650, "bing", 2],
+    ["short wait", wait(1), 400, 250, hit, 1400, "marginalia", 2],
+    ["deferred", wait(2), 400, 250, hit, 650, "bing", 2],
     ["at target", empty, 400, 4600, hit, 5000, "bing", 2],
     ["no results", empty, 400, 250, bingEmpty, 1150, undefined, 3],
   ] as const)(

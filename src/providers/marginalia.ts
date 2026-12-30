@@ -3,7 +3,13 @@ import type { SearchResultItem } from "../cache/types.js";
 import { InvocationError, throwIfAborted } from "../runtime/request-context.js";
 import { fetchSearchHtml } from "./shared.js";
 import { measureProviderPhase, measureProviderPhaseSync } from "../runtime/provider-timing.js";
-import { fallbackFetchMs, ProviderChallengeError, ProviderTrialTimeoutError, ProviderWaitDeferred } from "./base.js";
+import {
+  BING_FALLBACK_RESERVE_MS,
+  fallbackFetchMs,
+  ProviderChallengeError,
+  ProviderTrialTimeoutError,
+  ProviderWaitDeferred,
+} from "./base.js";
 
 const MARGINALIA_ORIGIN = "https://marginalia-search.com";
 const MAX_WAIT_MS = 5_000;
@@ -158,10 +164,14 @@ export async function searchMarginalia(
       const detectedAt = performance.now();
       const remainingBudget = TOTAL_BUDGET_MS - (detectedAt - startedAt);
       if (wait.waitMs >= remainingBudget) throw budgetError();
-      if (
-        options.deferWait &&
-        (trial || wait.waitMs >= MIN_HANDOFF_WAIT_MS || remainingBudget - wait.waitMs < CONTINUATION_RESERVE_MS)
-      ) {
+      // Only a spaced trial can spend a full second waiting before Bing. Leave room
+      // for the entire remaining Marginalia budget, even if its continuation stalls.
+      const handOff =
+        options.fallbackDeadline === undefined
+          ? wait.waitMs >= MIN_HANDOFF_WAIT_MS
+          : wait.waitMs > MIN_HANDOFF_WAIT_MS ||
+            options.fallbackDeadline - detectedAt < remainingBudget + BING_FALLBACK_RESERVE_MS;
+      if (options.deferWait && (handOff || remainingBudget - wait.waitMs < CONTINUATION_RESERVE_MS)) {
         throw new ProviderWaitDeferred(wait.waitMs, async (resumeSignal) => {
           const caller =
             callerSignal && resumeSignal

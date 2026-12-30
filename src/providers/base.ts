@@ -18,9 +18,9 @@ const BING_FIRST_BUDGETS = {
 };
 export type BingRecoveryHint = keyof typeof BING_FIRST_BUDGETS;
 
-// A short first page must leave the ordinary Bing floor and completion margin intact.
-export const MARGINALIA_TRIAL_MIN_REMAINING_MS =
-  MIN_MARGINALIA_TRIAL_MS + BING_FIRST_BUDGETS.normal.minimumMs + COMPLETION_MARGIN_MS;
+// Both initial admission and a short upstream wait must leave room for the ordinary Bing floor.
+export const BING_FALLBACK_RESERVE_MS = BING_FIRST_BUDGETS.normal.minimumMs + COMPLETION_MARGIN_MS;
+export const MARGINALIA_TRIAL_MIN_REMAINING_MS = MIN_MARGINALIA_TRIAL_MS + BING_FALLBACK_RESERVE_MS;
 
 export function fallbackFetchMs(
   deadline: number | undefined,
