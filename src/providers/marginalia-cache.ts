@@ -7,6 +7,9 @@ import { searchMarginalia } from "./marginalia.js";
 
 const EMPTY_TTL_MS = 120_000;
 const MAX_EMPTY_ENTRIES = 128;
+const TRIAL_MISS_WINDOW_MS = 30_000;
+
+const trialLocale = ({ market, acceptLanguage }: SearchLocale) => JSON.stringify([market, acceptLanguage]);
 
 /** Local provider-instance state; shared hosted providers deliberately do not use this cache. */
 export function createMarginaliaProvider({
@@ -16,7 +19,7 @@ export function createMarginaliaProvider({
   now?: () => number;
   cacheEmptyResults?: boolean;
 } = {}): SearchProvider {
-  const entries = new Map<string, number>();
+  const entries = new Map<string, { at: number; trialLocale?: string }>();
   let generation = 0;
   const keyFor = (query: string, locale: SearchLocale) =>
     createHash("sha256")
@@ -24,13 +27,23 @@ export function createMarginaliaProvider({
       .digest("hex");
   const hasCachedEmpty = (query: string, locale: SearchLocale): boolean => {
     const key = keyFor(query, locale);
-    const expiresAt = entries.get(key);
-    if (expiresAt === undefined) return false;
-    if (expiresAt <= now()) {
+    const entry = entries.get(key);
+    if (!entry) return false;
+    if (now() - entry.at >= EMPTY_TTL_MS) {
       entries.delete(key);
       return false;
     }
     return true;
+  };
+  const shouldYieldTrial = (locale: SearchLocale): boolean => {
+    const scope = trialLocale(locale);
+    const since = now() - TRIAL_MISS_WINDOW_MS;
+    // Count distinct live misses in the bounded local cache. Reads never extend the window.
+    let misses = 0;
+    for (const entry of entries.values()) {
+      if (entry.at > since && entry.trialLocale === scope && ++misses === 2) return true;
+    }
+    return false;
   };
   const execute =
     (deferWait: boolean): SearchProvider["execute"] =>
@@ -44,10 +57,19 @@ export function createMarginaliaProvider({
           const key = keyFor(query, locale);
           entries.delete(key);
           if (results.length === 0) {
-            entries.set(key, now() + EMPTY_TTL_MS);
+            entries.set(key, {
+              at: now(),
+              ...(fallbackDeadline !== undefined ? { trialLocale: trialLocale(locale) } : {}),
+            });
             if (entries.size > MAX_EMPTY_ENTRIES) {
               const oldest = entries.keys().next().value;
               if (oldest !== undefined) entries.delete(oldest);
+            }
+          } else if (entries.size) {
+            // Recovery restores the opportunity without invalidating exact negatives.
+            const scope = trialLocale(locale);
+            for (const entry of entries.values()) {
+              if (entry.trialLocale === scope) delete entry.trialLocale;
             }
           }
         }
@@ -75,6 +97,7 @@ export function createMarginaliaProvider({
     ...(cacheEmptyResults
       ? {
           hasCachedEmpty,
+          shouldYieldTrial,
           clearCachedEmpty: () => {
             generation++;
             entries.clear();

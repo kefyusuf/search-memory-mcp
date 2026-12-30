@@ -29,6 +29,7 @@ export class ProviderHealthTracker {
   private readonly states = new Map<string, CircuitState>();
   private readonly probeInFlight = new Set<string>();
   private readonly challengeCooldowns = new Map<string, { nextTrialAt: number; inFlight: boolean }>();
+  private readonly recoveryTrialAt = new Map<string, number>();
   private readonly backoffLevels = new Map<string, number>();
   private readonly lastSuccessAt = new Map<string, number>();
 
@@ -91,8 +92,10 @@ export class ProviderHealthTracker {
   record(name: string, success: boolean): void {
     this.advanceIfExpired(name);
     const state = this.states.get(name) ?? "closed";
-    if (success && state !== "open") this.lastSuccessAt.set(name, this.now());
-    else this.lastSuccessAt.delete(name);
+    if (success && state !== "open") {
+      this.lastSuccessAt.set(name, this.now());
+      this.recoveryTrialAt.delete(name);
+    } else this.lastSuccessAt.delete(name);
 
     if (state === "half-open") {
       this.probeInFlight.delete(name);
@@ -143,7 +146,7 @@ export class ProviderHealthTracker {
         this.states.set(name, "open");
         this.backoffLevels.set(name, 0);
         this.probeInFlight.delete(name);
-        this.backoffUntil.set(name, this.now() + this.baseBackoffMs);
+        this.backoffUntil.set(name, Math.max(this.backoffUntil.get(name) ?? 0, this.now() + this.baseBackoffMs));
       }
     }
   }
@@ -186,7 +189,8 @@ export class ProviderHealthTracker {
     this.probeInFlight.delete(name);
     const delay = Math.max(1_000, Math.min(this.maxBackoffMs, Math.round(retryAfterMs)));
     this.states.set(name, "open");
-    this.backoffUntil.set(name, this.now() + delay);
+    // A shorter response from an overlapping request cannot revoke a longer Retry-After.
+    this.backoffUntil.set(name, Math.max(this.backoffUntil.get(name) ?? 0, this.now() + delay));
     const attempts = this.history.get(name) ?? [];
     attempts.push(false);
     if (attempts.length > ProviderHealthTracker.WINDOW) {
@@ -199,6 +203,22 @@ export class ProviderHealthTracker {
   isChallengeCoolingDown(name: string): boolean {
     this.advanceIfExpired(name);
     return this.states.get(name) === "open" && this.challengeCooldowns.has(name);
+  }
+
+  /** A failed priority request may retry after its own circuit allows a probe. */
+  recordTrialFailure(blocked: string, peer: string): void {
+    if (this.states.get(peer) === "open") {
+      this.recoveryTrialAt.set(peer, this.now() + ProviderHealthTracker.CHALLENGE_TRIAL_INTERVAL_MS);
+      return;
+    }
+    // One extra interval for a transient failure. Ordinary fallback stays available.
+    const cooldown = this.challengeCooldowns.get(blocked);
+    if (cooldown) cooldown.nextTrialAt += ProviderHealthTracker.CHALLENGE_TRIAL_INTERVAL_MS;
+  }
+
+  isTrialRecoveryDue(name: string): boolean {
+    const due = this.recoveryTrialAt.get(name);
+    return due !== undefined && this.now() >= due && this.isAvailable(name) && this.states.get(name) === "half-open";
   }
 
   /** Space peer trials within the current challenge without acquiring a probe on the blocked provider. */
@@ -227,13 +247,15 @@ export class ProviderHealthTracker {
    * Acquires permission to execute a request against the provider.
    * In half-open state, only a single concurrent probe is permitted.
    */
-  tryAcquire(name: string): boolean {
+  tryAcquire(name: string, priorityTrial = false): boolean {
     this.advanceIfExpired(name);
     const state = this.states.get(name) ?? "closed";
     if (state === "open") return false;
     if (state === "half-open") {
       if (this.probeInFlight.has(name)) return false;
       this.probeInFlight.add(name);
+      // A neutral release (e.g. caller cancellation) must not cause a tight retry loop.
+      if (priorityTrial) this.recoveryTrialAt.set(name, this.now() + ProviderHealthTracker.CHALLENGE_TRIAL_INTERVAL_MS);
       return true;
     }
     return true;
