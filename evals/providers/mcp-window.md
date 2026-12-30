@@ -2,6 +2,48 @@
 
 [user] Measure the change in Bing dependence after [#351](cooldown-priority.md) and the consistency of resultful fallback below five seconds on a wider, repeated panel.
 
+## Results on 2026-12-30
+
+**Bing handled 50 of 64 searches after #351, down from 64 of 64 (−21.9 percentage points).** Both builds returned results in under five seconds on 64/64 calls. The reduction varied from eight searches to zero per 16-query window. The new route took longer at p95 and used 25 more network admissions. It did not improve the observed success rate, which was already 100% in the control.
+
+| Measure                                         |     #349 control |              #351 |
+| ----------------------------------------------- | ---------------: | ----------------: |
+| Resultful searches                              |            64/64 |             64/64 |
+| Resultful SDK calls below 5000 ms               |            64/64 |             64/64 |
+| SDK p50 / p95 / maximum, ms                     | 174 / 663 / 1312 | 488 / 1879 / 2244 |
+| Searches executing Bing                         |     64/64 (100%) |     50/64 (78.1%) |
+| Bing wins among resultful searches              |     64/64 (100%) |     50/64 (78.1%) |
+| Bing items among all returned items             |   320/320 (100%) |   250/312 (80.1%) |
+| Bing transport admissions, including retries    |               68 |                51 |
+| Bing empty retries                              |                4 |                 1 |
+| Marginalia admissions / wins                    |            0 / 0 |           42 / 14 |
+| DDG admissions / challenge responses / backoffs |       4 / 4 / 60 |        4 / 4 / 60 |
+| All transport admissions                        |               72 |                97 |
+
+All 64 matched pairs retained a result and met the strict threshold. Fourteen changed from Bing to Marginalia, none changed in the other direction and 50 kept Bing. The #351 call was faster in 14 pairs and slower in 50, including all 26 pairs where it granted priority. The slowest #351 call was q008 in window 1 (2244.214 ms, leaving 2755.786 ms). It included a Marginalia error followed by Bing recovery.
+
+### Variation across the day
+
+Each time links to the corresponding sanitized receipt. Times are UTC. Each cell with an arrow compares control → #351 regardless of run order. Every slot returned results under five seconds on **16/16** calls. P95 equals the maximum at this sample size.
+
+| Window | Control start                  | #351 start                     | Bing executions | Priority wins / trials | SDK p50, ms | SDK p95 / max, ms | Admissions |
+| ------ | ------------------------------ | ------------------------------ | --------------: | ---------------------: | ----------: | ----------------: | ---------: |
+| 1      | [04:02:45](mcp-window-0.jsonl) | [04:06:26](mcp-window-1.jsonl) |         16 → 13 |                    3/8 |   169 → 695 |       1312 → 2244 |    20 → 25 |
+| 2      | [08:07:54](mcp-window-3.jsonl) | [08:03:25](mcp-window-2.jsonl) |          16 → 8 |                    8/8 |   181 → 834 |        697 → 1970 |    17 → 22 |
+| 3      | [12:07:55](mcp-window-5.jsonl) | [12:03:52](mcp-window-4.jsonl) |         16 → 13 |                    3/8 |   163 → 461 |        615 → 1608 |    17 → 29 |
+| 4      | [16:04:20](mcp-window-6.jsonl) | [16:08:10](mcp-window-7.jsonl) |         16 → 16 |                    0/2 |   182 → 178 |        676 → 1566 |    18 → 21 |
+
+- **Recovery.** Marginalia avoided Bing on 14/26 priority grants (53.8%). Bing answered all 12 remaining searches after seven empties, three errors and two wait handoffs. Neither deferred page resumed. Sixteen trials spent time waiting on the provider, ten of which won. Four of the other ten trials won.
+- **Evening exception.** In window 4, Marginalia errored on q015 and q013. The next 12 searches recorded Marginalia backoff. Bing supplied all 16 responses. The sanitized phase data cannot distinguish a challenge, a rate limit or another upstream error. Omitting each window in turn gives reductions from 12.5 to 29.2 percentage points. These are sensitivity checks across four clusters.
+- **Source coverage.** On English queries, Bing handled 24/32 searches after #351. Marginalia won 8/10 trials. On Turkish queries, Bing handled 26/32 and Marginalia won 6/16 trials. The same three Turkish queries won twice each (q004, q010 and q016). q010 returned one item instead of five on both wins, accounting for all eight missing items. The trial languages varied with the window. This panel cannot separate a language effect from provider availability or establish relevance.
+- **Traffic.** Bing admissions fell by 17 (25%). Marginalia added 42, raising total admissions by 25 (34.7%). The study used 169/280 allowed admissions, with no denied dispatches, exhausted slots, search-cache hits or replacement calls. No paid provider was used. Provider-level errors remain visible even when the transport itself succeeded.
+
+### Session startup and pacing
+
+The strict measure starts immediately before `Client.callTool`. Each of the eight first calls encountered a DDG challenge, then received a Bing answer within 1312 ms. Between calls the client spent 78.10–78.43 seconds per slot on 15 pauses and local bookkeeping. Those gaps are outside the measured SDK calls. Provider-requested waits stay inside.
+
+For a fresh session, the interval from opening the receipt to the first call ranged from **854 to 30660 ms**. Including this setup time, **5/8** first answers arrived within five seconds (3/4 control, 2/4 after). The three long starts were all first in their pairs. Window 2 took 30660 ms before #351's 834 ms q002 call, window 3 took 13583 ms before #351's 715 ms q015 call, and window 4 took 13315 ms before the control's 676 ms q016 call. This interval includes process launch, build verification and MCP initialization. It excludes earlier client imports. These timestamps cannot identify the slow step. The five-second result for a connected client should not be applied to fresh process launches.
+
 ## Protocol
 
 [agent] Compare the #349 control (`46ea0ae`) with the merged #351 build (`feba802`). Each pair uses the same 16 public queries in the same order. Start the next pair at least four hours after the start of the last pair. Leave at least two minutes from the end of one process to the start of the next. Keep every observation, including the first call, a fast empty, a failure, a budget denial or a slow success. Never replace a run.
@@ -39,7 +81,7 @@ node --test evals/providers/mcp-window.test.mjs
 node evals/providers/mcp-window.mjs
 ```
 
-For a fresh collection use a separate checkout of the protocol revision before the receipts were added. Install the locked dependencies and use the same Node release. The following PowerShell prepares both builds using the workspace TypeScript 7.1.2 compiler.
+For a fresh collection use a separate checkout of the [capture revision](https://github.com/kefyusuf/search-memory-mcp/commit/7e5ff227ccc98b903385e4a47e71b5f9c1ab6fd1) before the receipts were added. Install the locked dependencies and use the same Node release. The following PowerShell prepares both builds using the workspace TypeScript 7.1.2 compiler.
 
 ```powershell
 $ErrorActionPreference='Stop'

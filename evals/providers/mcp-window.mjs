@@ -191,6 +191,16 @@ export function metrics(rows) {
   const attempts = rows.flatMap((r) => r.attempts);
   const items = (rs) => rs.reduce((n, r) => n + r.count, 0);
   const total = (key) => rows.reduce((n, r) => n + r.network[key], 0);
+  const hops = (name) =>
+    attempts.filter((a) => a.provider === name).reduce((n, a) => n + (a.phaseTimings?.transportAttempts ?? 0), 0);
+  const backoff = (name) => count((r) => r.attempts.some((a) => a.provider === name && a.status === "backoff"));
+  const trialOutcomes = {};
+  for (const row of rows) {
+    if (!row.trial) continue;
+    // A resumed page is part of the original trial. Count its initial disposition once.
+    const { status } = row.attempts.find((a) => executed(a, "marginalia"));
+    trialOutcomes[status] = (trialOutcomes[status] ?? 0) + 1;
+  }
   return {
     n: rows.length,
     hits: count(hit),
@@ -202,19 +212,20 @@ export function metrics(rows) {
     bingWins: count((r) => r.source === "bing"),
     bingItems: items(rows.filter((r) => r.source === "bing")),
     items: items(rows),
-    bingHops: attempts
-      .filter((a) => a.provider === "bing")
-      .reduce((n, a) => n + (a.phaseTimings?.transportAttempts ?? 0), 0),
+    bingHops: hops("bing"),
     retries: attempts.reduce((n, a) => n + (a.phaseTimings?.emptyRetries ?? 0), 0),
     marginaliaCalls: count((r) => r.attempts.some((a) => executed(a, "marginalia"))),
     marginaliaWins: count((r) => r.source === "marginalia"),
+    marginaliaHops: hops("marginalia"),
+    marginaliaBackoff: backoff("marginalia"),
     trials: count((r) => r.trial),
+    trialOutcomes,
     avoided: count((r) => r.trial && !bing(r) && r.source === "marginalia"),
     recoveredByBing: count((r) => r.trial && r.source === "bing"),
     deferred: count((r) => r.attempts.some((a) => a.status === "deferred")),
     resumed: count((r) => r.attempts.some((a) => a.resumed)),
     ddgChallenge: count((r) => r.challenge),
-    ddgBackoff: count((r) => r.attempts[0]?.status === "backoff"),
+    ddgBackoff: backoff("duckduckgo"),
     exhausted: count((r) => r.error === "budget"),
     cacheHits: count((r) => r.cache === "hit"),
     admissions: total("requests"),
@@ -242,6 +253,9 @@ export function compare(before, after) {
     strictLost: changes(strict, true),
     bingAvoided: changes(bing, true),
     bingAdded: changes(bing, false),
+    faster: pairs.filter(([a, b]) => b.ms < a.ms).length,
+    slower: pairs.filter(([a, b]) => b.ms > a.ms).length,
+    slowerTrials: pairs.filter(([a, b]) => b.trial && b.ms > a.ms).length,
     bingToMarginalia: pairs.filter(([a, b]) => a.source === "bing" && b.source === "marginalia").length,
     marginaliaToBing: pairs.filter(([a, b]) => a.source === "marginalia" && b.source === "bing").length,
   };
@@ -263,13 +277,31 @@ export function verify(reports) {
   return arms;
 }
 
+function sessionTiming({ slot, arm, startedAt, rows }) {
+  const first = rows[0];
+  const span = Date.parse(rows.at(-1).startedAt) - Date.parse(first.startedAt);
+  const callsBeforeLast = rows.slice(0, -1).reduce((n, r) => n + r.ms, 0);
+  return {
+    slot,
+    arm,
+    startedAt,
+    setupMs: Date.parse(first.startedAt) - Date.parse(startedAt),
+    firstId: first.id,
+    firstCallMs: first.ms,
+    // Includes pauses and client-side bookkeeping between timed calls.
+    betweenCallsMs: Math.round(span - callsBeforeLast),
+  };
+}
+
 if (import.meta.main) {
-  const { before, after } = verify(order.map((_, i) => read(i)));
+  const reports = order.map((_, i) => read(i));
+  const { before, after } = verify(reports);
   const summarize = (a, b) => ({ before: metrics(a), after: metrics(b), paired: compare(a, b) });
   console.log(
     JSON.stringify(
       {
         overall: summarize(before, after),
+        sessions: reports.map(sessionTiming),
         windows: [1, 2, 3, 4].map((w) =>
           summarize(
             before.filter((r) => r.window === w),

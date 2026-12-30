@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   allowance,
   checkStart,
@@ -241,4 +243,36 @@ test("preserve budget denials, tool failure and all remaining calls after exhaus
     [m.n, m.strict, m.bingCalls, m.admissions, m.rejected, m.failures, m.exhausted],
     [16, 0, 6, 35, 1, 35, 10],
   );
+});
+
+test("count a deferred trial once and distinguish its continuation from backoff", () => {
+  const resumed = hit("q001", 1500, "marginalia");
+  resumed.attempts[1].resumed = true;
+  resumed.attempts.splice(1, 0, attempt("marginalia", "deferred"), attempt("bing", "empty"));
+  const skipped = hit("q002");
+  skipped.attempts.splice(1, 0, attempt("marginalia", "backoff", 0));
+  const m = metrics([resumed, skipped]);
+  assert.deepEqual(m.trialOutcomes, { deferred: 1 });
+  assert.deepEqual([m.marginaliaBackoff, m.marginaliaHops, m.avoided, m.resumed], [1, 2, 0, 1]);
+});
+
+test("offline replay keeps session setup outside call time and accounts for the evening backoff", () => {
+  const replay = fileURLToPath(new URL("./mcp-window.mjs", import.meta.url));
+  const { sessions, overall, windows, misses } = JSON.parse(
+    execFileSync(process.execPath, [replay], { encoding: "utf8" }),
+  );
+  assert.equal(sessions.length, 8);
+  assert.equal(sessions[2].firstId, "q002");
+  assert.equal(sessions[2].setupMs, 30660);
+  assert.equal(sessions[2].firstCallMs, 833.989);
+  assert.equal(sessions[2].betweenCallsMs, 78240);
+  assert.equal(overall.before.n, 64);
+  assert.equal(overall.after.n, 64);
+  assert.deepEqual(overall.after.trialOutcomes, { ok: 14, empty: 7, error: 3, deferred: 2 });
+  assert.equal(overall.after.marginaliaHops, 42);
+  assert.equal(windows[3].after.marginaliaBackoff, 12);
+  assert.equal(windows[3].after.marginaliaCalls, 2);
+  assert.equal(windows[3].after.bingWins, 16);
+  assert.deepEqual([overall.paired.faster, overall.paired.slower, overall.paired.slowerTrials], [14, 50, 26]);
+  assert.deepEqual(misses, []);
 });
