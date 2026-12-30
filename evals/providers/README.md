@@ -1,6 +1,6 @@
 # Provider reliability and request-cost baseline
 
-[Marginalia priority during DDG cooldown (#350)](cooldown-priority.md) kept both development panels below five seconds on 50/50 resultful searches. Bing won 49 of them. The final short-wait policy avoided Bing on three controlled MCP calls and handed off all three longer waits. Live source share after that change is still unmeasured.
+[Marginalia priority during DDG cooldown (#350)](cooldown-priority.md) returned results below five seconds on 6/6 final live MCP calls, with a maximum of 1560 ms. Marginalia won one of three opportunities after a short wait. Bing answered the other five searches. Earlier paced panels measured 50/50 hits below five seconds with 49 Bing wins. The samples do not establish a sustained change in source share.
 
 [Paired live Bing budget measurements (#347)](bing-window.md) compared #344 and #346 in four time windows. Both builds returned results within five seconds on 40/40 default searches. Bing supplied every item. The adaptive timeout appeared only in the separate Marginalia checks. See [controlled DNS recovery](adaptive-bing.md) for the slow-response tradeoff.
 

@@ -2,7 +2,7 @@
 
 [user] Reduce dependence on Bing during DuckDuckGo (DDG) cooldown while keeping resultful fallback searches below five seconds.
 
-**Both development panels stayed under five seconds on every search. Bing still supplied 49 of 50 answers.** Marginalia returned one direct hit and eight wait pages. The final change lets eligible searches complete short waits. Its MCP checks are separate from the two development panels.
+**The final live MCP session returned results on 6/6 calls below five seconds.** Marginalia answered q004 without Bing after a short wait. Bing supplied the other five answers, including two recoveries after empty Marginalia pages. The two earlier paced development panels recorded 49 Bing wins in 50 searches. The cohorts differ in size, timing and runtime. They do not establish a sustained change in Bing dependence.
 
 ## Routing
 
@@ -33,6 +33,23 @@ Each panel used a fresh process, normal health and cache behavior, and the [same
 A strict hit needs at least one item and elapsed time below 5000 ms, including pacing. Percentiles use nearest rank over every search. Adjusted times subtract measured pacing per row before ranking. That cannot reproduce an unpaced run or measure MCP client latency. One host, short windows, shared state and changing upstream responses limit inference about sustained reliability.
 
 ## Final MCP validation
+
+### Live SDK results
+
+The [final client transcript](cooldown-priority-client.jsonl) records one session on `40a596e` from 03:04:47 to 03:05:19 UTC on 2026-12-30. All six searches missed the cache and returned five items each. Nearest-rank p50 / p95 / maximum were 612 / 1560 / 1560 ms. The slowest call had 3440 ms of headroom. These are SDK round trips, including any provider wait but excluding process startup and the gap between calls.
+
+| Query | Elapsed ms | Provider path                                                    | Admissions |
+| ----- | ---------: | ---------------------------------------------------------------- | ---------: |
+| q001  |        612 | DDG challenge, Bing hit                                          |          2 |
+| q002  |       1560 | DDG backoff, Marginalia empty after 1005 ms of waiting, Bing hit |          3 |
+| q003  |        170 | DDG backoff, Bing hit                                            |          1 |
+| q004  |       1389 | DDG backoff, Marginalia hit after 1006 ms of waiting             |          2 |
+| q005  |        179 | DDG backoff, Bing hit                                            |          1 |
+| q006  |       1537 | DDG backoff, Marginalia empty after 1007 ms of waiting, Bing hit |          3 |
+
+Three eligible opportunities produced one Marginalia win. Bing ran and won five times, supplying 25 of 30 items. The two misses each used two Marginalia admissions before Bing. The client used 12 of 36 permitted admissions, with no transport failures, rejections or overlap. All 385 checked identities were stable. The entire study used 74 of 100 allowed admissions and no paid APIs.
+
+This single session deliberately spaced calls to expose the cooldown path. It does not predict provider shares under a different request cadence. No alternate provider was queried after a hit. A sustained comparison would need time-separated client sessions and the previous ordering under comparable conditions.
 
 ### Controlled responses
 
