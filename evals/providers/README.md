@@ -1,5 +1,7 @@
 # Provider reliability and request-cost baseline
 
+[Four paired live MCP windows (#352)](mcp-window.md) compared #349 with #351 across 16 queries. Bing executions fell from 64/64 to 50/64, with no reduction in the evening window. Both builds returned results below five seconds on 64/64 connected SDK calls. P95 rose from 663 to 1879 ms and total network admissions from 72 to 97. Including measured session setup, 5/8 first answers arrived within five seconds.
+
 [Marginalia priority during DDG cooldown (#350)](cooldown-priority.md) returned results below five seconds on 6/6 final live MCP calls, with a maximum of 1560 ms. Marginalia won one of three opportunities after a short wait. Bing answered the other five searches. Earlier paced panels measured 50/50 hits below five seconds with 49 Bing wins. The samples do not establish a sustained change in source share.
 
 [Paired live Bing budget measurements (#347)](bing-window.md) compared #344 and #346 in four time windows. Both builds returned results within five seconds on 40/40 default searches. Bing supplied every item. The adaptive timeout appeared only in the separate Marginalia checks. See [controlled DNS recovery](adaptive-bing.md) for the slow-response tradeoff.
