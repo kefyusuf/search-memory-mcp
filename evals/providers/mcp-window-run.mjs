@@ -11,14 +11,19 @@ import { validateLiveBudget } from "../../scripts/provider-benchmark-controls.mj
 import { allowance, delayMs, metrics, parseInvocation, perProcess } from "./mcp-window.mjs";
 
 const args = process.argv.slice(2);
-const recovery = args.at(-1) === "--recovery";
-if (recovery) args.pop();
-const study = recovery ? await import("./marginalia-recovery.mjs") : await import("./mcp-window.mjs");
+const mode = ["--recovery", "--pacing"].includes(args.at(-1)) ? args.pop() : undefined;
+const recovery = mode === "--recovery";
+const pacing = mode === "--pacing";
+const study = pacing
+  ? await import("./marginalia-pacing.mjs")
+  : recovery
+    ? await import("./marginalia-recovery.mjs")
+    : await import("./mcp-window.mjs");
 const { checkStart, inspect, read, receipt, sequence, snapshot, verify } = study;
 const { live, fixture, server, slot } = parseInvocation(args, process.env.MCP_WINDOW_CHILD === "1");
 const slotArg = String(slot);
 const meta = snapshot(slot);
-const directory = recovery ? `354/${study.buildDirectory(slot)}` : `352/${meta.arm}`;
+const directory = recovery ? `354/${study.buildDirectory(slot)}` : `${pacing ? "356" : "352"}/${meta.arm}`;
 const root = new URL(`../../.cache/${directory}/build/`, import.meta.url);
 const queries = sequence(slot);
 const providers = ["duckduckgo", "marginalia", "bing"];
@@ -57,7 +62,7 @@ async function launchServer() {
           intercepted = true;
           const file = recovery ? "./marginalia-recovery-fixture.mjs" : "./q005-fixture.mjs";
           const url = new URL(file, import.meta.url);
-          if (meta.pauseMs) url.searchParams.set("pause", "1");
+          if (recovery && meta.pauseMs) url.searchParams.set("pause", "1");
           return { shortCircuit: true, url: url.href };
         }
         return next(specifier, context);
@@ -83,8 +88,8 @@ async function launchServer() {
     used = 0,
     trial = false;
   // Observe actual admission. Forward the original arguments and release callback unchanged.
-  const readDecision = recovery ? study.observe(app, meta.arm, !!meta.pauseMs) : undefined;
-  if (recovery || meta.arm === "after") {
+  const readDecision = study.observe?.(app, meta.arm, !!meta.pauseMs);
+  if (mode || meta.arm === "after") {
     const tracker = app.healthTracker;
     const acquire = tracker.tryAcquireChallengeTrial.bind(tracker);
     tracker.tryAcquireChallengeTrial = (name) => {
@@ -162,7 +167,7 @@ async function runClient() {
         args: [
           fileURLToPath(import.meta.url),
           ...(live ? ["--live", slotArg, "server"] : ["priority-server", "1", slotArg]),
-          ...(recovery ? ["--recovery"] : []),
+          ...(mode ? [mode] : []),
         ],
         env: {
           MCP_WINDOW_CHILD: "1",
@@ -199,13 +204,13 @@ async function runClient() {
         ...(!items.length ? { error: exhausted ? "budget" : "tool" } : {}),
         trial,
         challenge,
-        ...(recovery ? { decision } : {}),
+        ...(mode ? { decision } : {}),
         network,
         attempts,
       };
       rows.push(row);
       if (live) appendFileSync(receipt(slot), line(row));
-      console.log(id, ms, items.length, source, trial, network.requests, ...(recovery ? [decision] : []));
+      console.log(id, ms, items.length, source, trial, network.requests, ...(mode ? [decision] : []));
     }
   } finally {
     try {
