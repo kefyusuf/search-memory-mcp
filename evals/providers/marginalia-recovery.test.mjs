@@ -1,9 +1,44 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { compare, metrics, panel } from "./mcp-window.mjs";
-import { checkStart, inspect, observe, order, receipt, sequence, snapshot, summarize } from "./marginalia-recovery.mjs";
+import {
+  checkStart,
+  inspect,
+  observe,
+  order,
+  read,
+  receipt,
+  sequence,
+  snapshot,
+  summarize,
+} from "./marginalia-recovery.mjs";
 
 const start = Date.parse("2026-12-30T19:00:00Z");
+
+test("retain the live empty, both pre-fix handoff runs and zero exposure to the new signals", () => {
+  const captures = order.map((_, slot) => read(slot));
+  const { sessions, exceptions } = summarize(captures);
+  assert.deepEqual(
+    sessions.map((r) => [r.strict, r.bingCalls, r.admissions, r.deferred]),
+    [
+      [15, 16, 21, 0],
+      [16, 16, 19, 0],
+      [16, 15, 31, 7],
+      [16, 15, 30, 8],
+    ],
+  );
+  assert.deepEqual(
+    exceptions.map((r) => [r.slot, r.id, r.count]),
+    [[0, "q015", 0]],
+  );
+  assert(sessions.every((r) => !r.lowYield && !r.recovery && !r.resumed && !r.rejected && !r.cacheHits));
+  for (const { rows } of captures.slice(2)) {
+    const after = rows.slice(8);
+    assert(after.every((r) => r.source === "bing" && r.network.requests === 2));
+    assert(after.every((r) => r.attempts[0].status === "empty" || r.attempts[0].requestedWaitMs === 1000));
+  }
+});
+
 test("repeat the wait page before the pause and return a direct post-cooldown hit in the local fixture", async () => {
   const { guardedHttpFetch } = await import("./marginalia-recovery-fixture.mjs?pause=1");
   const url = (i) => `https://marginalia-search.com/search?query=${encodeURIComponent(panel[i - 1].query)}`;

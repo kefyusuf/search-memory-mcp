@@ -14,6 +14,7 @@
 
 ### Changed
 
+- Fallback search can give Bing the lead after two distinct, recent Marginalia misses in the same locale. A failed priority attempt can recover with a single bounded probe after cooldown. Overlapping provider failures preserve the longer active backoff.
 - Threaded `AbortSignal` end-to-end across search providers, `ContentFetcher` (HTTP + Playwright), embeddings, cache, knowledge search, and research loops; standardized JSON-RPC `-32602` (`InvalidParams`) for unknown tools and schema validation errors; derived `TOOL_DEFINITIONS` from centralized Zod schemas and added `outputSchema` / `structuredContent` to 13 of 14 tools.
 - Fixed `precisionAtK` to divide by `k` (standard IR definition) rather than retrieved length.
 - Added SQLite startup integrity checks (`PRAGMA quick_check`) with disposable-cache-only recovery, corrupt vector-row pruning, monotonic rate limiting, per-scope hosted rate limiters and storage quotas, shared 64 MiB byte-bounded page cache, and single-flight request coalescing.
