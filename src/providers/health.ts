@@ -28,7 +28,11 @@ export class ProviderHealthTracker {
 
   private readonly states = new Map<string, CircuitState>();
   private readonly probeInFlight = new Set<string>();
-  private readonly challengeCooldowns = new Map<string, { nextTrialAt: number; inFlight: boolean }>();
+  private readonly challengeCooldowns = new Map<
+    string,
+    { nextTrialAt: number; inFlight: boolean; lastWaitAt?: number; paceUntil?: number }
+  >();
+  private readonly recoveryTrialAt = new Map<string, number>();
   private readonly backoffLevels = new Map<string, number>();
   private readonly lastSuccessAt = new Map<string, number>();
 
@@ -42,6 +46,7 @@ export class ProviderHealthTracker {
   private static readonly RECENT_SUCCESS_MS = 120_000;
   private static readonly CHALLENGE_GRACE_MS = 5_000;
   private static readonly CHALLENGE_TRIAL_INTERVAL_MS = 10_000;
+  private static readonly HANDOFF_WINDOW_MS = 30_000;
   private static readonly THRESHOLD = 0.4;
   private static readonly BACKOFF_MS = 2 * 60 * 1000;
   private static readonly MAX_BACKOFF_MS = 30 * 60 * 1000;
@@ -62,7 +67,7 @@ export class ProviderHealthTracker {
     const until = this.backoffUntil.get(name);
     if (until === undefined || until <= this.now()) {
       this.backoffUntil.delete(name);
-      this.challengeCooldowns.delete(name);
+      // Keep the origin of the pending probe. Half-open is never a live cooldown.
       this.states.set(name, "half-open");
       this.probeInFlight.delete(name);
     }
@@ -91,8 +96,10 @@ export class ProviderHealthTracker {
   record(name: string, success: boolean): void {
     this.advanceIfExpired(name);
     const state = this.states.get(name) ?? "closed";
-    if (success && state !== "open") this.lastSuccessAt.set(name, this.now());
-    else this.lastSuccessAt.delete(name);
+    if (success && state !== "open") {
+      this.lastSuccessAt.set(name, this.now());
+      this.recoveryTrialAt.delete(name);
+    } else this.lastSuccessAt.delete(name);
 
     if (state === "half-open") {
       this.probeInFlight.delete(name);
@@ -143,7 +150,7 @@ export class ProviderHealthTracker {
         this.states.set(name, "open");
         this.backoffLevels.set(name, 0);
         this.probeInFlight.delete(name);
-        this.backoffUntil.set(name, this.now() + this.baseBackoffMs);
+        this.backoffUntil.set(name, Math.max(this.backoffUntil.get(name) ?? 0, this.now() + this.baseBackoffMs));
       }
     }
   }
@@ -153,7 +160,7 @@ export class ProviderHealthTracker {
     this.lastSuccessAt.delete(name);
     this.advanceIfExpired(name);
     const state = this.states.get(name) ?? "closed";
-    const cooldown = this.challengeCooldowns.get(name) ?? {
+    const cooldown = (state === "open" ? this.challengeCooldowns.get(name) : undefined) ?? {
       nextTrialAt: this.now() + ProviderHealthTracker.CHALLENGE_GRACE_MS,
       inFlight: false,
     };
@@ -186,7 +193,8 @@ export class ProviderHealthTracker {
     this.probeInFlight.delete(name);
     const delay = Math.max(1_000, Math.min(this.maxBackoffMs, Math.round(retryAfterMs)));
     this.states.set(name, "open");
-    this.backoffUntil.set(name, this.now() + delay);
+    // A shorter response from an overlapping request cannot revoke a longer Retry-After.
+    this.backoffUntil.set(name, Math.max(this.backoffUntil.get(name) ?? 0, this.now() + delay));
     const attempts = this.history.get(name) ?? [];
     attempts.push(false);
     if (attempts.length > ProviderHealthTracker.WINDOW) {
@@ -201,9 +209,49 @@ export class ProviderHealthTracker {
     return this.states.get(name) === "open" && this.challengeCooldowns.has(name);
   }
 
+  /** Bind late failures, including deferred waits, to the opportunity that admitted them. */
+  trialFailureHandler(blocked: string, peer: string): () => void {
+    const cooldown = this.challengeCooldowns.get(blocked);
+    const nextTrialAt = cooldown?.nextTrialAt;
+    return () => {
+      if (this.states.get(peer) === "open") {
+        this.recoveryTrialAt.set(peer, this.now() + ProviderHealthTracker.CHALLENGE_TRIAL_INTERVAL_MS);
+      } else if (cooldown && cooldown.nextTrialAt === nextTrialAt) {
+        // Skip one interval on a transient failure. Ordinary fallback stays available.
+        cooldown.nextTrialAt += ProviderHealthTracker.CHALLENGE_TRIAL_INTERVAL_MS;
+      }
+    };
+  }
+
+  isTrialRecoveryDue(name: string): boolean {
+    const due = this.recoveryTrialAt.get(name);
+    return due !== undefined && this.now() >= due && this.isAvailable(name) && this.states.get(name) === "half-open";
+  }
+
+  /** Pace only repeated short handoffs that ended at Bing while a DDG probe is pending. */
+  recordWaitOutcome(name: string, outcome: "unused" | "hit"): void {
+    const cooldown = this.challengeCooldowns.get(name);
+    if (!cooldown || this.states.get(name) !== "half-open" || this.isPacingWaits(name)) return;
+    if (outcome === "hit") {
+      delete cooldown.lastWaitAt;
+      return;
+    }
+    const now = this.now();
+    if (cooldown.lastWaitAt !== undefined && now - cooldown.lastWaitAt < ProviderHealthTracker.HANDOFF_WINDOW_MS) {
+      cooldown.paceUntil = now + ProviderHealthTracker.HANDOFF_WINDOW_MS;
+      cooldown.nextTrialAt = now + ProviderHealthTracker.CHALLENGE_TRIAL_INTERVAL_MS;
+    }
+    cooldown.lastWaitAt = now;
+  }
+
+  isPacingWaits(name: string): boolean {
+    const until = this.challengeCooldowns.get(name)?.paceUntil;
+    return until !== undefined && this.states.get(name) === "half-open" && this.now() < until;
+  }
+
   /** Space peer trials within the current challenge without acquiring a probe on the blocked provider. */
   tryAcquireChallengeTrial(name: string): (() => void) | undefined {
-    if (!this.isChallengeCoolingDown(name)) return;
+    if (!this.isChallengeCoolingDown(name) && !this.isPacingWaits(name)) return;
     const cooldown = this.challengeCooldowns.get(name);
     const now = this.now();
     if (!cooldown || cooldown.inFlight || now < cooldown.nextTrialAt) return;
@@ -227,13 +275,15 @@ export class ProviderHealthTracker {
    * Acquires permission to execute a request against the provider.
    * In half-open state, only a single concurrent probe is permitted.
    */
-  tryAcquire(name: string): boolean {
+  tryAcquire(name: string, priorityTrial = false): boolean {
     this.advanceIfExpired(name);
     const state = this.states.get(name) ?? "closed";
     if (state === "open") return false;
     if (state === "half-open") {
       if (this.probeInFlight.has(name)) return false;
       this.probeInFlight.add(name);
+      // A neutral release (e.g. caller cancellation) must not cause a tight retry loop.
+      if (priorityTrial) this.recoveryTrialAt.set(name, this.now() + ProviderHealthTracker.CHALLENGE_TRIAL_INTERVAL_MS);
       return true;
     }
     return true;

@@ -58,11 +58,15 @@ export function sequence(slot) {
 }
 
 export function checkStart(previous, slot, now) {
+  checkSpacing(previous, slot, now);
+  if (slot && slot % 2 === 0)
+    assert(now - Date.parse(previous[slot - 2].startedAt) >= 4 * 3600000, "Four hours between windows");
+}
+
+export function checkSpacing(previous, slot, now) {
   assert.equal(previous.length, slot);
   for (const [index, p] of previous.entries()) assert.equal(p.slot, index);
   if (slot) assert(now - Date.parse(previous.at(-1).finishedAt) >= 120000, "Two minutes between sessions");
-  if (slot && slot % 2 === 0)
-    assert(now - Date.parse(previous[slot - 2].startedAt) >= 4 * 3600000, "Four hours between windows");
 }
 
 export function allowance(used) {
@@ -98,7 +102,11 @@ const timingKeys = [
 export function inspect(report) {
   const { rows, startedAt, finishedAt, ...meta } = report;
   assert.deepEqual(meta, snapshot(report.slot));
-  const queries = sequence(report.slot);
+  return inspectRows(report, sequence(report.slot), report.arm === "after");
+}
+
+export function inspectRows(report, queries, supportsTrials) {
+  const { rows, startedAt, finishedAt } = report;
   assert.equal(rows.length, queries.length);
   let used = 0;
   let next = Date.parse(startedAt);
@@ -170,7 +178,7 @@ export function inspect(report) {
       assert(winner.resultCount >= r.count);
     }
     if (r.trial) {
-      assert.equal(report.arm, "after");
+      assert(supportsTrials);
       assert.equal(r.attempts[0]?.status, "backoff");
       assert.equal(r.attempts[0]?.provider, "duckduckgo");
       assert(executed(r.attempts[1], "marginalia"));
@@ -262,7 +270,11 @@ export function compare(before, after) {
 }
 
 export function read(slot) {
-  const [meta, ...lines] = readLines(receipt(slot));
+  return readReceipt(receipt(slot));
+}
+
+export function readReceipt(file) {
+  const [meta, ...lines] = readLines(file);
   const footer = lines.pop();
   return { ...meta, rows: lines, ...footer };
 }

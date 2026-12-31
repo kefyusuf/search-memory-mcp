@@ -1,5 +1,7 @@
 # Provider reliability and request-cost baseline
 
+[Marginalia misses and recovery (#354)](marginalia-recovery.md) recorded 32/32 resultful calls below five seconds across two candidate builds and 31/32 on the control. Bing ran on 31/32 calls in both groups. The follow-up for repeated one-second wait handoffs reduced simulated requests from 16 to 12–15 per eight searches. Bing calls fell from eight to six when continuations returned hits. This last change was verified offline.
+
 [Four paired live MCP windows (#352)](mcp-window.md) compared #349 with #351 across 16 queries. Bing executions fell from 64/64 to 50/64, with no reduction in the evening window. Both builds returned results below five seconds on 64/64 connected SDK calls. P95 rose from 663 to 1879 ms and total network admissions from 72 to 97. Including measured session setup, 5/8 first answers arrived within five seconds.
 
 [Marginalia priority during DDG cooldown (#350)](cooldown-priority.md) returned results below five seconds on 6/6 final live MCP calls, with a maximum of 1560 ms. Marginalia won one of three opportunities after a short wait. Bing answered the other five searches. Earlier paced panels measured 50/50 hits below five seconds with 49 Bing wins. The samples do not establish a sustained change in source share.

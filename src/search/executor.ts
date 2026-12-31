@@ -131,6 +131,7 @@ async function runProvider(
     ddgValidationTimedOut?: boolean;
     deferWait?: boolean;
     resumed?: boolean;
+    onTrialFailure?: (() => void) | undefined;
   } = {},
 ): Promise<SearchResultItem[]> {
   throwIfAborted(signal);
@@ -158,7 +159,7 @@ async function runProvider(
     publishProviderPhaseObservation(attempt);
   };
 
-  if (!healthTracker.tryAcquire(provider.name)) {
+  if (!healthTracker.tryAcquire(provider.name, options.onTrialFailure !== undefined)) {
     console.error(`Skipping provider ${provider.name}: provider is in backoff window`);
     report("backoff", 0);
     return [];
@@ -219,12 +220,12 @@ async function runProvider(
     }
     if (error instanceof ProviderTrialTimeoutError) {
       healthTracker.recordMiss(provider.name);
-    } else if (error instanceof ProviderChallengeError) {
-      healthTracker.recordChallenge(provider.name);
-    } else if (error instanceof ProviderRateLimitError) {
-      healthTracker.recordRateLimit(provider.name, error.retryAfterMs);
     } else {
-      healthTracker.record(provider.name, false);
+      if (error instanceof ProviderChallengeError) healthTracker.recordChallenge(provider.name);
+      else if (error instanceof ProviderRateLimitError)
+        healthTracker.recordRateLimit(provider.name, error.retryAfterMs);
+      else healthTracker.record(provider.name, false);
+      options.onTrialFailure?.();
     }
     console.error(`Provider ${provider.name} error:`, error instanceof Error ? error.message : String(error));
     // Benchmark request budgets mask transport errors but preserve phase counters.
@@ -247,23 +248,40 @@ export async function executeProviderSearch({
   throwIfAborted(signal);
   if (strategy === "fallback") {
     const fallbackDeadline = performance.now() + FALLBACK_TARGET_MS;
-    // Recover on demand after healthy alternatives, so an expired cooldown does
-    // not put a previously blocked provider back on the foreground critical path.
+    // Recover on demand after healthy alternatives. Only a failed priority trial
+    // may rejoin the foreground, with its original budget and a healthy backup.
     const deferred = new Set(
       providers.filter((provider) => healthTracker.getSnapshot(provider.name).state === "half-open"),
     );
+    const ongoingChallenge = providers.some(
+      (provider) => provider.name === "duckduckgo" && healthTracker.isChallengeCoolingDown(provider.name),
+    );
+    const [ddg, peer, bing] = providers;
+    const standardPeers =
+      ddg?.name === "duckduckgo" &&
+      peer?.name === "marginalia" &&
+      peer.executeWithDeferredWait !== undefined &&
+      bing?.name === "bing" &&
+      healthTracker.getSnapshot(bing.name).state === "closed";
+    const awaitingProbe = standardPeers && deferred.has(ddg);
+    const paced = ongoingChallenge || (awaitingProbe && healthTracker.isPacingWaits(ddg.name));
+    const recovery =
+      standardPeers &&
+      (ongoingChallenge || awaitingProbe) &&
+      healthTracker.isTrialRecoveryDue(peer.name) &&
+      !peer.hasCachedEmpty?.(query, locale)
+        ? peer
+        : undefined;
+    if (recovery) deferred.delete(recovery);
     const ordered = [
       ...providers.filter((provider) => !deferred.has(provider)),
       ...providers.filter((provider) => deferred.has(provider)),
     ];
-    const continuations = new Set<SearchProvider>();
+    // Carry original admission across a wait handoff without restarting the time budget.
+    const continuations = new Map<SearchProvider, (() => void) | undefined>();
     let ddgValidationTimedOut = false;
-    // Keep the existing healthy-peer preference across requests only while a
-    // configured DDG provider remains in a confirmed challenge cooldown.
-    const ongoingChallenge = providers.some(
-      (provider) => provider.name === "duckduckgo" && healthTracker.isChallengeCoolingDown(provider.name),
-    );
-    let preferBing = ongoingChallenge;
+    let unusedWait = false;
+    let preferBing = paced;
     while (ordered.length > 0) {
       throwIfAborted(signal);
       const provider = ordered.shift();
@@ -278,24 +296,44 @@ export async function executeProviderSearch({
         provider.name === "marginalia" &&
         !continuations.has(provider) &&
         !deferred.has(provider) &&
-        healthTracker.getSnapshot(provider.name).state === "closed" &&
+        (provider === recovery || healthTracker.getSnapshot(provider.name).state === "closed") &&
         bingIndex !== -1;
       let releaseTrial: (() => void) | undefined;
-      if (preferBing && canDefer && !provider.hasCachedEmpty?.(query, locale)) {
+      let trial = false;
+      if ((preferBing || provider === recovery) && canDefer && !provider.hasCachedEmpty?.(query, locale)) {
         // Never sample on the triggering DDG failure or move an unrelated peer behind the trial.
         if (
-          ongoingChallenge &&
+          (paced || provider === recovery) &&
           bingIndex === 0 &&
           provider.executeWithDeferredWait &&
+          !provider.shouldYieldTrial?.(locale) &&
           fallbackDeadline - performance.now() >= MARGINALIA_TRIAL_MIN_REMAINING_MS
         ) {
-          releaseTrial = healthTracker.tryAcquireChallengeTrial("duckduckgo");
+          // Outside a paced window, the half-open peer owns the single-probe lease.
+          if (paced) releaseTrial = healthTracker.tryAcquireChallengeTrial("duckduckgo");
+          trial = !paced || releaseTrial !== undefined;
         }
-        if (!releaseTrial) {
+        if (!trial) {
           ordered.splice(bingIndex + 1, 0, provider);
           continue;
         }
       }
+      const hasBackup =
+        (provider.name === "duckduckgo" && bingIndex !== -1) ||
+        (provider.name === "bing" &&
+          ordered.some(
+            (candidate) =>
+              candidate.name === "marginalia" &&
+              !continuations.has(candidate) &&
+              !deferred.has(candidate) &&
+              healthTracker.getSnapshot(candidate.name).state === "closed" &&
+              !candidate.hasCachedEmpty?.(query, locale),
+          ));
+      const bounded =
+        trial || (hasBackup && !deferred.has(provider) && healthTracker.getSnapshot(provider.name).state === "closed");
+      const onTrialFailure = trial
+        ? healthTracker.trialFailureHandler("duckduckgo", provider.name)
+        : continuations.get(provider);
       const attemptStart = performance.now();
       const attempt = runProvider(provider, query, locale, healthTracker, onAttempt, signal, {
         ddgValidationTimedOut,
@@ -309,39 +347,30 @@ export async function executeProviderSearch({
             ddgValidationTimedOut = validationTimedOut;
           }
         },
-        fallbackDeadline:
-          !deferred.has(provider) &&
-          healthTracker.getSnapshot(provider.name).state === "closed" &&
-          (releaseTrial ||
-            (provider.name === "duckduckgo" && bingIndex !== -1) ||
-            (provider.name === "bing" &&
-              ordered.some(
-                (candidate) =>
-                  candidate.name === "marginalia" &&
-                  !continuations.has(candidate) &&
-                  !deferred.has(candidate) &&
-                  healthTracker.getSnapshot(candidate.name).state === "closed" &&
-                  !candidate.hasCachedEmpty?.(query, locale),
-              )))
-            ? fallbackDeadline
-            : undefined,
+        fallbackDeadline: bounded ? fallbackDeadline : undefined,
         deferWait: canDefer,
         resumed: continuations.has(provider),
+        onTrialFailure,
         ...(canDefer
           ? {
               onDeferred: (wait: ProviderWaitDeferred) => {
+                unusedWait = awaitingProbe && provider === peer && !trial && wait.requestedWaitMs === 1000;
                 const continuation: SearchProvider = {
                   ...provider,
                   execute: (_query, _locale, resumeSignal) => wait.resume(resumeSignal),
                 };
-                continuations.add(continuation);
+                continuations.set(continuation, onTrialFailure);
                 ordered.splice(bingIndex + 1, 0, continuation);
               },
             }
           : {}),
       });
       const results = applyResultFilter(await (releaseTrial ? attempt.finally(releaseTrial) : attempt), resultFilter);
-      if (results.length > 0) return results;
+      if (results.length > 0) {
+        if (unusedWait && provider === bing) healthTracker.recordWaitOutcome("duckduckgo", "unused");
+        if (awaitingProbe && provider.name === "marginalia") healthTracker.recordWaitOutcome("duckduckgo", "hit");
+        return results;
+      }
     }
     return [];
   }

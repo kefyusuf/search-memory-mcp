@@ -62,6 +62,8 @@ export interface SearchProvider {
   executeWithDeferredWait?: SearchProvider["execute"];
   /** Exact local negative-cache lookup; never implies a live provider call. */
   hasCachedEmpty?(query: string, locale: SearchLocale): boolean;
+  /** Only affects optional priority. The provider remains available for fallback. */
+  shouldYieldTrial?(locale: SearchLocale): boolean;
   clearCachedEmpty?(): void;
 }
 
