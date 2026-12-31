@@ -257,13 +257,17 @@ export async function executeProviderSearch({
       (provider) => provider.name === "duckduckgo" && healthTracker.isChallengeCoolingDown(provider.name),
     );
     const [ddg, peer, bing] = providers;
-    const recovery =
+    const standardPeers =
       ddg?.name === "duckduckgo" &&
-      (ongoingChallenge || deferred.has(ddg)) &&
       peer?.name === "marginalia" &&
-      peer.executeWithDeferredWait &&
+      peer.executeWithDeferredWait !== undefined &&
       bing?.name === "bing" &&
-      healthTracker.getSnapshot(bing.name).state === "closed" &&
+      healthTracker.getSnapshot(bing.name).state === "closed";
+    const awaitingProbe = standardPeers && deferred.has(ddg);
+    const paced = ongoingChallenge || (awaitingProbe && healthTracker.isPacingWaits(ddg.name));
+    const recovery =
+      standardPeers &&
+      (ongoingChallenge || awaitingProbe) &&
       healthTracker.isTrialRecoveryDue(peer.name) &&
       !peer.hasCachedEmpty?.(query, locale)
         ? peer
@@ -276,9 +280,8 @@ export async function executeProviderSearch({
     // Carry original admission across a wait handoff without restarting the time budget.
     const continuations = new Map<SearchProvider, (() => void) | undefined>();
     let ddgValidationTimedOut = false;
-    // Keep the existing healthy-peer preference across requests only while a
-    // configured DDG provider remains in a confirmed challenge cooldown.
-    let preferBing = ongoingChallenge;
+    let unusedWait = false;
+    let preferBing = paced;
     while (ordered.length > 0) {
       throwIfAborted(signal);
       const provider = ordered.shift();
@@ -300,15 +303,15 @@ export async function executeProviderSearch({
       if ((preferBing || provider === recovery) && canDefer && !provider.hasCachedEmpty?.(query, locale)) {
         // Never sample on the triggering DDG failure or move an unrelated peer behind the trial.
         if (
-          (ongoingChallenge || provider === recovery) &&
+          (paced || provider === recovery) &&
           bingIndex === 0 &&
           provider.executeWithDeferredWait &&
           !provider.shouldYieldTrial?.(locale) &&
           fallbackDeadline - performance.now() >= MARGINALIA_TRIAL_MIN_REMAINING_MS
         ) {
-          // After DDG itself expires the half-open peer owns the single-probe lease.
-          if (ongoingChallenge) releaseTrial = healthTracker.tryAcquireChallengeTrial("duckduckgo");
-          trial = !ongoingChallenge || releaseTrial !== undefined;
+          // Outside a paced window, the half-open peer owns the single-probe lease.
+          if (paced) releaseTrial = healthTracker.tryAcquireChallengeTrial("duckduckgo");
+          trial = !paced || releaseTrial !== undefined;
         }
         if (!trial) {
           ordered.splice(bingIndex + 1, 0, provider);
@@ -351,6 +354,7 @@ export async function executeProviderSearch({
         ...(canDefer
           ? {
               onDeferred: (wait: ProviderWaitDeferred) => {
+                unusedWait = awaitingProbe && provider === peer && !trial && wait.requestedWaitMs === 1000;
                 const continuation: SearchProvider = {
                   ...provider,
                   execute: (_query, _locale, resumeSignal) => wait.resume(resumeSignal),
@@ -362,7 +366,11 @@ export async function executeProviderSearch({
           : {}),
       });
       const results = applyResultFilter(await (releaseTrial ? attempt.finally(releaseTrial) : attempt), resultFilter);
-      if (results.length > 0) return results;
+      if (results.length > 0) {
+        if (unusedWait && provider === bing) healthTracker.recordWaitOutcome("duckduckgo", "unused");
+        if (awaitingProbe && provider.name === "marginalia") healthTracker.recordWaitOutcome("duckduckgo", "hit");
+        return results;
+      }
     }
     return [];
   }
