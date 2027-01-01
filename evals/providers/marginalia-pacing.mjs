@@ -149,12 +149,21 @@ export function summarize(reports) {
   const pre = new Set(panel.slice(0, 8).map((q) => q.id));
   // Select by the actual routing decision, then match the same query in the same control window.
   const key = (r) => `${r.window}/${r.id}`;
-  const exposed = new Set(after.filter((r) => r.decision.paced).map(key));
+  const exposed = (include) => {
+    const keys = new Set(after.filter((r) => r.decision.paced && include(r)).map(key));
+    return paired((r) => keys.has(key(r)));
+  };
   return {
     overall: paired(() => true),
     pre: paired((r) => pre.has(r.id)),
     post: paired((r) => !pre.has(r.id)),
-    exposed: paired((r) => exposed.has(key(r))),
+    exposed: exposed(() => true),
+    // An active timer alone does not mean Marginalia could have run.
+    pacedRoutes: {
+      trial: exposed((r) => r.trial),
+      bingFirst: exposed((r) => r.attempts[0]?.provider === "bing"),
+      backoff: exposed((r) => r.attempts[0]?.provider === "marginalia" && r.attempts[0].status === "backoff"),
+    },
     windows: [1, 2, 3, 4].map((w) => paired((r) => r.window === w)),
     sessions: reports.map(({ slot, arm, startedAt, rows }) => {
       const setupMs = Date.parse(rows[0].startedAt) - Date.parse(startedAt);

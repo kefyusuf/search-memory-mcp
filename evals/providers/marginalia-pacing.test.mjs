@@ -5,6 +5,7 @@ import {
   inspect,
   observe,
   order,
+  read,
   receipt,
   sequence,
   snapshot,
@@ -213,4 +214,85 @@ test("include fast empties and exactly 5000 ms in failures, separating startup, 
       [1, "q009"],
     ],
   );
+});
+
+test("replay four live pairs including the unsuccessful and late calls in the third window", () => {
+  const { overall, sessions, exceptions, pre, post } = summarize(order.map((_, slot) => read(slot)));
+  assert.deepEqual(
+    sessions.map((r) => [r.hits, r.strict, r.admissions, r.bingCalls]),
+    [
+      [16, 16, 32, 15],
+      [16, 16, 29, 15],
+      [16, 16, 26, 15],
+      [16, 16, 21, 16],
+      [11, 10, 29, 16],
+      [14, 14, 30, 16],
+      [16, 16, 22, 16],
+      [16, 16, 21, 16],
+    ],
+  );
+  assert(sessions.every((r) => !r.exhausted && !r.rejected && !r.cacheHits));
+  assert.equal(sessions.filter((r) => r.firstWithSetupMs < 5000 && read(r.slot).rows[0].count).length, 5);
+  assert.deepEqual(
+    exceptions.map((r) => [r.slot, r.id, r.count]),
+    [
+      [5, "q003", 0],
+      [5, "q005", 0],
+      [4, "q001", 0],
+      [4, "q002", 0],
+      [4, "q003", 0],
+      [4, "q004", 0],
+      [4, "q007", 0],
+      [4, "q010", 5],
+    ],
+  );
+  assert(exceptions.every((r) => !r.decision.paced && !r.decision.armed));
+  const totals = (r) => [
+    r.n,
+    r.hits,
+    r.strict,
+    r.admissions,
+    r.bingCalls,
+    r.bingHops,
+    r.bingWins,
+    r.marginaliaWins,
+    r.p95,
+  ];
+  assert.deepEqual(totals(overall.before), [64, 62, 62, 105, 63, 63, 61, 1, 3142.777]);
+  assert.deepEqual(totals(overall.after), [64, 59, 58, 105, 62, 63, 57, 2, 4530.249]);
+  assert.deepEqual(
+    [pre.before.admissions, pre.after.admissions, post.before.admissions, post.after.admissions],
+    [53, 58, 52, 47],
+  );
+  assert.equal(overall.paired.bingAvoided, 1);
+  assert.equal(overall.paired.bingAdded, 0);
+  const recovered = read(2).rows[8];
+  assert(recovered.decision.recovery && !recovered.decision.paced && recovered.source === "marginalia");
+});
+
+test("separate the three live paced trials from Bing-first calls and Marginalia backoff", () => {
+  const { sessions, exposed, pacedRoutes } = summarize(order.map((_, slot) => read(slot)));
+  assert.deepEqual(
+    sessions.flatMap((r) => r.armedIds.map((id) => [r.slot, id])),
+    [
+      [1, "q010"],
+      [2, "q012"],
+    ],
+  );
+  assert.deepEqual(
+    sessions.flatMap((r) => r.pacedTrialIds.map((id) => [r.slot, id])),
+    [
+      [1, "q012"],
+      [1, "q014"],
+      [2, "q014"],
+    ],
+  );
+  const counts = (r) => [r.after.n, r.before.admissions, r.after.admissions, r.before.bingCalls, r.after.bingCalls];
+  assert.deepEqual(counts(exposed), [9, 14, 15, 9, 9]);
+  assert.deepEqual(counts(pacedRoutes.bingFirst), [4, 7, 4, 4, 4]);
+  assert.deepEqual(counts(pacedRoutes.trial), [3, 5, 9, 3, 3]);
+  assert.deepEqual(counts(pacedRoutes.backoff), [2, 2, 2, 2, 2]);
+  assert.deepEqual(pacedRoutes.trial.after.trialOutcomes, { empty: 2, error: 1 });
+  assert.equal(exposed.after.strict, 9);
+  assert.equal(exposed.after.max, 1709.439);
 });
