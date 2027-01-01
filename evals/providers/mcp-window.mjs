@@ -105,7 +105,7 @@ export function inspect(report) {
   return inspectRows(report, sequence(report.slot), report.arm === "after");
 }
 
-export function inspectRows(report, queries, supportsTrials) {
+export function inspectRows(report, queries, supportsTrials, isPacedTrial = () => false) {
   const { rows, startedAt, finishedAt } = report;
   assert.equal(rows.length, queries.length);
   let used = 0;
@@ -179,9 +179,13 @@ export function inspectRows(report, queries, supportsTrials) {
     }
     if (r.trial) {
       assert(supportsTrials);
-      assert.equal(r.attempts[0]?.status, "backoff");
-      assert.equal(r.attempts[0]?.provider, "duckduckgo");
-      assert(executed(r.attempts[1], "marginalia"));
+      // A pending DDG probe is ordered last. Older trials always start with DDG in backoff.
+      const paced = isPacedTrial(i);
+      if (!paced) {
+        assert.equal(r.attempts[0]?.status, "backoff");
+        assert.equal(r.attempts[0]?.provider, "duckduckgo");
+      }
+      assert(executed(r.attempts[paced ? 0 : 1], "marginalia"));
     }
   }
   assert(Date.parse(finishedAt) >= next - delayMs - 20);
