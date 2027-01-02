@@ -3,7 +3,7 @@ import type { SearchLocale } from "../search-utils.js";
 import { throwIfAborted } from "../runtime/request-context.js";
 import { ProviderWaitDeferred, type SearchProvider } from "./base.js";
 import type { SearchResultItem } from "../cache/types.js";
-import { searchMarginalia } from "./marginalia.js";
+import { MARGINALIA_ORIGIN, searchMarginalia } from "./marginalia.js";
 
 const EMPTY_TTL_MS = 120_000;
 const MAX_EMPTY_ENTRIES = 128;
@@ -94,6 +94,7 @@ export function createMarginaliaProvider({
     };
   return {
     name: "marginalia",
+    precheckOrigin: MARGINALIA_ORIGIN,
     ...(cacheEmptyResults
       ? {
           hasCachedEmpty,

@@ -14,6 +14,7 @@
 
 ### Changed
 
+- The default DuckDuckGo, Marginalia and Bing fallback can check Marginalia's origin while waiting for Bing headers. Two validation timeouts in one search can move DuckDuckGo to the end for one call within ten seconds. When both probes are due, a short Marginalia trial can avoid waiting for Bing. [Controlled MCP results and tradeoffs](evals/providers/fallback-pressure.md).
 - Fallback search can give Bing the lead after two distinct, recent Marginalia misses in the same locale. A failed priority attempt can recover with a single bounded probe after cooldown. Overlapping provider failures preserve the longer active backoff.
 - Threaded `AbortSignal` end-to-end across search providers, `ContentFetcher` (HTTP + Playwright), embeddings, cache, knowledge search, and research loops; standardized JSON-RPC `-32602` (`InvalidParams`) for unknown tools and schema validation errors; derived `TOOL_DEFINITIONS` from centralized Zod schemas and added `outputSchema` / `structuredContent` to 13 of 14 tools.
 - Fixed `precisionAtK` to divide by `k` (standard IR definition) rather than retrieved length.

@@ -73,6 +73,21 @@ export const WEB_SEARCH_OUTPUT_SCHEMA = {
                 minimum: 0,
                 description: "Reuse decisions at an observation age of at least ten and below thirty seconds",
               },
+              fallbackDnsStarts: {
+                type: "integer",
+                minimum: 0,
+                description: "Backup origin checks started while waiting for response headers",
+              },
+              fallbackDnsUses: {
+                type: "integer",
+                minimum: 0,
+                description: "Backup origin checks joined, including pending or denied checks",
+              },
+              ddgDnsDeferrals: {
+                type: "integer",
+                minimum: 0,
+                description: "DDG attempts moved behind Bing and Marginalia after paired validation timeouts",
+              },
               recoveryTripsAvoided: {
                 type: "integer",
                 minimum: 0,

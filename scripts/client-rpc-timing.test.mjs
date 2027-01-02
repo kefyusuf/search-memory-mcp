@@ -109,6 +109,9 @@ for (const counter of [
   "validationTimeouts",
   "validationReuseHits",
   "extendedValidationReuseHits",
+  "fallbackDnsStarts",
+  "fallbackDnsUses",
+  "ddgDnsDeferrals",
   "recoveryTripsAvoided",
 ])
   test(`retains integer ${counter} without exporting malformed counters`, () => {

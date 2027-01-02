@@ -1,5 +1,7 @@
 # Provider reliability and request-cost baseline
 
+[Controlled MCP fallback under DNS pressure (#358)](fallback-pressure.md) compared merged #357 with the new recovery path. Across two rounds, 16/32 versus 22/32 connected calls returned results below five seconds. Paired validation timeouts fell from eight to two. Simulated DNS checks rose from 66 to 82, and slow probes increased p95 from 6,522 to 7,414 ms. A separate same-session repeat recovered in 4,264 ms. These measurements used synthetic DNS and HTTP.
+
 [Live MCP wait pacing (#356)](marginalia-pacing.md) compared the pre-pacing build with merged #355 in four paired windows. Both used 105 transport admissions. Resultful calls under five seconds went from 62/64 to 58/64, with all misses and overruns in a window without pacing. Bing ran on 63 versus 62 searches. The only switch to Marginalia came before pacing activated. On the nine active calls, admissions went from 14 to 15 and both builds used Bing nine times.
 
 [Marginalia misses and recovery (#354)](marginalia-recovery.md) recorded 32/32 resultful calls below five seconds across two candidate builds and 31/32 on the control. Bing ran on 31/32 calls in both groups. The follow-up for repeated one-second wait handoffs reduced simulated requests from 16 to 12–15 per eight searches. Bing calls fell from eight to six when continuations returned hits. This last change was verified offline.

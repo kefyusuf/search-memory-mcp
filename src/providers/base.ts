@@ -4,6 +4,7 @@ import type { SearchLocale } from "../search-utils.js";
 // Soft monotonic target, not a cancellation deadline for the last available source.
 export const FALLBACK_TARGET_MS = 5000;
 export const DDG_FETCH_MS = 1500;
+export const PEER_VALIDATION_MS = 1_000;
 const MIN_MARGINALIA_TRIAL_MS = 900;
 const RECOVERY_RESERVE_MS = 1800;
 const COMPLETION_MARGIN_MS = 100;
@@ -21,6 +22,9 @@ export type BingRecoveryHint = keyof typeof BING_FIRST_BUDGETS;
 // Both initial admission and a short upstream wait must leave room for the ordinary Bing floor.
 export const BING_FALLBACK_RESERVE_MS = BING_FIRST_BUDGETS.normal.minimumMs + COMPLETION_MARGIN_MS;
 export const MARGINALIA_TRIAL_MIN_REMAINING_MS = MIN_MARGINALIA_TRIAL_MS + BING_FALLBACK_RESERVE_MS;
+
+// Only start a backup check if the initial connection is still pending at the ordinary Bing floor.
+export const BACKUP_DNS_DELAY_MS = BING_FIRST_BUDGETS.normal.minimumMs;
 
 export function fallbackFetchMs(
   deadline: number | undefined,
@@ -60,6 +64,8 @@ export interface SearchProvider {
   ): Promise<SearchResultItem[]>;
   /** Optional request-local wait handoff; ordinary execution remains unchanged. */
   executeWithDeferredWait?: SearchProvider["execute"];
+  /** Fixed public origin eligible for a query-free backup check during a stalled request. */
+  readonly precheckOrigin?: string;
   /** Exact local negative-cache lookup; never implies a live provider call. */
   hasCachedEmpty?(query: string, locale: SearchLocale): boolean;
   /** Only affects optional priority. The provider remains available for fallback. */

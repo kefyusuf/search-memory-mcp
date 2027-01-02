@@ -276,3 +276,26 @@ test("offline replay keeps session setup outside call time and accounts for the 
   assert.deepEqual([overall.paired.faster, overall.paired.slower, overall.paired.slowerTrials], [14, 50, 26]);
   assert.deepEqual(misses, []);
 });
+
+test("counts a backup DNS check separately from sequential transport admissions", () => {
+  const sample = report(1);
+  const row = sample.rows[0];
+  const first = attempt("bing", "error");
+  first.phaseTimings.fallbackDnsStarts = first.phaseTimings.ddgDnsDeferrals = 1;
+  const last = attempt("marginalia", "ok");
+  last.phaseTimings.fallbackDnsUses = 1;
+  row.attempts = [first, last];
+  row.source = "marginalia";
+  row.network.requests = 2;
+  row.network.failures = 1;
+  const rows = inspect(sample);
+  assert.equal(rows[0].network.requests, 2);
+  assert.equal(rows[0].attempts[0].phaseTimings.fallbackDnsStarts, 1);
+  for (const field of ["fallbackDnsStarts", "ddgDnsDeferrals"]) {
+    first.phaseTimings[field] = 0.5;
+    assert.throws(() => inspect(sample));
+    first.phaseTimings[field] = 1;
+  }
+  last.phaseTimings.fallbackDnsUses = -1;
+  assert.throws(() => inspect(sample));
+});

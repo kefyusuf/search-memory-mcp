@@ -3,6 +3,8 @@ import {
   FALLBACK_TARGET_MS,
   DDG_FETCH_MS,
   MARGINALIA_TRIAL_MIN_REMAINING_MS,
+  BACKUP_DNS_DELAY_MS,
+  PEER_VALIDATION_MS,
   ProviderChallengeError,
   ProviderTrialTimeoutError,
   ProviderWaitDeferred,
@@ -12,6 +14,7 @@ import {
 import type { ProviderHealthTracker } from "../providers/health.js";
 import { InvocationError, throwIfAborted } from "../runtime/request-context.js";
 import { filterSearchResultsByDomain, type SearchLocale } from "../search-utils.js";
+import { createFallbackPrecheck } from "../security/guarded-fetch.js";
 import { ProviderRateLimitError } from "../security/politeness.js";
 import { removeInvisibleCharacters } from "../security/untrusted.js";
 import { fuseSearchResults } from "./fusion.js";
@@ -129,6 +132,8 @@ async function runProvider(
     onDeferred?: (wait: ProviderWaitDeferred) => void;
     fallbackDeadline?: number | undefined;
     ddgValidationTimedOut?: boolean;
+    ddgDeferred?: boolean;
+    withPrecheck?: ReturnType<typeof createFallbackPrecheck> | undefined;
     deferWait?: boolean;
     resumed?: boolean;
     onTrialFailure?: (() => void) | undefined;
@@ -177,14 +182,17 @@ async function runProvider(
     let recovery: BingRecoveryHint | undefined;
     if (provider.name === "bing" && options.fallbackDeadline !== undefined) {
       if (healthTracker.hasRecentSuccess("marginalia")) recovery = "recent-success";
-      else if (options.ddgValidationTimedOut) recovery = "dns-pressure";
+      else if (options.ddgValidationTimedOut || options.ddgDeferred) recovery = "dns-pressure";
+      if (options.ddgDeferred) phaseTimings.ddgDnsDeferrals = 1;
     }
-    const results = await withProviderTimings(phaseTimings, () =>
+    const invoke = () =>
       options.fallbackDeadline !== undefined
         ? execute.call(provider, query, locale, signal, true, options.fallbackDeadline, recovery)
         : signal
           ? execute.call(provider, query, locale, signal)
-          : execute.call(provider, query, locale),
+          : execute.call(provider, query, locale);
+    const results = await withProviderTimings(phaseTimings, () =>
+      options.withPrecheck ? options.withPrecheck(invoke) : invoke(),
     );
     throwIfAborted(signal);
     const deduped = dedupeProviderResults(results);
@@ -248,8 +256,8 @@ export async function executeProviderSearch({
   throwIfAborted(signal);
   if (strategy === "fallback") {
     const fallbackDeadline = performance.now() + FALLBACK_TARGET_MS;
-    // Recover on demand after healthy alternatives. Only a failed priority trial
-    // may rejoin the foreground, with its original budget and a healthy backup.
+    // Defer half-open providers behind healthy peers. A failed trial or a pair
+    // of due probes can earn one bounded recovery with a healthy Bing backup.
     const deferred = new Set(
       providers.filter((provider) => healthTracker.getSnapshot(provider.name).state === "half-open"),
     );
@@ -263,23 +271,37 @@ export async function executeProviderSearch({
       peer.executeWithDeferredWait !== undefined &&
       bing?.name === "bing" &&
       healthTracker.getSnapshot(bing.name).state === "closed";
+    const standardTrio = standardPeers && providers.length === 3;
     const awaitingProbe = standardPeers && deferred.has(ddg);
     const paced = ongoingChallenge || (awaitingProbe && healthTracker.isPacingWaits(ddg.name));
-    const recovery =
-      standardPeers &&
-      (ongoingChallenge || awaitingProbe) &&
-      healthTracker.isTrialRecoveryDue(peer.name) &&
-      !peer.hasCachedEmpty?.(query, locale)
-        ? peer
-        : undefined;
+    const priorRecovery =
+      standardPeers && (ongoingChallenge || awaitingProbe) && healthTracker.isTrialRecoveryDue(peer.name);
+    const dualProbe =
+      standardTrio &&
+      awaitingProbe &&
+      !priorRecovery &&
+      healthTracker.isAvailable(ddg.name) &&
+      healthTracker.isChallengeProbeDue(peer.name);
+    const recovery = (priorRecovery || dualProbe) && !peer.hasCachedEmpty?.(query, locale) ? peer : undefined;
     if (recovery) deferred.delete(recovery);
-    const ordered = [
-      ...providers.filter((provider) => !deferred.has(provider)),
-      ...providers.filter((provider) => deferred.has(provider)),
-    ];
+    // Only a complete, recent pair of validation timeouts can move DDG to
+    // the end once. Preserve configured subsets, custom order and active probes.
+    const ddgDeferred =
+      standardTrio &&
+      healthTracker.getSnapshot(ddg.name).state === "closed" &&
+      healthTracker.getSnapshot(peer.name).state === "closed" &&
+      !peer.hasCachedEmpty?.(query, locale) &&
+      healthTracker.takePairedValidationTimeout();
+    const ordered = ddgDeferred
+      ? [bing, peer, ddg]
+      : [
+          ...providers.filter((provider) => !deferred.has(provider)),
+          ...providers.filter((provider) => deferred.has(provider)),
+        ];
     // Carry original admission across a wait handoff without restarting the time budget.
     const continuations = new Map<SearchProvider, (() => void) | undefined>();
     let ddgValidationTimedOut = false;
+    let withPrecheck: ReturnType<typeof createFallbackPrecheck> | undefined;
     let unusedWait = false;
     let preferBing = paced;
     while (ordered.length > 0) {
@@ -334,10 +356,40 @@ export async function executeProviderSearch({
       const onTrialFailure = trial
         ? healthTracker.trialFailureHandler("duckduckgo", provider.name)
         : continuations.get(provider);
+      // Only cold DNS pressure reserves enough time to overlap the backup's
+      // origin check with a slow Bing connection. HTTP attempts remain serial.
+      if (
+        standardTrio &&
+        provider === bing &&
+        bounded &&
+        (ddgValidationTimedOut || ddgDeferred) &&
+        ordered[0] === peer &&
+        peer.precheckOrigin &&
+        !healthTracker.hasRecentSuccess(peer.name)
+      ) {
+        withPrecheck = createFallbackPrecheck(
+          peer.precheckOrigin,
+          BACKUP_DNS_DELAY_MS,
+          () =>
+            healthTracker.getSnapshot(peer.name).state === "closed" &&
+            !peer.hasCachedEmpty?.(query, locale) &&
+            !peer.shouldYieldTrial?.(locale),
+        );
+      }
       const attemptStart = performance.now();
+      // An extra half-open probe only gets the minimum trial window. Preserve
+      // the original soft deadline and last-source allowance for Bing.
+      const deadline =
+        dualProbe && provider === recovery && trial
+          ? Math.min(fallbackDeadline, attemptStart + MARGINALIA_TRIAL_MIN_REMAINING_MS)
+          : fallbackDeadline;
       const attempt = runProvider(provider, query, locale, healthTracker, onAttempt, signal, {
         ddgValidationTimedOut,
+        ddgDeferred,
+        withPrecheck: provider === bing || provider === peer ? withPrecheck : undefined,
         onFailure: (challenge, validationTimedOut) => {
+          if (standardTrio && provider === peer && ddgValidationTimedOut && validationTimedOut)
+            healthTracker.recordPairedValidationTimeout();
           // Timer delivery can lag behind a blocked event loop. Keep this preference local to the request.
           if (
             provider.name === "duckduckgo" &&
@@ -347,7 +399,12 @@ export async function executeProviderSearch({
             ddgValidationTimedOut = validationTimedOut;
           }
         },
-        fallbackDeadline: bounded ? fallbackDeadline : undefined,
+        // Keep Bing's pre-existing allowance when DDG moves behind it.
+        fallbackDeadline: bounded
+          ? ddgDeferred && provider === bing
+            ? deadline - PEER_VALIDATION_MS
+            : deadline
+          : undefined,
         deferWait: canDefer,
         resumed: continuations.has(provider),
         onTrialFailure,

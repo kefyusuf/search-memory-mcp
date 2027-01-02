@@ -31,24 +31,36 @@ it("isolates reuse/recovery counters and rejects unsafe or malformed values", ()
     recoveryTripsAvoided: 1,
   });
   expect(snapshotProviderTimings(b)).toEqual({ transportAttempts: 0, validationReuseHits: 1 });
-  for (const key of ["validationReuseHits", "extendedValidationReuseHits", "recoveryTripsAvoided"])
+  for (const key of [
+    "validationReuseHits",
+    "extendedValidationReuseHits",
+    "fallbackDnsStarts",
+    "fallbackDnsUses",
+    "ddgDnsDeferrals",
+    "recoveryTripsAvoided",
+  ])
     for (const value of [-1, 0.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])
       expect(snapshotProviderTimings({ transportAttempts: 1, [key]: value })).toEqual({ transportAttempts: 1 });
 });
 
-it.each(["validationTimeouts", "validationReuseHits", "extendedValidationReuseHits", "recoveryTripsAvoided"])(
-  "accepts %s in the SDK schema and rejects malformed/private fields",
-  (counter) => {
-    const validate = new AjvJsonSchemaValidator().getValidator(WEB_SEARCH_OUTPUT_SCHEMA);
-    const payload = (phaseTimings: Record<string, unknown>) => ({
-      query: "fixture",
-      providerAttempts: [{ provider: "marginalia", status: "error", resultCount: 0, durationMs: 1000, phaseTimings }],
-    });
-    expect(validate(payload({ transportAttempts: 1, [counter]: 1 })).valid).toBe(true);
-    expect(validate(payload({ transportAttempts: 1, [counter]: 0.5 })).valid).toBe(false);
-    expect(validate(payload({ transportAttempts: 1, [counter]: 1, privateUrl: "secret" })).valid).toBe(false);
-  },
-);
+it.each([
+  "validationTimeouts",
+  "validationReuseHits",
+  "extendedValidationReuseHits",
+  "fallbackDnsStarts",
+  "fallbackDnsUses",
+  "ddgDnsDeferrals",
+  "recoveryTripsAvoided",
+])("accepts %s in the SDK schema and rejects malformed/private fields", (counter) => {
+  const validate = new AjvJsonSchemaValidator().getValidator(WEB_SEARCH_OUTPUT_SCHEMA);
+  const payload = (phaseTimings: Record<string, unknown>) => ({
+    query: "fixture",
+    providerAttempts: [{ provider: "marginalia", status: "error", resultCount: 0, durationMs: 1000, phaseTimings }],
+  });
+  expect(validate(payload({ transportAttempts: 1, [counter]: 1 })).valid).toBe(true);
+  expect(validate(payload({ transportAttempts: 1, [counter]: 0.5 })).valid).toBe(false);
+  expect(validate(payload({ transportAttempts: 1, [counter]: 1, privateUrl: "secret" })).valid).toBe(false);
+});
 
 it("keeps validation timeout counters scoped, integer-only and privacy allowlisted", () => {
   const a = createProviderTimings(),
