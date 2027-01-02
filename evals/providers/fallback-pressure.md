@@ -16,20 +16,20 @@ On 2 January 2027 we ran 16 fixed cases twice per build. Round A ran #357 then #
 
 Success requires at least one returned item. The five-second target also requires the **unrounded** duration of the connected SDK `callTool` to be strictly below 5,000 ms. All misses and slow calls stay in the denominator and the nearest-rank latency distribution. Each build saw the same synthetic cases. Live incident frequency is unknown.
 
-| Two rounds of isolated calls | #357 | #358 |
-| --- | ---: | ---: |
-| Resultful | 24/32 | 30/32 |
-| Resultful below 5 s | 16/32 (50%) | 22/32 (68.75%) |
-| Resultful below 5 s including recorded setup | 3/32 | 4/32 |
-| p50 / p95 / maximum, ms | 4,447 / 6,522 / 6,530 | 4,453 / 7,414 / 7,457 |
-| DDG and Marginalia both hit validation timeouts | 8 | 2 |
-| All validation timeouts | 32 | 26 |
-| Bing attempts / wins | 32 / 22 | 30 / 20 |
-| Marginalia wins | 2 | 10 |
-| Transport admissions / failures | 66 / 42 | 70 / 40 |
-| Simulated HTTP dispatches | 34 | 44 |
-| DNS checks (A and AAAA pairs) | 66 | 82 |
-| Backup DNS starts / joined | 0 / 0 | 22 / 10 |
+| Two rounds of isolated calls                    |                  #357 |                  #358 |
+| ----------------------------------------------- | --------------------: | --------------------: |
+| Resultful                                       |                 24/32 |                 30/32 |
+| Resultful below 5 s                             |           16/32 (50%) |        22/32 (68.75%) |
+| Resultful below 5 s including recorded setup    |                  3/32 |                  4/32 |
+| p50 / p95 / maximum, ms                         | 4,447 / 6,522 / 6,530 | 4,453 / 7,414 / 7,457 |
+| DDG and Marginalia both hit validation timeouts |                     8 |                     2 |
+| All validation timeouts                         |                    32 |                    26 |
+| Bing attempts / wins                            |               32 / 22 |               30 / 20 |
+| Marginalia wins                                 |                     2 |                    10 |
+| Transport admissions / failures                 |               66 / 42 |               70 / 40 |
+| Simulated HTTP dispatches                       |                    34 |                    44 |
+| DNS checks (A and AAAA pairs)                   |                    66 |                    82 |
+| Backup DNS starts / joined                      |                 0 / 0 |               22 / 10 |
 
 Both rounds kept every resultful and every on-time control call. In each round, `cold` and `overlap` turned misses into on-time Marginalia answers. `repeated` also recovered, but was late. In `ready` a due Marginalia probe answered before Bing ran. This avoided a roughly 6.5 s wait twice. Bing’s own connection time remains untested.
 
@@ -39,36 +39,36 @@ A 3,000 ms backup lookup in `stalled` still exhausted the foreground allowance. 
 
 ### Individual calls
 
-The linked JSONL files retain every observation. Times below are rounded milliseconds. B marks a Bing hit and M marks a Marginalia hit. No DDG call returned an item. Profiles marked `prior` in the fixture seed one generic failure per provider. They do not supply a paired DNS signal. The `due` cases start after simulated DDG failures and a Marginalia challenge have reached their probe times. The `cooldown` case keeps both unavailable.
+The JSONL files retain every observation from [#357 A](fallback-pressure-357-a.jsonl), [#358 A](fallback-pressure-358-a.jsonl), [#358 B](fallback-pressure-358-b.jsonl) and [#357 B](fallback-pressure-357-b.jsonl). Times below are rounded milliseconds. B marks a Bing hit and M marks a Marginalia hit. No DDG call returned an item. Profiles marked `prior` in the fixture seed one generic failure per provider. They do not supply a paired DNS signal. The `due` cases start after simulated DDG failures and a Marginalia challenge have reached their probe times. The `cooldown` case keeps both unavailable.
 
-| Case | [#357 A](fallback-pressure-357-a.jsonl) | [#358 A](fallback-pressure-358-a.jsonl) | [#357 B](fallback-pressure-357-b.jsonl) | [#358 B](fallback-pressure-358-b.jsonl) |
-| --- | ---: | ---: | ---: | ---: |
-| `cold` | 5,436 miss | 4,644 M | 5,439 miss | 4,620 M |
-| `repeated` | 5,425 miss | 5,273 M | 5,423 miss | 5,236 M |
-| `shortDns` | 5,719 M | 5,284 M | 5,679 M | 5,259 M |
-| `healthy` | 1,286 B | 1,270 B | 1,253 B | 1,261 B |
-| `late` | 4,431 B | 4,438 B | 4,403 B | 4,420 B |
-| `body` | 4,364 B | 4,409 B | 4,368 B | 4,382 B |
-| `denied` | 4,436 B | 4,432 B | 4,433 B | 4,393 B |
-| `stalled` | 5,436 miss | 5,424 miss | 5,427 miss | 5,426 miss |
-| `empty` | 4,419 B | 4,453 B | 4,420 B | 4,387 B |
-| `ready` | 6,530 B | 236 M | 6,512 B | 263 M |
-| `slowProbe` | 6,500 B | 7,457 B | 6,522 B | 7,414 B |
-| `sole` | 6,518 B | 6,555 B | 6,517 B | 6,551 B |
-| `pairedEmpty` | 4,429 B | 4,418 B | 4,447 B | 4,414 B |
-| `pairedBody` | 4,382 B | 4,380 B | 4,366 B | 4,355 B |
-| `overlap` | 5,426 miss | 4,828 M | 5,428 miss | 4,810 M |
-| `boundedProbe` | 3,787 B | 4,676 B | 3,756 B | 4,681 B |
+| Case           |     #357 A |     #358 A |     #357 B |     #358 B |
+| -------------- | ---------: | ---------: | ---------: | ---------: |
+| `cold`         | 5,436 miss |    4,644 M | 5,439 miss |    4,620 M |
+| `repeated`     | 5,425 miss |    5,273 M | 5,423 miss |    5,236 M |
+| `shortDns`     |    5,719 M |    5,284 M |    5,679 M |    5,259 M |
+| `healthy`      |    1,286 B |    1,270 B |    1,253 B |    1,261 B |
+| `late`         |    4,431 B |    4,438 B |    4,403 B |    4,420 B |
+| `body`         |    4,364 B |    4,409 B |    4,368 B |    4,382 B |
+| `denied`       |    4,436 B |    4,432 B |    4,433 B |    4,393 B |
+| `stalled`      | 5,436 miss | 5,424 miss | 5,427 miss | 5,426 miss |
+| `empty`        |    4,419 B |    4,453 B |    4,420 B |    4,387 B |
+| `ready`        |    6,530 B |      236 M |    6,512 B |      263 M |
+| `slowProbe`    |    6,500 B |    7,457 B |    6,522 B |    7,414 B |
+| `sole`         |    6,518 B |    6,555 B |    6,517 B |    6,551 B |
+| `pairedEmpty`  |    4,429 B |    4,418 B |    4,447 B |    4,414 B |
+| `pairedBody`   |    4,382 B |    4,380 B |    4,366 B |    4,355 B |
+| `overlap`      | 5,426 miss |    4,828 M | 5,428 miss |    4,810 M |
+| `boundedProbe` |    3,787 B |    4,676 B |    3,756 B |    4,681 B |
 
 ### Consecutive calls in one session
 
-We also ran three distinct queries on a fresh server per build, with 5,200 ms gaps **outside** each timed call. This sequence starts without injected health history. It tests the routing signal that the isolated panel never activated.
+We also ran three distinct queries on a fresh server for [#357](fallback-pressure-357-seq.jsonl) and [#358](fallback-pressure-358-seq.jsonl), with 5,200 ms gaps **outside** each timed call. This sequence starts without injected health history. It tests the routing signal that the isolated panel never activated.
 
-| Case | [#357 sequence](fallback-pressure-357-seq.jsonl) | [#358 sequence](fallback-pressure-358-seq.jsonl) |
-| --- | ---: | ---: |
-| `stalled` | 5,424 miss | 5,413 miss |
-| `repeated` | 5,406 miss | 4,264 M |
-| `healthy` | 1,203 B | 1,122 B |
+| Case       |       #357 |       #358 |
+| ---------- | ---------: | ---------: |
+| `stalled`  | 5,424 miss | 5,413 miss |
+| `repeated` | 5,406 miss |    4,264 M |
+| `healthy`  |    1,203 B |    1,122 B |
 
 Both builds missed the first search. In #358, the second call deferred DDG once, used the existing Bing allowance and joined the backup check. The third call started with DDG again. Admissions fell from eight to seven and simulated DNS checks from six to five. HTTP dispatches rose from three to four. Client setup took 924 ms for #357 and 1,154 ms for #358. A separate development run saw 13,529 ms of startup before the first candidate call. A connected-call target does not cover that delay. This three-call check is separate from the 32-call comparison.
 
