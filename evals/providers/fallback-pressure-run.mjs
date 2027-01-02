@@ -144,7 +144,8 @@ if (mode === "server") {
       }
     } finally {
       await client.close();
-      rmSync(dir, { recursive: true, force: true });
+      // Windows can keep the worker’s SQLite files locked briefly after close.
+      rmSync(dir, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });
     }
   }
 }
