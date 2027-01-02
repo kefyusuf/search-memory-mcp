@@ -5,7 +5,10 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createGuardedLookup, isPublicConnectionAddress } from "./guarded-lookup.js";
 import { validatePublicHttpUrl } from "../ssrf.js";
 import {
+  createProviderTimings,
   measureProviderPhase,
+  recordFallbackEvent,
+  withProviderTimings,
   recordProviderValidationTimeout,
   recordProviderValidationReuse,
 } from "../runtime/provider-timing.js";
@@ -57,6 +60,52 @@ const VALIDATION_REUSE_MS = 10_000;
 const MAX_VALIDATION_REUSE_MS = 30_000;
 const MAX_VALIDATED_ORIGINS = 128;
 
+type FallbackCheck = {
+  origin: string;
+  delayMs: number;
+  available: () => boolean;
+  watched?: boolean;
+  pending?: Promise<{ ok: boolean; observedAt: number }>;
+};
+const fallbackCheck = new AsyncLocalStorage<FallbackCheck>();
+
+/** Share at most one DNS check between two sequential attempts of the same search. */
+export function createFallbackPrecheck(origin: string, delayMs: number, available: () => boolean) {
+  const check: FallbackCheck = { origin, delayMs, available };
+  return <T>(attempt: () => T): T => fallbackCheck.run(check, attempt);
+}
+
+function watchHeaders(
+  check: FallbackCheck,
+  startedAt: number,
+  validatedAt: ReadonlyMap<string, number>,
+  signal: AbortSignal | null | undefined,
+) {
+  // Only the initial connection is eligible. DNS-only stalls, redirects, retries
+  // and response bodies cannot start another lookup.
+  if (check.watched) return;
+  check.watched = true;
+  const delay = startedAt + check.delayMs - performance.now();
+  if (delay <= 0) return;
+  return setTimeout(
+    AsyncLocalStorage.bind(() => {
+      if (signal?.aborted || !check.available()) return;
+      const observedAt = validatedAt.get(check.origin);
+      if (observedAt !== undefined && performance.now() - observedAt < VALIDATION_REUSE_MS) return;
+      recordFallbackEvent("fallbackDnsStarts");
+      // Do not charge the backup's DNS phases to the primary. Unused or cancelled
+      // checks never write the origin cache or dispatch an HTTP request.
+      check.pending = withProviderTimings(createProviderTimings(), () =>
+        validatePublicHttpUrl(check.origin).then(
+          ({ ok }) => ({ ok, observedAt: performance.now() }),
+          () => ({ ok: false, observedAt: performance.now() }),
+        ),
+      );
+    }),
+    delay,
+  );
+}
+
 export function createGuardedHttpFetcher(
   resolver: typeof systemLookup = systemLookup,
 ): (url: string, init?: RequestInit, options?: GuardedFetchOptions) => Promise<Response> {
@@ -68,9 +117,21 @@ export function createGuardedHttpFetcher(
   // Existing sockets remain connected to their originally checked public peer;
   // every new socket still passes createGuardedLookup, including after rebinding.
   const validatedAt = new Map<string, number>();
+  const remember = (origin: string, at: number) => {
+    if ((validatedAt.get(origin) ?? -Infinity) >= at) return;
+    validatedAt.delete(origin);
+    // Expired entries are never served. Insertion order bounds storage.
+    if (validatedAt.size >= MAX_VALIDATED_ORIGINS) {
+      const oldest = validatedAt.keys().next().value;
+      if (oldest !== undefined) validatedAt.delete(oldest);
+    }
+    validatedAt.set(origin, at);
+  };
 
   return async (url: string, init: RequestInit = {}, options: GuardedFetchOptions = {}): Promise<Response> => {
     const signal = init.signal;
+    const check = options.reuseValidation ? fallbackCheck.getStore() : undefined;
+    const startedAt = check ? performance.now() : 0;
     signal?.throwIfAborted();
     // Platform DNS promises cannot be cancelled individually. Stop awaiting
     // validation on abort; late completion must never proceed to HTTP dispatch.
@@ -109,26 +170,30 @@ export function createGuardedHttpFetcher(
               const reuseMs = Number.isFinite(requestedMs)
                 ? Math.min(MAX_VALIDATION_REUSE_MS, Math.max(0, requestedMs))
                 : VALIDATION_REUSE_MS;
-              const observedAt = validatedAt.get(parsed.origin);
+              let observedAt = validatedAt.get(parsed.origin);
+              // Join only the exact backup origin, under its original timeout.
+              // Consume denials too, without a second DNS attempt.
+              const pending = check?.origin === parsed.origin ? check.pending : undefined;
+              if (pending && check) {
+                delete check.pending;
+                recordFallbackEvent("fallbackDnsUses");
+                const prepared = await pending;
+                validationSignal.throwIfAborted();
+                if (!prepared.ok) throw new BlockedFetchUrlError();
+                observedAt = prepared.observedAt;
+              }
               const age = observedAt === undefined ? Infinity : performance.now() - observedAt;
               // A longer-horizon caller cannot lend its policy to a shorter one;
               // hits never move the original successful observation timestamp.
-              if (age >= 0 && age < reuseMs) {
-                recordProviderValidationReuse(age >= VALIDATION_REUSE_MS);
+              if (observedAt !== undefined && age >= 0 && age < reuseMs) {
+                if (pending) remember(parsed.origin, observedAt);
+                else recordProviderValidationReuse(age >= VALIDATION_REUSE_MS);
                 return { ok: true, url: parsed };
               }
             }
             const result = await validatePublicHttpUrl(url);
             validationSignal.throwIfAborted();
-            if (reusable && result.ok) {
-              validatedAt.delete(parsed.origin);
-              // Expired entries are never served; insertion order bounds storage.
-              if (validatedAt.size >= MAX_VALIDATED_ORIGINS) {
-                const oldest = validatedAt.keys().next().value;
-                if (oldest !== undefined) validatedAt.delete(oldest);
-              }
-              validatedAt.set(parsed.origin, performance.now());
-            }
+            if (reusable && result.ok) remember(parsed.origin, performance.now());
             return result;
           };
           validate().then(
@@ -156,11 +221,17 @@ export function createGuardedHttpFetcher(
 
     // Node's built-in fetch rejects an external undici 8 dispatcher (handler
     // contract); the casts bridge undici's Node-typed fetch declarations.
+    const watch =
+      check && check.origin !== validation.url.origin ? watchHeaders(check, startedAt, validatedAt, signal) : undefined;
     const requestOptions = { ...init, redirect: "manual" as const, dispatcher: httpAgent };
-    return measureProviderPhase(
-      "connectAndHeadersMs",
-      () => undiciFetch(url, requestOptions as unknown as UndiciRequestInit) as unknown as Promise<Response>,
-    );
+    try {
+      return await measureProviderPhase(
+        "connectAndHeadersMs",
+        () => undiciFetch(url, requestOptions as unknown as UndiciRequestInit) as unknown as Promise<Response>,
+      );
+    } finally {
+      clearTimeout(watch);
+    }
   };
 }
 

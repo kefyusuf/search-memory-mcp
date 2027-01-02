@@ -35,6 +35,7 @@ export class ProviderHealthTracker {
   private readonly recoveryTrialAt = new Map<string, number>();
   private readonly backoffLevels = new Map<string, number>();
   private readonly lastSuccessAt = new Map<string, number>();
+  private pairedTimeoutUntil = 0;
 
   private readonly now: () => number;
   private readonly random: () => number;
@@ -79,6 +80,18 @@ export class ProviderHealthTracker {
     return Math.max(1, Math.min(this.maxBackoffMs, Math.round(exponential * jitterFactor)));
   }
 
+  /** One short-lived routing hint after both peer validations fail in the same search.
+   * Never opens a circuit or bypasses a provider's existing backoff. */
+  recordPairedValidationTimeout(): void {
+    this.pairedTimeoutUntil = this.now() + 10_000;
+  }
+
+  takePairedValidationTimeout(): boolean {
+    if (this.now() >= this.pairedTimeoutUntil) return false;
+    this.pairedTimeoutUntil = 0;
+    return true;
+  }
+
   /** A live non-empty response is useful evidence only until a miss or expiry. */
   hasRecentSuccess(name: string): boolean {
     const observedAt = this.lastSuccessAt.get(name);
@@ -97,6 +110,7 @@ export class ProviderHealthTracker {
     this.advanceIfExpired(name);
     const state = this.states.get(name) ?? "closed";
     if (success && state !== "open") {
+      if (name === "duckduckgo" || name === "marginalia") this.pairedTimeoutUntil = 0;
       this.lastSuccessAt.set(name, this.now());
       this.recoveryTrialAt.delete(name);
     } else this.lastSuccessAt.delete(name);
@@ -221,6 +235,15 @@ export class ProviderHealthTracker {
         cooldown.nextTrialAt += ProviderHealthTracker.CHALLENGE_TRIAL_INTERVAL_MS;
       }
     };
+  }
+
+  /** A confirmed challenge can supply a short recovery when another probe is due.
+   * Acquiring a trial installs a fresh spacing deadline even on a neutral release. */
+  isChallengeProbeDue(name: string): boolean {
+    const cooldown = this.challengeCooldowns.get(name);
+    if (!cooldown) return false;
+    const due = this.recoveryTrialAt.get(name) ?? cooldown.nextTrialAt;
+    return this.now() >= due && this.isAvailable(name) && this.states.get(name) === "half-open";
   }
 
   isTrialRecoveryDue(name: string): boolean {

@@ -11,7 +11,7 @@ import {
   ProviderWaitDeferred,
 } from "./base.js";
 
-const MARGINALIA_ORIGIN = "https://marginalia-search.com";
+export const MARGINALIA_ORIGIN = "https://marginalia-search.com";
 const MAX_WAIT_MS = 5_000;
 const TOTAL_BUDGET_MS = 2_500;
 // Retain the owned-budget reserve, and also avoid paying a full second of

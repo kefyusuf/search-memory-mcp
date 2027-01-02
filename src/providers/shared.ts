@@ -1,5 +1,6 @@
 import { combineTimeoutSignal, throwIfAborted } from "../runtime/request-context.js";
 import { guardedHttpFetch } from "../security/guarded-fetch.js";
+import { PEER_VALIDATION_MS } from "./base.js";
 import { budgetProviderRequest } from "./request-budget.js";
 import { beginProviderPhase, recordProviderTransport } from "../runtime/provider-timing.js";
 import { parseRetryAfterMs, ProviderRateLimitError } from "../security/politeness.js";
@@ -168,7 +169,7 @@ export async function fetchSearchHtml(
     {
       reuseValidation: true,
       ...(provider === "bing" ? { validationReuseMs: 30_000 } : {}),
-      ...(provider === "duckduckgo" || provider === "marginalia" ? { validationTimeoutMs: 1_000 } : {}),
+      ...(provider === "duckduckgo" || provider === "marginalia" ? { validationTimeoutMs: PEER_VALIDATION_MS } : {}),
     },
   );
   if (!response.ok) {

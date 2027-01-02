@@ -17,6 +17,9 @@ export type ProviderTimings = {
   validationTimeouts?: number;
   validationReuseHits?: number;
   extendedValidationReuseHits?: number;
+  fallbackDnsStarts?: number;
+  fallbackDnsUses?: number;
+  ddgDnsDeferrals?: number;
   recoveryTripsAvoided?: number;
 } & Partial<Record<ProviderPhase, number>>;
 const scope = new AsyncLocalStorage<ProviderTimings>();
@@ -83,6 +86,10 @@ export function recordProviderValidationReuse(extended: boolean): void {
   timing.validationReuseHits = (timing.validationReuseHits ?? 0) + 1;
   if (extended) timing.extendedValidationReuseHits = (timing.extendedValidationReuseHits ?? 0) + 1;
 }
+export function recordFallbackEvent(event: "fallbackDnsStarts" | "fallbackDnsUses" | "ddgDnsDeferrals"): void {
+  const timing = scope.getStore();
+  if (timing) timing[event] = (timing[event] ?? 0) + 1;
+}
 export function recordProviderRecoveryTripAvoided(): void {
   const timing = scope.getStore();
   if (timing) timing.recoveryTripsAvoided = (timing.recoveryTripsAvoided ?? 0) + 1;
@@ -124,6 +131,9 @@ export function snapshotProviderTimings(timing: ProviderTimings): ProviderTiming
     "validationTimeouts",
     "validationReuseHits",
     "extendedValidationReuseHits",
+    "fallbackDnsStarts",
+    "fallbackDnsUses",
+    "ddgDnsDeferrals",
     "recoveryTripsAvoided",
   ] as const) {
     const value = timing[key];
